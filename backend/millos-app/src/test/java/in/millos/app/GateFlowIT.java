@@ -89,6 +89,25 @@ class GateFlowIT extends AbstractIntegrationTest {
 
   @Test
   void caCannotOpenTokens() throws Exception {
-    mvc.perform(as(post("/api/v1/gate/tokens"), millA, "CA").content("{}")).andExpect(status().isForbidden());
+    // A well-formed request, so the refusal is the permission check (body validation runs before method security).
+    mvc.perform(as(post("/api/v1/gate/tokens"), millA, "CA").content("""
+        {"plantId":"%s","vehicleNo":"TS 09 CA 0001","tempVehicle":false,"driverName":"D","driverPhone":"9876543210",
+         "partyName":"P","purchaseType":"DIRECT","variety":"BPT5204","bags":10}""".formatted(plantA)))
+        .andExpect(status().isForbidden());
+    org.junit.jupiter.api.Assertions.assertEquals(0L, platform.sql("select count(*) from gate_token where tenant_id = ? and vehicle_no = 'TS 09 CA 0001'").param(millA).query(Long.class).single());
+  }
+
+  @Test
+  void aVehicleCannotHoldTwoOpenTokensAndAWeighedLoadCannotBeRejected() throws Exception {
+    String id = open();
+    mvc.perform(as(post("/api/v1/gate/tokens"), millA, "GATE_WATCHMAN").content("""
+        {"plantId":"%s","vehicleNo":"TS05UB1234","tempVehicle":false,"driverName":"R","driverPhone":"9876543210",
+         "partyName":"P","purchaseType":"DIRECT","variety":"BPT5204","bags":10}""".formatted(plantA)))
+        .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.matchesPattern("Vehicle TS05UB1234 already has an open token #\\d+")));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/send-to-quality"), millA, "OWNER"));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/quality"), millA, "OWNER").content("{\"moisturePct\":17,\"foreignMatterPct\":1}"));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/weighments"), millA, "OWNER").content("{\"mt\":28.42,\"stable\":true,\"manual\":false,\"deviceId\":\"WB-1\"}"));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/reject"), millA, "OWNER").content("{\"reason\":\"changed mind\"}"))
+        .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.detail").value("Only a load at the gate or quality desk can be rejected"));
   }
 }
