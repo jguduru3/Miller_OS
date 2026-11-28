@@ -1,0 +1,138 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend · typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with: { name: frontend-dist, path: frontend/dist, retention-days: 7 }
+
+  backend:
+    name: Backend · unit + integration tests (Testcontainers)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: maven }
+      - run: mvn -B -ntp verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-test-reports
+          path: backend/**/target/*-reports/
+          retention-days: 7
+
+  db-tests:
+    name: Database · RLS, append-only, audit chain, sync
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    env: { PGPASSWORD: postgres }
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f backend/dev/init-roles.sql
+      - run: bash backend/db-tests/run.sh 5432
+
+  full-stack:
+    name: Full stack · API features, stress, browser e2e
+    runs-on: ubuntu-latest
+    needs: [frontend, backend]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: millos }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres -d millos" --health-interval 5s --health-retries 20
+    env: { PGPASSWORD: postgres }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: maven }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - name: Database roles
+        run: psql -h localhost -U postgres -d millos -v ON_ERROR_STOP=1 -f backend/dev/init-roles.sql
+      - name: Build API and edge gateway
+        working-directory: backend
+        run: mvn -B -ntp -q -DskipTests install
+      - name: Start API (local profile) and edge gateway (simulator)
+        run: |
+          nohup java -jar backend/millos-app/target/millos-app-0.1.0-SNAPSHOT.jar --spring.profiles.active=local > api.log 2>&1 &
+          OUTBOX_DIR=$RUNNER_TEMP/outbox nohup java -jar backend/millos-edge/target/millos-edge-0.1.0-SNAPSHOT.jar > edge.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf localhost:8080/actuator/health >/dev/null && curl -sf localhost:7070/weight >/dev/null && exit 0; sleep 2; done
+          cat api.log edge.log; exit 1
+      - name: API feature checks (every endpoint, rules, roles, isolation)
+        run: node loadtest/api/features.mjs
+      - name: Concurrency stress (parallel intakes, races on one token)
+        run: node loadtest/api/stress.mjs 150 24
+      - name: Integrity after load
+        run: |
+          psql -h localhost -U postgres -d millos -tA -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN
+            IF EXISTS (SELECT 1 FROM tenant t WHERE audit_verify(t.id) IS NOT NULL) THEN RAISE EXCEPTION 'broken audit chain'; END IF;
+            IF EXISTS (SELECT 1 FROM gate_token g JOIN plant p ON p.id = g.plant_id WHERE p.tenant_id <> g.tenant_id) THEN RAISE EXCEPTION 'cross-tenant token'; END IF;
+            IF EXISTS (SELECT plant_id, token_no FROM gate_token GROUP BY 1, 2 HAVING count(*) > 1) THEN RAISE EXCEPTION 'duplicate token numbers'; END IF;
+          END $$;
+          SQL
+      - name: Browser e2e against the real stack
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          nohup npx vite --port 5173 --strictPort > ../vite.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:5173 >/dev/null && break; sleep 1; done
+          E2E_BASE=http://localhost:5173 npm run e2e
+      - name: Browser e2e against the mock API
+        working-directory: frontend
+        run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-stack-logs
+          path: |
+            api.log
+            edge.log
+            vite.log
+            frontend/e2e/screens/
+          retention-days: 7
+
+  image:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: false
+          tags: millos-app:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
