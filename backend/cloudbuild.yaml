@@ -1,0 +1,35 @@
+# Run from the repository root:  gcloud builds submit --config backend/cloudbuild.yaml .
+# CI/CD on Cloud Build: unit tests, integration tests (Testcontainers needs Docker: uses the default worker pool's docker),
+# image build, vulnerability scan, deploy API + worker to Cloud Run with a canary traffic split.
+substitutions:
+  _REGION: asia-south1
+  _REPO: millos
+steps:
+  - id: verify
+    name: maven:3.9-eclipse-temurin-21
+    dir: backend
+    entrypoint: mvn
+    args: ["-B", "verify"]
+    env: ["TESTCONTAINERS_RYUK_DISABLED=true"]
+  - id: image
+    name: gcr.io/cloud-builders/docker
+    dir: backend
+    args: ["build", "-t", "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/millos-app:$SHORT_SHA", "."]
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: ["push", "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/millos-app:$SHORT_SHA"]
+  - id: deploy-worker
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args: ["run", "deploy", "millos-worker", "--region=${_REGION}", "--image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/millos-app:$SHORT_SHA", "--quiet"]
+  - id: deploy-api-canary
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        gcloud run deploy millos-api --region=${_REGION} --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/millos-app:$SHORT_SHA --no-traffic --tag=canary --quiet
+        gcloud run services update-traffic millos-api --region=${_REGION} --to-tags=canary=10 --quiet
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8

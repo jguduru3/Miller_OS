@@ -1,0 +1,88 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import type { Me } from '../api/types';
+import { useAuth } from '../auth/auth';
+import { Icon, type IconName } from '../components/Icon';
+import { useI18n } from '../i18n/i18n';
+import type { MessageKey } from '../i18n/messages';
+import { LANGUAGES, type Lang } from '../i18n/translate';
+import { ROLE_LABEL } from '../lib/roles';
+import { navFor, type Page } from '../lib/access';
+import { useOffline } from '../offline/OfflineProvider';
+
+const NAV: Record<Page, { label: MessageKey; icon: IconName; section: MessageKey }> = {
+  dashboard: { label: 'Dashboard', icon: 'home', section: 'Overview' },
+  gate: { label: 'Gate & weighbridge', icon: 'gate', section: 'Operations' },
+  stock: { label: 'Inventory', icon: 'stock', section: 'Operations' },
+  purchase: { label: 'Paddy purchase', icon: 'purchase', section: 'Commercial' },
+  cmr: { label: 'CMR & government', icon: 'cmr', section: 'Commercial' },
+};
+const ORDER: Page[] = ['dashboard', 'gate', 'stock', 'purchase', 'cmr'];
+
+const PlantCtx = createContext<{ plantId: string; me: Me }>({ plantId: '', me: {} as Me });
+export const usePlant = () => useContext(PlantCtx);
+
+export function Shell({ me, children }: { me: Me; children: ReactNode }) {
+  const { t, lang, setLang } = useI18n();
+  const { signOut } = useAuth();
+  const { online, pending } = useOffline();
+  const loc = useLocation();
+  const [open, setOpen] = useState(false);
+  const [theme, setTheme] = useState<string>(() => { try { return localStorage.getItem('millos.theme') ?? 'light'; } catch { return 'light'; } });
+  const [plantId, setPlantId] = useState(() => { try { return localStorage.getItem('millos.plant') ?? me.plants[0]?.id ?? ''; } catch { return me.plants[0]?.id ?? ''; } });
+  const plant = me.plants.find((p) => p.id === plantId) ?? me.plants[0];
+
+  useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem('millos.theme', theme); } catch { /* ignore */ } }, [theme]);
+  useEffect(() => { if (plant) try { localStorage.setItem('millos.plant', plant.id); } catch { /* ignore */ } }, [plant]);
+  useEffect(() => setOpen(false), [loc.pathname]);
+
+  const pages = navFor(me.roles);
+  const sections = [...new Set(ORDER.filter((p) => pages.includes(p)).map((p) => NAV[p].section))];
+
+  return (
+    <PlantCtx.Provider value={{ plantId: plant?.id ?? '', me }}>
+      <div className="app">
+        <header className="topbar">
+          <button className="iconbtn only-sm" onClick={() => setOpen((o) => !o)} aria-label={t('Menu')}><Icon name="menu" /></button>
+          <div className="brand"><div className="logo">M</div><div><b>MillOS</b><small>{me.tenantName}</small></div></div>
+          <div className="grow" />
+          {me.plants.length > 0 && (
+            <select aria-label={t('Plant')} className="hide-sm" value={plant?.id} onChange={(e) => setPlantId(e.target.value)}>
+              {me.plants.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          )}
+          <span className={`pill ${pending.length ? 'queued' : online ? 'online' : 'offline'}`} title={t('Connection and queued desk entries')}>
+            {pending.length ? t('{n} queued', { n: pending.length }) : online ? t('Online') : t('Offline')}
+          </span>
+          <select aria-label={t('Language')} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+            {Object.entries(LANGUAGES).map(([code, l]) => <option key={code} value={code}>{l.name}</option>)}
+          </select>
+          <button className="iconbtn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={t('Toggle theme')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
+        </header>
+        <nav className={`side ${open ? 'open' : ''}`} aria-label={t('Main')}>
+          {sections.map((s) => (
+            <div key={s}>
+              <div className="navsec">{t(s)}</div>
+              {ORDER.filter((p) => pages.includes(p) && NAV[p].section === s).map((p) => (
+                <NavLink key={p} to={`/${p}`} className={({ isActive }) => `navi ${isActive ? 'on' : ''}`}><Icon name={NAV[p].icon} /><span>{t(NAV[p].label)}</span></NavLink>
+              ))}
+            </div>
+          ))}
+          <div className="navfoot">
+            {me.plants.length > 1 && (
+              <select aria-label={t('Plant')} className="only-sm" style={{ marginBottom: 10 }} value={plant?.id} onChange={(e) => setPlantId(e.target.value)}>
+                {me.plants.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>)}
+            <b>{me.user}</b><span className="muted">{me.roles.map((r) => (ROLE_LABEL[r] ? t(ROLE_LABEL[r]) : r)).join(', ')}</span>
+            <div style={{ marginTop: 10 }}><button className="btn sm" onClick={signOut}>{t('Sign out')}</button></div>
+          </div>
+        </nav>
+        <main className="content">{children}</main>
+      </div>
+    </PlantCtx.Provider>
+  );
+}
+
+export function PageHead({ eyebrow, title, sub, actions }: { eyebrow: string; title: string; sub?: ReactNode; actions?: ReactNode }) {
+  return <div className="pagehead"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{actions && <div className="actions">{actions}</div>}</div>;
+}

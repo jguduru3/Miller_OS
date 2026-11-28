@@ -1,0 +1,36 @@
+// Mirrors in.millos.domain.access.AccessPolicy so the UI only offers what the API will allow.
+// The API remains the authority; this only decides what to show.
+export type Module = 'GATE' | 'PURCHASE' | 'INVENTORY' | 'PRODUCTION' | 'QC' | 'SALES' | 'ACCOUNTS' | 'CMR' | 'MAINTENANCE' | 'ENERGY' | 'LABOUR' | 'REPORTS' | 'AUDIT' | 'SETTINGS' | 'PLATFORM';
+export type Action = 'VIEW' | 'CREATE' | 'EDIT' | 'APPROVE' | 'CANCEL' | 'EXPORT';
+export type Page = 'dashboard' | 'gate' | 'purchase' | 'stock' | 'cmr';
+
+const ALL: Action[] = ['VIEW', 'CREATE', 'EDIT', 'APPROVE', 'CANCEL', 'EXPORT'];
+const READ: Action[] = ['VIEW', 'EXPORT'];
+const WORK: Action[] = ['VIEW', 'CREATE', 'EDIT', 'EXPORT'];
+const MODULES: Module[] = ['GATE', 'PURCHASE', 'INVENTORY', 'PRODUCTION', 'QC', 'SALES', 'ACCOUNTS', 'CMR', 'MAINTENANCE', 'ENERGY', 'LABOUR', 'REPORTS', 'AUDIT', 'SETTINGS'];
+
+const ROLES: Record<string, Partial<Record<Module, Action[]>>> = {
+  OWNER: Object.fromEntries(MODULES.map((m) => [m, ALL])),
+  MILL_MANAGER: { ...Object.fromEntries((['GATE', 'PURCHASE', 'INVENTORY', 'PRODUCTION', 'QC', 'SALES', 'CMR', 'MAINTENANCE', 'ENERGY', 'LABOUR', 'REPORTS'] as Module[]).map((m) => [m, ALL])), ACCOUNTS: READ },
+  PURCHASE_MANAGER: { PURCHASE: ALL, GATE: READ, REPORTS: READ },
+  PRODUCTION_MANAGER: { PRODUCTION: ALL, INVENTORY: WORK, QC: READ },
+  QC_MANAGER: { QC: ALL, PRODUCTION: READ, GATE: ['VIEW'] },
+  STORE_MANAGER: { INVENTORY: ALL, GATE: READ },
+  WEIGHBRIDGE_OPERATOR: { GATE: ['VIEW', 'CREATE'] },
+  GATE_WATCHMAN: { GATE: ['VIEW', 'CREATE'] },
+  ACCOUNTANT: { ACCOUNTS: WORK, PURCHASE: READ, SALES: READ, REPORTS: READ },
+  CA: { ACCOUNTS: READ, REPORTS: READ },
+  MAINTENANCE: { MAINTENANCE: WORK, ENERGY: WORK },
+  SALES: { SALES: WORK, INVENTORY: READ },
+  PLATFORM_ADMIN: { PLATFORM: ALL },
+};
+
+export function can(roles: string[] | undefined, m: Module, a: Action): boolean {
+  return (roles ?? []).some((r) => ROLES[r]?.[m]?.includes(a) ?? false);
+}
+
+const PAGE_NEEDS: [Page, Module][] = [['dashboard', 'REPORTS'], ['gate', 'GATE'], ['purchase', 'PURCHASE'], ['stock', 'INVENTORY'], ['cmr', 'CMR']];
+
+export function navFor(roles: string[]): Page[] {
+  return PAGE_NEEDS.filter(([, m]) => can(roles, m, 'VIEW')).map(([p]) => p);
+}

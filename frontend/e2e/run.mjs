@@ -1,0 +1,113 @@
+// End-to-end: starts the mock API + Vite, drives a full gate intake in a real browser, takes screenshots.
+//   npm run e2e            (needs: npx playwright install chromium — once)
+// Against your own running stack instead:  E2E_BASE=http://localhost:5173 npm run e2e
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const OUT = 'e2e/screens';
+mkdirSync(OUT, { recursive: true });
+const procs = [];
+let BASE = process.env.E2E_BASE;
+if (!BASE) {
+  procs.push(spawn('node', ['mock/server.mjs'], { env: { ...process.env, MOCK_PORT: '8091' }, stdio: 'ignore' }));
+  // Run Vite's own script with this Node: 'npx' is npx.cmd on Windows and cannot be spawned without a shell.
+  // --bypass-lock: Vite 8 refuses a second dev server per project, but this one (on the mock API) is meant to run
+  // beside a developer's own `npm run dev`.
+  const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', '5179', '--strictPort', '--bypass-lock'],
+    { env: { ...process.env, VITE_API_TARGET: 'http://localhost:8091', VITE_EDGE_URL: 'http://localhost:8091/edge' }, stdio: ['ignore', 'ignore', 'pipe'] });
+  let viteErr = ''; vite.stderr.on('data', (d) => { viteErr += d; });
+  procs.push(vite);
+  BASE = 'http://localhost:5179';
+  let up = false;
+  for (let i = 0; i < 60 && !up; i++) { try { up = (await fetch(BASE + '/dev/mills')).ok; } catch { /* starting */ } if (!up) await new Promise((r) => setTimeout(r, 500)); }
+  if (!up) { procs.forEach((p) => p.kill()); console.error('E2E FAILED: app did not start on ' + BASE + '\n' + viteErr); process.exit(1); }
+}
+const stopAll = () => procs.forEach((p) => p.kill());
+const step = (s) => console.log('  ✓ ' + s);
+
+let failed = false;
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await page.goto(BASE);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByText('Head rice yield').first().waitFor();
+  for (const k of ['Paddy milled', 'Head rice yield', 'Broken in pack', 'Packed rice', 'Dispatch value', 'Energy intensity']) await page.getByText(k).first().waitFor();
+  step('owner signs in and sees the six dashboard KPIs');
+  await page.screenshot({ path: `${OUT}/01-dashboard.png`, fullPage: true });
+
+  await page.goto(BASE + '/gate');
+  await page.getByRole('button', { name: 'New gate entry' }).click();
+  const vehicle = `TS 09 E2 ${1000 + Math.floor(Math.random() * 8999)}`;
+  await page.getByLabel('Vehicle number').fill(vehicle);
+  await page.getByLabel('Driver name').fill('Suresh');
+  await page.getByLabel('Driver mobile').fill('9876543210');
+  await page.getByLabel('Party (farmer / supplier)').fill('E2E Farmer');
+  await page.getByLabel('Bags (declared)').fill('400');
+  await page.getByRole('button', { name: 'Create token' }).click();
+  await page.getByRole('button', { name: 'Send to quality desk' }).click();
+  step(`token opened for ${vehicle} and sent to quality`);
+
+  await page.getByLabel('Moisture %').fill('22');
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await page.getByText('above the 21% limit').waitFor();
+  step('wet load (22% moisture) is refused by the rule');
+  await page.getByLabel('Moisture %').fill('17.6');
+  await page.getByRole('button', { name: 'Accept' }).click();
+
+  const capture = page.getByRole('button', { name: /Capture gross weight/ });
+  await capture.waitFor();
+  // A real gateway keeps whatever is on the platform between runs; start from an empty bridge (0 kg cannot be captured).
+  await page.getByRole('button', { name: 'Clear platform' }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /Capture gross weight/.test(b.textContent ?? '') && b.disabled), null, { timeout: 15000 }).catch(() => {});
+  if (!(await capture.isDisabled())) throw new Error('capture should be locked until a stable reading');
+  await page.getByRole('button', { name: 'Drive a vehicle on' }).click();
+  await page.getByText('Settling').waitFor({ timeout: 3000 }).catch(() => {});
+  await page.screenshot({ path: `${OUT}/02-weighbridge.png` });
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /Capture gross weight/.test(b.textContent ?? '') && !b.disabled), null, { timeout: 10000 });
+  await capture.click();
+  step('gross weight captured only after the indicator settled');
+
+  await page.getByRole('button', { name: 'Unloading complete' }).click();
+  await page.getByRole('button', { name: 'Drive a vehicle on' }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /Capture tare weight/.test(b.textContent ?? '') && !b.disabled), null, { timeout: 10000 });
+  await page.getByRole('button', { name: /Capture tare weight/ }).click();
+  step('unloaded into the silo and tare captured');
+
+  await page.getByLabel('Rate (₹ per quintal)').fill('2320');
+  await page.getByRole('button', { name: 'Generate bill' }).click();
+  await page.getByText('Net payable to seller').waitFor();
+  await page.screenshot({ path: `${OUT}/03-bill.png` });
+  step('purchase bill generated with the deduction breakdown');
+  await page.getByRole('button', { name: /Issue gate pass/ }).click();
+  await page.getByText('Exited').first().waitFor();
+  step('gate pass issued; vehicle exited');
+
+  await page.goto(BASE + '/purchase');
+  await page.getByText('E2E Farmer').first().waitFor();
+  step('bill appears in the purchase register');
+
+  const m = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  await m.addInitScript((t) => localStorage.setItem('millos.token', t), await page.evaluate(() => localStorage.getItem('millos.token')));
+  await m.goto(BASE + '/dashboard'); await m.getByText('Energy intensity').first().waitFor();
+  await m.screenshot({ path: `${OUT}/04-mobile-dashboard.png`, fullPage: true });
+  await m.goto(BASE + '/gate'); await m.getByText('Gate entry').first().waitFor();
+  await m.screenshot({ path: `${OUT}/05-mobile-gate.png`, fullPage: true });
+  step('mobile layouts render');
+
+  if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
+  console.log(`\nE2E passed. Screenshots in ${OUT}/`);
+} catch (e) {
+  failed = true;
+  console.error('\nE2E FAILED:', e.message);
+} finally {
+  await browser.close();
+  stopAll();
+  process.exit(failed ? 1 : 0);
+}

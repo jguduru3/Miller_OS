@@ -1,0 +1,8 @@
+node_modules/
+dist/
+target/
+target-sandbox/
+*.class
+outbox/
+frontend/e2e/screens/
+.env.local

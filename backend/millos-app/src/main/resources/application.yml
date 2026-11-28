@@ -1,0 +1,52 @@
+spring:
+  application.name: millos
+  threads.virtual.enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/millos}
+    username: ${DB_APP_USER:millos_app}
+    password: ${DB_APP_PASSWORD:}
+  flyway:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/millos}
+    user: ${DB_OWNER_USER:postgres}
+    password: ${DB_OWNER_PASSWORD:}
+    locations: classpath:db/migration
+  security.oauth2.resourceserver.jwt:
+    issuer-uri: ${JWT_ISSUER:https://securetoken.google.com/${GCP_PROJECT:millos-dev}}
+    audiences: ${JWT_AUDIENCE:${GCP_PROJECT:millos-dev}}
+  cloud.gcp.pubsub.publisher.enable-message-ordering: true
+  # DB_URL carries the Cloud SQL socket factory itself; the starter's own Cloud SQL post-processor
+  # would otherwise demand spring.cloud.gcp.sql.database-name and abort start-up.
+  cloud.gcp.sql.enabled: false
+millos:
+  hikari:
+    app-pool-size: ${DB_APP_POOL:8}
+    platform-pool-size: ${DB_PLATFORM_POOL:4}
+  platform-datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/millos}
+    username: ${DB_PLATFORM_USER:millos_platform}
+    password: ${DB_PLATFORM_PASSWORD:}
+  events:
+    sink: ${EVENTS_SINK:log}
+    topic: ${EVENTS_TOPIC:millos-events}
+  outbox.relay:
+    enabled: ${OUTBOX_RELAY:false}
+    delay-ms: 500
+  ai:
+    provider: ${AI_PROVIDER:rules}
+    vertex:
+      project: ${GCP_PROJECT:millos-dev}
+      region: ${GCP_REGION:asia-south1}
+      endpoints: {}
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  tracing.sampling.probability: ${TRACE_SAMPLING:0.1}
+server:
+  shutdown: graceful
+  forward-headers-strategy: framework
+logging.level.in.millos: INFO
+---
+# On Cloud Run: Cloud SQL via the Java connector with IAM database authentication (no passwords).
+# DB_URL=jdbc:postgresql:///millos?cloudSqlInstance=PROJECT:asia-south1:millos-pg&socketFactory=com.google.cloud.sql.postgres.SocketFactory&enableIamAuth=true&sslmode=disable
+spring.config.activate.on-profile: gcp
+millos.events.sink: pubsub

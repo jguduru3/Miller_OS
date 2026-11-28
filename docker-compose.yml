@@ -1,0 +1,21 @@
+# Local database for MillOS. Start with:  docker compose up -d db
+# Creates the 'millos' database plus the two application roles (backend/dev/init-roles.sql).
+# Flyway (run by the backend on start-up) then creates the schema and loads the demo mill.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: millos-db
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: millos
+    ports:
+      - "5432:5432"
+    volumes:
+      - millos-db:/var/lib/postgresql/data
+      - ./backend/dev/init-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d millos"]
+      interval: 5s
+      retries: 10
+volumes:
+  millos-db:

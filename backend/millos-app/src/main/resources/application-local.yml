@@ -1,0 +1,28 @@
+# Local development: Docker Postgres from ../docker-compose.yml, dev login, demo data, no Google Cloud services.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/millos
+    username: millos_app
+    password: millos
+  flyway:
+    url: jdbc:postgresql://localhost:5432/millos
+    user: postgres
+    password: postgres
+    locations: classpath:db/migration,classpath:db/dev
+  security.oauth2.resourceserver.jwt.issuer-uri: ""
+  cloud.gcp:
+    core.enabled: false
+    pubsub.enabled: false
+    logging.enabled: false
+millos:
+  platform-datasource:
+    url: jdbc:postgresql://localhost:5432/millos
+    username: millos_platform
+    password: millos
+  dev:
+    jwt-secret: local-development-secret-change-me-0123456789
+  events.sink: log
+  outbox.relay.enabled: false
+management.tracing.enabled: false
+logging.level:
+  in.millos: DEBUG

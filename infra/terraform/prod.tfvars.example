@@ -1,0 +1,6 @@
+project_id  = "millos-prod"
+region      = "asia-south1"
+env         = "prod"
+domain      = "api.millos.in"
+image       = "asia-south1-docker.pkg.dev/millos-prod/millos/millos-app:REPLACE_SHA"
+alert_email = "oncall@example.com"
