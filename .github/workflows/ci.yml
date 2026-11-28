@@ -19,8 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
       - run: npm run typecheck
@@ -34,10 +34,15 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: backend } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: maven }
       - run: mvn -B -ntp verify
+      - name: Publish failing tests as annotations (readable without signing in)
+        if: failure()
+        run: |
+          python3 ../.github/scripts/junit_annotations.py $(ls */target/surefire-reports/*.xml */target/failsafe-reports/*.xml 2>/dev/null)
+          grep -h -m3 -E 'APPLICATION FAILED|Caused by|valid Docker environment' */target/*-reports/*.txt 2>/dev/null | head -8 | sed 's/^/::error title=log::/' || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -56,7 +61,7 @@ jobs:
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
     env: { PGPASSWORD: postgres }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f backend/dev/init-roles.sql
       - run: bash backend/db-tests/run.sh 5432
 
@@ -72,10 +77,10 @@ jobs:
         options: --health-cmd "pg_isready -U postgres -d millos" --health-interval 5s --health-retries 20
     env: { PGPASSWORD: postgres }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: maven }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - name: Database roles
         run: psql -h localhost -U postgres -d millos -v ON_ERROR_STOP=1 -f backend/dev/init-roles.sql
@@ -127,7 +132,7 @@ jobs:
     name: Docker image builds
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
