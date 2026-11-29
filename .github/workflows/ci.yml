@@ -66,6 +66,10 @@ jobs:
       - run: bash backend/db-tests/run.sh 5432
       - name: SQL contract (every SQL statement in the API prepared against the real schema as millos_app)
         run: python3 backend/tools/sql-contract-check.py 5432
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - name: Service scenarios (real gate and production services against PostgreSQL, Spring replaced by stand-ins)
+        run: bash backend/tools/service-harness/run.sh 5432
 
   full-stack:
     name: Full stack · API features, stress, browser e2e

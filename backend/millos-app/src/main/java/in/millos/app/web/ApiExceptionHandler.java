@@ -1,7 +1,9 @@
 package in.millos.app.web;
 
 import in.millos.app.gate.GateRepository;
+import in.millos.app.production.ProductionService;
 import in.millos.domain.gate.GateRuleViolation;
+import in.millos.domain.production.ProductionRuleViolation;
 import in.millos.domain.purchase.PurchaseRuleViolation;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -13,13 +15,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /** RFC 9457 problem responses. Business-rule refusals are 422 with the rule's own wording so desks can show it as-is. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
-  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class})
+  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class, ProductionRuleViolation.class})
   ProblemDetail rule(RuntimeException e) { return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", e.getMessage()); }
 
   @ExceptionHandler(OptimisticLockingFailureException.class)
   ProblemDetail conflict(RuntimeException e) { return problem(HttpStatus.CONFLICT, "Changed by someone else", e.getMessage()); }
 
-  @ExceptionHandler(GateRepository.TokenNotFound.class)
+  @ExceptionHandler({GateRepository.TokenNotFound.class, ProductionService.LotNotFound.class})
   ProblemDetail notFound(RuntimeException e) { return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage()); }
 
   /** Rules the database enforces itself (triggers), translated to the wording a desk can show. */
@@ -27,12 +29,20 @@ public class ApiExceptionHandler {
       "weighbridge signature does not match", "The weighbridge reading was altered or is not from a registered weighbridge; capture it again from the indicator",
       "weighbridge reading is too old", "Weighbridge reading is too old; capture it again from the indicator",
       "live weight without a weighbridge signature", "Capture the weight from the weighbridge indicator (signed reading), or enter it manually with a reason",
-      "manual weight on this token is not approved", "A manual weight on this token is waiting for approval by the owner or mill manager");
+      "manual weight on this token is not approved", "A manual weight on this token is waiting for approval by the owner or mill manager",
+      "lot is closed", "This lot is closed; reopen it to make a correction",
+      "lot outputs exceed input", "Outputs of this lot would exceed what was issued in",
+      "nothing recorded to reverse", "There is nothing recorded to reverse for this entry");
 
   @ExceptionHandler(DataIntegrityViolationException.class)
   ProblemDetail integrity(DataIntegrityViolationException e) {
     String cause = String.valueOf(e.getMostSpecificCause().getMessage());
     for (var r : DB_RULES.entrySet()) if (cause.contains(r.getKey())) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", r.getValue());
+    if (cause.contains("not enough stock")) {
+      String line = cause.substring(cause.indexOf("not enough stock")).split("\\R")[0];
+      return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "Not enough stock" + line.substring("not enough stock".length()));
+    }
+    if (cause.contains("lot_movement_reversed_once")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "This entry was already reversed");
     if (cause.contains("weighment_nonce_once")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "This weighbridge reading was already used; capture a new one");
     return problem(HttpStatus.CONFLICT, "Data integrity", "The database refused this change");
   }

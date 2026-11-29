@@ -77,6 +77,7 @@ cd backend
 mvn verify            # unit + integration (Testcontainers needs Docker)
 db-tests/run.sh 5432  # SQL safety tests against a running Postgres
 python3 tools/sql-contract-check.py 5432   # every SQL statement in the API prepared against the real schema as millos_app
+tools/service-harness/run.sh 5432          # the real gate and production services run against PostgreSQL (no Maven needed)
 
 # against the running full stack (API :8080 with the local profile, edge :7070)
 node loadtest/api/features.mjs        # every endpoint step by step: rules, roles, isolation, sync, platform (82 checks)
@@ -108,6 +109,22 @@ Never enable the `local` profile in a deployed environment.
 | Look and feel | `frontend/src/design/theme.css` |
 | Languages | `frontend/src/i18n/messages.ts` (English catalogue) + `locales/<code>.ts`; `npm test` fails on any missing string |
 | Database schema | new file in `backend/millos-app/src/main/resources/db/migration/` (never edit an applied one) |
+
+## Production
+
+| Call | What it does |
+|---|---|
+| `POST /api/v1/production/lots` `{plantId, kind, variety}` | opens a lot: `MILL-U1-0001`, `PARB-…`, `SRTX-…`, `PACK-…` |
+| `POST …/lots/{id}/inputs` `{location, item, kg, sourceLotId?}` | issues material from stock (never below zero); `sourceLotId` links lots for traceability |
+| `POST …/lots/{id}/outputs` `{fraction, kg, location}` | records HEAD_RICE, BROKEN, REJECTION, BRAN, HUSK, MOISTURE_LOSS, OTHER and posts them to stock |
+| `POST …/lots/{id}/reversals` `{movementId, reason}` | approver undoes one entry in full; stock goes back where it came from |
+| `POST …/lots/{id}/close` `{reason?}` | mass balance; outside tolerance (mill setting `production.massBalanceTolerancePct`, default 1%) only an approver closes, with a reason |
+| `POST …/lots/{id}/reopen` `{reason}` | approver reopens a closed lot for a correction |
+| `GET …/plants/{plantId}/lots?status=`, `GET …/lots/{id}` | lot register; lot detail with journal, live balance, QC results, upstream and downstream lots |
+
+Outputs can never exceed input, government (CMR, job-work) material never shares a lot with the mill's own and its output stays
+custody stock, and the journal is append-only. The database enforces these itself as well as the API.
+Approvers: owner, mill manager, production manager.
 
 ## Weighbridge security
 

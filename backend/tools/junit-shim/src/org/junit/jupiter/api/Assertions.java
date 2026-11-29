@@ -24,4 +24,7 @@ public final class Assertions {
     }
     throw new AssertionError("Expected " + type.getName() + " to be thrown, but nothing was thrown.");
   }
+  public static <T extends Throwable> T assertThrows(Class<T> type, Executable ex, String message) {
+    try { return assertThrows(type, ex); } catch (AssertionError e) { throw new AssertionError(message + " ==> " + e.getMessage()); }
+  }
 }
