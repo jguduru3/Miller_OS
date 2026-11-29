@@ -5,7 +5,13 @@ describe('access (mirrors the backend AccessPolicy)', () => {
     expect(navFor(['WEIGHBRIDGE_OPERATOR'])).toEqual(['gate']);
   });
   it('owner sees every built module', () => {
-    expect(navFor(['OWNER'])).toEqual(['dashboard', 'gate', 'production', 'qc', 'purchase', 'stock', 'cmr', 'weighbridges']);
+    expect(navFor(['OWNER'])).toEqual(['dashboard', 'gate', 'production', 'qc', 'purchase', 'sales', 'stock', 'cmr', 'weighbridges']);
+  });
+  it('salesperson sees sales and stock, not the gate or production', () => {
+    const nav = navFor(['SALES']);
+    expect(nav).toContain('sales'); expect(nav).toContain('stock');
+    expect(nav).not.toContain('gate'); expect(nav).not.toContain('production');
+    expect(can(['SALES'], 'SALES', 'CANCEL')).toBe(false);
   });
   it('chartered accountant sees the dashboard only and cannot act at the gate', () => {
     expect(navFor(['CA'])).toEqual(['dashboard']);

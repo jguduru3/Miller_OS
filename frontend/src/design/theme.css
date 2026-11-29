@@ -138,8 +138,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .drawer .dh { background: rgba(0, 0, 0, .88); color: #fff; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1; }
 .drawer .dh h2 { font: 300 24px/30px var(--font); } .drawer .dh small { font: 700 10.5px/16px var(--font); letter-spacing: .16em; text-transform: uppercase; color: #a6a6a6; }
 .drawer .db { padding: 20px 22px 40px; display: flex; flex-direction: column; gap: 18px; }
-.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .kv div { padding: 10px 12px; background: rgba(255, 255, 255, .35); border: 1px solid var(--edge); }
-[data-theme="dark"] .kv div { background: rgba(255, 255, 255, .04); }
+.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .kv > div { padding: 10px 12px; background: rgba(255, 255, 255, .35); border: 1px solid var(--edge); }
+[data-theme="dark"] .kv > div { background: rgba(255, 255, 255, .04); }
 .kv small { display: block; font: 700 10.5px/16px var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .timeline { list-style: none; border-left: 2px solid var(--line); margin-left: 6px; }
 .timeline li { padding: 0 0 12px 16px; position: relative; font-size: 13px; }
@@ -188,6 +188,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 
 /* Certificate of analysis: spaced blocks on screen; on paper only the certificate, without app chrome or buttons. */
 .cert { display: grid; gap: 14px; }
+.cert .tbl th { white-space: normal; padding: 8px; } .cert .tbl td { padding: 9px 8px; }
 @media print {
   body * { visibility: hidden; }
   .drawer, .drawer * { visibility: visible; }

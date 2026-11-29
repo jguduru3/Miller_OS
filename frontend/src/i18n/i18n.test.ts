@@ -34,6 +34,7 @@ describe('interface languages', () => {
     });
   }
 
+  const STATUTORY = ['GSTIN', 'HSN', 'IGST', 'CGST', 'SGST', 'IRN'];
   it('every visible string in the pages goes through the catalogue', () => {
     // JSX text that starts with a letter and is not inside {…}: an untranslated label.
     const offenders: string[] = [];
@@ -42,6 +43,7 @@ describe('interface languages', () => {
       const src = readFileSync(f, 'utf8');
       for (const m of src.matchAll(/(?<![=-])>\s*([A-Za-z][A-Za-z ,.'()/&-]{2,}?)\s*<(?=\/|[a-z])/g)) {
         if (m[1] === 'MillOS' || /^\w+\.\w+$/.test(m[1])) continue; // brand name; `api.get<T>(` generics
+        if (STATUTORY.includes(m[1])) continue; // GST law's own abbreviations, printed the same in every language
         offenders.push(`${f}: ${m[1]}`);
       }
     }

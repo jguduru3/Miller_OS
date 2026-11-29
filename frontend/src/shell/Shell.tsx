@@ -17,10 +17,11 @@ const NAV: Record<Page, { label: MessageKey; icon: IconName; section: MessageKey
   qc: { label: 'QC lab', icon: 'flask', section: 'Operations' },
   stock: { label: 'Inventory', icon: 'stock', section: 'Operations' },
   purchase: { label: 'Paddy purchase', icon: 'purchase', section: 'Commercial' },
+  sales: { label: 'Sales & dispatch', icon: 'truck', section: 'Commercial' },
   cmr: { label: 'CMR & government', icon: 'cmr', section: 'Commercial' },
   weighbridges: { label: 'Weighbridges', icon: 'key', section: 'Settings' },
 };
-const ORDER: Page[] = ['dashboard', 'gate', 'production', 'qc', 'stock', 'purchase', 'cmr', 'weighbridges'];
+const ORDER: Page[] = ['dashboard', 'gate', 'production', 'qc', 'stock', 'purchase', 'sales', 'cmr', 'weighbridges'];
 
 const PlantCtx = createContext<{ plantId: string; me: Me }>({ plantId: '', me: {} as Me });
 export const usePlant = () => useContext(PlantCtx);

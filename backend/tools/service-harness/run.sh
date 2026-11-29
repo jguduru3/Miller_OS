@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compiles the real gate and production services against small Spring/Jackson stand-ins and runs the scenarios against
+# Compiles the real services, their controllers and the API error mapping against small Spring/Jackson stand-ins and runs the scenarios against
 # a freshly migrated PostgreSQL. Usage: tools/service-harness/run.sh [port] [gate|production|qc|inventory ...]
 # Needs: JDK 21, psql, PGPASSWORD for postgres, roles millos_app/millos_platform with password 'millos' (backend/dev/init-roles.sql),
 # and the PostgreSQL JDBC driver (downloaded once from the pgjdbc GitHub release).
@@ -14,5 +14,6 @@ for M in $(ls "$ROOT"/millos-app/src/main/resources/db/migration/V*.sql | sort -
 APP="$ROOT/millos-app/src/main/java/in/millos/app"
 rm -rf "$OUT/classes"; mkdir -p "$OUT/classes"
 javac -nowarn -d "$OUT/classes" -cp "$JAR" $(find "$HERE/stubs" "$HERE/scenarios" "$ROOT/millos-domain/src/main/java" -name '*.java') \
-  "$APP/tenancy/TenantContext.java" "$APP/audit/AuditService.java" $(ls "$APP"/gate/*.java | grep -v Controller) "$APP/production/ProductionService.java" "$APP/qc/QcService.java" "$APP/stock/InventoryService.java" 2>&1 | grep -v '^Note' || true
-java -cp "$OUT/classes:$JAR" in.millos.app.Harness "jdbc:postgresql://localhost:$PORT/millos_harness" "${MILLOS_ROLE_PASSWORD:-millos}" "${PGPASSWORD:-postgres}" "$@"
+  "$APP/tenancy/TenantContext.java" "$APP/audit/AuditService.java" "$APP"/gate/*.java "$APP"/device/*.java "$APP"/production/*.java "$APP"/qc/*.java \
+  "$APP"/stock/*.java "$APP"/sales/*.java "$APP/web/ApiExceptionHandler.java" 2>&1 | grep -v '^Note' || true
+java -Dstdout.encoding=UTF-8 -cp "$OUT/classes:$JAR" in.millos.app.Harness "jdbc:postgresql://localhost:$PORT/millos_harness" "${MILLOS_ROLE_PASSWORD:-millos}" "${PGPASSWORD:-postgres}" "$@"

@@ -77,7 +77,7 @@ cd backend
 mvn verify            # unit + integration (Testcontainers needs Docker)
 db-tests/run.sh 5432  # SQL safety tests against a running Postgres
 python3 tools/sql-contract-check.py 5432   # every SQL statement in the API prepared against the real schema as millos_app
-tools/service-harness/run.sh 5432          # the real gate, production, QC and inventory services run against PostgreSQL (no Maven needed)
+tools/service-harness/run.sh 5432          # the real gate, production, QC, inventory and sales services (and every controller, compiled) run against PostgreSQL (no Maven needed)
 
 # against the running full stack (API :8080 with the local profile, edge :7070)
 node loadtest/api/features.mjs        # every endpoint step by step: rules, roles, isolation, sync, platform (82 checks)
@@ -150,6 +150,21 @@ the database refuses to issue it into the next lot (for example sortex into pack
 | `GET …/ageing`, `…/minimums`, `…/movements` | FIFO stock age by location, minimum levels with items to replenish, movement history |
 
 Stock never goes negative and a decided count is final; both enforced by the database.
+
+## Sales & dispatch
+
+| Call | What it does |
+|---|---|
+| `GET/POST /api/v1/sales/customers` | customers with GSTIN (checked against the state), GST state code, credit limit (empty = cash), what they owe |
+| `POST /api/v1/sales/orders` | order lines with GST: CGST + SGST within the mill's state, IGST across states; `quotation: true` saves without confirming |
+| `POST /api/v1/sales/orders/{id}/confirm` `{reason}` | credit check (unpaid invoices + open orders + this order); over the limit only the owner or mill manager, not the order taker, confirms with a reason. An order created over the limit is kept as a quotation |
+| `POST /api/v1/sales/dispatches` | a tax invoice (`U1/26-27/00001`, ≤ 16 characters, per financial year): real vehicle number, never beyond the order or stock, rice only from a QC-released lot, e-way bill above ₹50,000 |
+| `GET /api/v1/sales/dispatches/{id}/invoice` | printable invoice: seller and buyer GSTIN, HSN, tax split, e-way bill and validity, IRN |
+
+E-way bill and e-invoice: mill setting `compliance` `{"mode": …}`. `MANUAL` (default): the e-way bill number generated on the
+government portal is entered at dispatch. `TEST`: the IRN is computed as the e-invoice system does (SHA-256 of GSTIN, year, type,
+number) and the e-way number simulated; invoices are marked TEST. `LIVE`: refused until GSP credentials are configured;
+nothing is ever faked as filed.
 
 ## Weighbridge security
 

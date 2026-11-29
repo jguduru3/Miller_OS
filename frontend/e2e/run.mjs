@@ -236,6 +236,55 @@ try {
   await page.screenshot({ path: `${OUT}/11-inventory.png`, fullPage: true });
   step('minimum stock level set; the item shows below minimum');
 
+  // Sales: an inter-state order, a dispatch refused for a fake vehicle and a missing e-way bill, then the tax invoice;
+  // an order over the credit limit is kept as a quotation that its creator cannot approve.
+  await page.goto(BASE + '/sales');
+  await page.getByText('New order').waitFor();
+  const orderForm = page.locator('form', { has: page.getByRole('button', { name: 'Create and confirm order' }) });
+  await orderForm.getByLabel('Customer').selectOption({ label: 'Gulf Star Imports · 27' });
+  await orderForm.getByLabel('Item').fill('BRAN');
+  await orderForm.getByLabel('Quantity (MT)').fill('10');
+  await orderForm.getByLabel('Rate (₹ per quintal)').fill('1800');
+  await page.getByRole('button', { name: 'Create and confirm order' }).click();
+  await page.getByText(/Order SO-U1-00001: Confirmed/).first().waitFor();
+  step('inter-state order SO-U1-00001 confirmed within the credit limit');
+
+  await page.locator('tr', { hasText: 'SO-U1-00001' }).getByRole('button', { name: 'Dispatch' }).click();
+  const drawer = page.locator('.drawer');
+  await drawer.getByLabel('Quantity (MT)').fill('10');
+  await drawer.getByLabel('Load from').selectOption({ index: 1 });
+  await drawer.getByLabel('Vehicle number').fill('tgfhg');
+  await drawer.getByLabel('Distance (km)').fill('700');
+  await drawer.getByRole('button', { name: 'Raise invoice and dispatch' }).click();
+  await page.getByText(/'tgfhg' is not a vehicle registration number/).first().waitFor();
+  await drawer.getByLabel('Vehicle number').fill('mh04ab1234');
+  await drawer.getByRole('button', { name: 'Raise invoice and dispatch' }).click();
+  await page.getByText('An e-way bill number has 12 digits').first().waitFor();
+  await drawer.getByLabel('E-way bill number').fill('3310 0987 6543');
+  await drawer.getByRole('button', { name: 'Raise invoice and dispatch' }).click();
+  await page.getByText(/Invoice U1\/\d{2}-\d{2}\/00001 raised/).first().waitFor();
+  const inv = page.locator('.drawer');
+  await inv.getByText('MH 04 AB 1234').waitFor();
+  await inv.getByText('IGST', { exact: true }).waitFor();
+  await inv.getByText('2302').waitFor();
+  await page.screenshot({ path: `${OUT}/12-sales-invoice.png`, fullPage: false });
+  step("'tgfhg' and a missing e-way bill refused; tax invoice raised with IGST, HSN 2302 and the vehicle normalised");
+  await inv.getByRole('button', { name: 'Close' }).first().click();
+
+  await orderForm.getByLabel('Customer').selectOption({ label: 'Gulf Star Imports · 27' });
+  await orderForm.getByLabel('Item').fill('BRAN');
+  await orderForm.getByLabel('Quantity (MT)').fill('50');
+  await orderForm.getByLabel('Rate (₹ per quintal)').fill('2000');
+  await page.getByRole('button', { name: 'Create and confirm order' }).click();
+  await page.getByText(/SO-U1-00002 takes Gulf Star Imports to ₹12,39,000 against a limit of ₹10,00,000/).first().waitFor();
+  await page.locator('tr', { hasText: 'SO-U1-00002' }).getByText('Quotation', { exact: true }).waitFor();
+  await page.locator('tr', { hasText: 'SO-U1-00002' }).getByRole('button', { name: 'Confirm' }).click();
+  await page.getByLabel(/Reason for allowing credit above the limit on SO-U1-00002/).fill('Advance received by RTGS this morning');
+  await page.getByRole('button', { name: 'Approve credit and confirm' }).click();
+  await page.getByText('The person who took the order cannot also approve the credit').first().waitFor();
+  await page.screenshot({ path: `${OUT}/13-sales.png`, fullPage: false });
+  step('over the credit limit: kept as a quotation; the person who took it cannot approve the credit');
+
   await page.goto(BASE + '/weighbridges');
   await page.getByLabel('Weighbridge code').fill('WB-2');
   await page.getByRole('button', { name: 'Register weighbridge' }).click();

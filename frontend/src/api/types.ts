@@ -57,3 +57,17 @@ export interface CountRow { id: string; location: string; item: string; bookMt: 
 export interface AgeingRow { location: string; item: string; qtyMt: number; upTo30: number; d31to90: number; d91to180: number; over180: number; oldestDays: number | null }
 export interface MinimumRow { item: string; minMt: number; qtyMt: number; below: boolean }
 export interface MovementRow { id: number; location: string; item: string; movement: string; qtyMt: number; bags: number | null; reference: string; lotRef: string | null; transferRef: string | null; at: string }
+export interface Customer { id: string; name: string; gstin: string | null; stateCode: string | null; creditLimitInr: number | null; phone: string | null; address: string | null; outstanding: number; lastInvoice: string | null }
+export type OrderStatus = 'QUOTATION' | 'CONFIRMED' | 'CLOSED' | 'CANCELLED';
+export interface OrderRow { id: string; orderNo: string; status: OrderStatus; customer: string; total: number; createdBy: string; createdAt: string; creditOverrideBy: string | null; orderedMt: number; dispatchedMt: number }
+export interface OrderLine { id: number; lineNo: number; item: string; qtyMt: number; ratePerQtl: number; gstPct: number; dispatchedMt: number }
+export interface OrderDetail { id: string; orderNo: string; status: OrderStatus; customerId: string; customer: string; gstin: string | null; placeOfSupply: string; taxable: number; cgst: number; sgst: number; igst: number; total: number;
+  createdBy: string; createdAt: string; creditOverrideBy: string | null; creditOverrideReason: string | null; cancelReason: string | null; lines: OrderLine[];
+  dispatches: { id: string; invoiceNo: string; invoiceDate: string; vehicleNo: string; ewayBillNo: string | null; total: number; complianceMode: string }[] }
+export interface OrderView { id: string; orderNo: string; status: OrderStatus; total: number; creditOverride: boolean; notice?: string | null }
+export interface DispatchView { id: string; invoiceNo: string; total: number; ewayBillNo: string | null; irn: string | null; complianceMode: string; orderStatus: OrderStatus }
+export interface DispatchRow { id: string; invoiceNo: string; invoiceDate: string; customer: string; vehicleNo: string; ewayBillNo: string | null; total: number; complianceMode: string; orderNo: string }
+export interface Invoice { id: string; invoiceNo: string; invoiceDate: string; vehicleNo: string; transporter: string | null; distanceKm: number | null; ewayBillNo: string | null; ewayValidUntil: string | null;
+  irn: string | null; complianceMode: string; taxable: number; cgst: number; sgst: number; igst: number; total: number; orderNo: string; placeOfSupply: string; seller: string; sellerGstin: string | null;
+  sellerState: string | null; plant: string; buyer: string; buyerGstin: string | null; buyerState: string | null; buyerAddress: string | null;
+  lines: { item: string; qtyMt: number; ratePerQtl: number; gstPct: number; lotNo: string | null; hsn: string; taxable: number }[] }

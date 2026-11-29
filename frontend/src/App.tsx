@@ -12,6 +12,7 @@ import { Login } from './pages/Login';
 import { Production } from './pages/Production';
 import { Purchase } from './pages/Purchase';
 import { Qc } from './pages/Qc';
+import { Sales } from './pages/Sales';
 import { Stock } from './pages/Stock';
 import { Weighbridges } from './pages/Weighbridges';
 import { Shell } from './shell/Shell';
@@ -33,6 +34,7 @@ export function App() {
         {pages.includes('production') && <Route path="/production" element={<Production />} />}
         {pages.includes('qc') && <Route path="/qc" element={<Qc />} />}
         {pages.includes('purchase') && <Route path="/purchase" element={<Purchase />} />}
+        {pages.includes('sales') && <Route path="/sales" element={<Sales />} />}
         {pages.includes('stock') && <Route path="/stock" element={<Stock />} />}
         {pages.includes('cmr') && <Route path="/cmr" element={<Cmr />} />}
         {pages.includes('weighbridges') && <Route path="/weighbridges" element={<Weighbridges />} />}
