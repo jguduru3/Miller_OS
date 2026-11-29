@@ -14,6 +14,7 @@ public final class Assertions {
   public static void assertFalse(boolean c, String m) { if (c) throw new AssertionError(m); }
   public static void assertNotNull(Object o) { if (o == null) throw new AssertionError("expected: not <null>"); }
   public static void assertNull(Object o) { if (o != null) throw new AssertionError("expected: <null> but was: <" + o + ">"); }
+  public static void assertNotEquals(Object u, Object a) { if (Objects.equals(u, a)) throw new AssertionError("expected: not equal but was: <" + a + ">"); }
   public static void fail(String m) { throw new AssertionError(m); }
   @FunctionalInterface public interface Executable { void execute() throws Throwable; }
   public static <T extends Throwable> T assertThrows(Class<T> type, Executable ex) {

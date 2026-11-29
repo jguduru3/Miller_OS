@@ -312,6 +312,11 @@ const bn: Table = {
   "Dispatch value": "প্রেরণ মূল্য",
   "Energy intensity": "বিদ্যুৎ ব্যবহারের হার",
   "Target": "লক্ষ্য",
-  "Spec": "মান"
+  "Spec": "মান",
+  "Manual weight waiting for approval by the owner or mill manager": "ম্যানুয়াল ওজন মালিক বা মিল ম্যানেজারের অনুমোদনের অপেক্ষায়",
+  "Approve manual weight": "ম্যানুয়াল ওজন অনুমোদন করুন",
+  "Cancel token": "টোকেন বাতিল করুন",
+  "Cancellation reason": "বাতিলের কারণ",
+  "Manual weight approved": "ম্যানুয়াল ওজন অনুমোদিত"
 };
 export default bn;

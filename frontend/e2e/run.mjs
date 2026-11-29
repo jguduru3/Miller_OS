@@ -93,6 +93,37 @@ try {
   await page.getByText('E2E Farmer').first().waitFor();
   step('bill appears in the purchase register');
 
+  // Maker-checker and cancellation: a manual gross weight waits for approval; its author cannot approve it.
+  await page.goto(BASE + '/gate');
+  await page.getByRole('button', { name: 'New gate entry' }).click();
+  const vehicle2 = `TS 09 E3 ${1000 + Math.floor(Math.random() * 8999)}`;
+  await page.getByLabel('Vehicle number').fill(vehicle2);
+  await page.getByLabel('Driver name').fill('Mahesh');
+  await page.getByLabel('Driver mobile').fill('9876543211');
+  await page.getByLabel('Party (farmer / supplier)').fill('E2E Manual');
+  await page.getByLabel('Bags (declared)').fill('300');
+  await page.getByRole('button', { name: 'Create token' }).click();
+  await page.getByRole('button', { name: 'Send to quality desk' }).click();
+  await page.getByLabel('Moisture %').fill('17.2');
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await page.getByRole('button', { name: 'Manual entry' }).click();
+  await page.getByLabel('Weight (kg)').fill('26500');
+  await page.getByLabel('Reason (required, audited)').fill('Indicator display fault');
+  await page.getByRole('button', { name: 'Save manual weight' }).click();
+  await page.getByText('Manual weight waiting for approval by the owner or mill manager').waitFor();
+  await page.getByRole('button', { name: 'Approve manual weight' }).click();
+  await page.getByText('someone other than the person who entered it').first().waitFor();
+  step('manual weight waits for approval and its author cannot approve it');
+
+  await page.getByText('Cancel token').first().click();
+  await page.getByLabel('Cancellation reason').fill('Vehicle left without unloading');
+  await page.getByRole('button', { name: 'Cancel token' }).click();
+  await page.getByText('Vehicle left without unloading').first().waitFor();
+  if (await page.getByRole('button', { name: 'Approve manual weight' }).count()) throw new Error('a cancelled token must not offer approval');
+  if (await page.getByText('token.cancelled').count()) throw new Error('journey shows a raw event code');
+  await page.screenshot({ path: `${OUT}/04-cancelled.png` });
+  step('an approver cancels the load before stock, with a reason');
+
   const m = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   await m.addInitScript((t) => localStorage.setItem('millos.token', t), await page.evaluate(() => localStorage.getItem('millos.token')));
   await m.goto(BASE + '/dashboard'); await m.getByText('Energy intensity').first().waitFor();

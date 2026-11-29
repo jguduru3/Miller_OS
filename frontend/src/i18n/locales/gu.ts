@@ -312,6 +312,11 @@ const gu: Table = {
   "Dispatch value": "રવાનગી મૂલ્ય",
   "Energy intensity": "ઊર્જા વપરાશ દર",
   "Target": "લક્ષ્ય",
-  "Spec": "ધોરણ"
+  "Spec": "ધોરણ",
+  "Manual weight waiting for approval by the owner or mill manager": "મેન્યુઅલ વજન માલિક અથવા મિલ મેનેજરની મંજૂરીની રાહ જોઈ રહ્યું છે",
+  "Approve manual weight": "મેન્યુઅલ વજન મંજૂર કરો",
+  "Cancel token": "ટોકન રદ કરો",
+  "Cancellation reason": "રદ કરવાનું કારણ",
+  "Manual weight approved": "મેન્યુઅલ વજન મંજૂર"
 };
 export default gu;

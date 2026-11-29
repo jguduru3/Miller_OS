@@ -312,6 +312,11 @@ const te: Table = {
   "Dispatch value": "రవాణా విలువ",
   "Energy intensity": "విద్యుత్ వినియోగ రేటు",
   "Target": "లక్ష్యం",
-  "Spec": "ప్రమాణం"
+  "Spec": "ప్రమాణం",
+  "Manual weight waiting for approval by the owner or mill manager": "మాన్యువల్ బరువు యజమాని లేదా మిల్లు మేనేజర్ ఆమోదం కోసం వేచి ఉంది",
+  "Approve manual weight": "మాన్యువల్ బరువును ఆమోదించండి",
+  "Cancel token": "టోకెన్ రద్దు చేయండి",
+  "Cancellation reason": "రద్దు కారణం",
+  "Manual weight approved": "మాన్యువల్ బరువు ఆమోదించబడింది"
 };
 export default te;

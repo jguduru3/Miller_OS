@@ -312,6 +312,11 @@ const pa: Table = {
   "Dispatch value": "ਭੇਜਣ ਦਾ ਮੁੱਲ",
   "Energy intensity": "ਊਰਜਾ ਖਪਤ ਦਰ",
   "Target": "ਟੀਚਾ",
-  "Spec": "ਮਿਆਰ"
+  "Spec": "ਮਿਆਰ",
+  "Manual weight waiting for approval by the owner or mill manager": "ਹੱਥੀਂ ਦਰਜ ਭਾਰ ਮਾਲਕ ਜਾਂ ਮਿੱਲ ਮੈਨੇਜਰ ਦੀ ਮਨਜ਼ੂਰੀ ਦੀ ਉਡੀਕ ਵਿੱਚ ਹੈ",
+  "Approve manual weight": "ਹੱਥੀਂ ਦਰਜ ਭਾਰ ਮਨਜ਼ੂਰ ਕਰੋ",
+  "Cancel token": "ਟੋਕਨ ਰੱਦ ਕਰੋ",
+  "Cancellation reason": "ਰੱਦ ਕਰਨ ਦਾ ਕਾਰਨ",
+  "Manual weight approved": "ਹੱਥੀਂ ਦਰਜ ਭਾਰ ਮਨਜ਼ੂਰ"
 };
 export default pa;

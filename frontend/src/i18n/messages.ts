@@ -313,6 +313,11 @@ export const MESSAGES = [
   "Energy intensity",
   "Target",
   "Spec",
+  "Manual weight waiting for approval by the owner or mill manager",
+  "Approve manual weight",
+  "Cancel token",
+  "Cancellation reason",
+  "Manual weight approved"
 ] as const;
 
 export type MessageKey = (typeof MESSAGES)[number];

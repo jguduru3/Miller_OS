@@ -12,6 +12,7 @@ const GATE_WORK = ['OWNER', 'MILL_MANAGER', 'GATE_WATCHMAN', 'WEIGHBRIDGE_OPERAT
 const QC_WORK = [...GATE_WORK, 'QC_MANAGER'];
 const YARD_WORK = [...GATE_WORK, 'STORE_MANAGER'];
 const BILL_WORK = ['OWNER', 'MILL_MANAGER', 'PURCHASE_MANAGER'];
+const APPROVERS = ['OWNER', 'MILL_MANAGER'];
 
 const now = () => new Date();
 const minsAgo = (m) => new Date(Date.now() - m * 60000).toISOString();
@@ -60,6 +61,12 @@ function weight() {
   const kg = Math.max(0, Math.round((scale.from + (scale.target - scale.from) * p) / 20) * 20 + (scale.target ? jitter : 0));
   return { kg, stable: settled, connected: true };
 }
+// Like the real gateway, a stable reading requested for a token comes back signed (the mock signature is not checked).
+function weightFor(token) {
+  const w = weight();
+  if (!token || !w.stable || !(w.kg > 0)) return w;
+  return { ...w, reading: { device: 'WB-1', token, kg: w.kg, signedAt: Math.floor(Date.now() / 1000), nonce: randomUUID(), signature: 'mock' } };
+}
 
 // ---------- helpers ----------
 class Problem extends Error { constructor(status, detail) { super(detail); this.status = status; } }
@@ -80,7 +87,7 @@ function advance(t, to, actor, detail) {
   t.events.push({ type: `token.${to.toLowerCase()}`, actor, detail: detail ?? null, at: t.stageAt });
 }
 const expect = (t, stage) => rule(t.stage === stage, `Token ${t.tokenNo} is at ${t.stage}, not ${stage}`);
-const view = (t) => ({ id: t.id, tokenNo: t.tokenNo, stage: t.stage, version: t.version, netMt: null, manualWeight: t.weighments.some((w) => w.manual) });
+const view = (t) => ({ id: t.id, tokenNo: t.tokenNo, stage: t.stage, version: t.version, netMt: null, manualWeight: t.weighments.some((w) => w.manual), manualPendingApproval: !!t.manualPending });
 const waiting = (t) => Math.max(0, Math.round((Date.now() - new Date(t.stageAt)) / 60000));
 
 function computeBill(t, body) {
@@ -124,7 +131,7 @@ function dashboard(mill, days) {
       k('dispatchValue', 'Dispatch value', Math.round(7.12e7 * f), 'INR', Math.round(6.84e7 * f), null, null, 'up'),
       k('energyIntensity', 'Energy intensity', 41.6, 'kWh/MT', 43.1, 40, 'Target', 'down'),
     ],
-    gate: { arrived: toks.length, inYard: toks.filter((t) => !['EXITED', 'REJECTED'].includes(t.stage)).length, rejected: by('REJECTED'), unloaded: toks.filter((t) => ORDER.indexOf(t.stage) > 3).length, exited: by('EXITED'), receivedMt: r2(toks.filter((t) => t.weighments.length === 2).reduce((a, t) => a + (t.weighments[0].kg - t.weighments[1].kg) / 1000, 0)) },
+    gate: { arrived: toks.length, inYard: toks.filter((t) => !['EXITED', 'REJECTED', 'CANCELLED'].includes(t.stage)).length, rejected: by('REJECTED'), unloaded: toks.filter((t) => ORDER.indexOf(t.stage) > 3).length, exited: by('EXITED'), receivedMt: r2(toks.filter((t) => t.weighments.length === 2).reduce((a, t) => a + (t.weighments[0].kg - t.weighments[1].kg) / 1000, 0)) },
     money: { stockValue: r2(stock.reduce((a, s) => a + s.value, 0)), payables },
     stock: merged,
     openByStage: Object.fromEntries(ORDER.slice(0, 7).map((s) => [s, by(s)])),
@@ -140,7 +147,7 @@ function dashboard(mill, days) {
 // ---------- routes ----------
 async function route(req, url, body) {
   const p = url.pathname, m = req.method;
-  if (p === '/edge/weight') return weight();
+  if (p === '/edge/weight') return weightFor(url.searchParams.get('token'));
   if (p === '/edge/sim/load' && m === 'POST') { const w = weight(); Object.assign(scale, { from: w.kg, target: Number(url.searchParams.get('kg') ?? 30000), at: Date.now() }); return { ok: true }; }
   if (p === '/edge/sim/unload' && m === 'POST') { const w = weight(); Object.assign(scale, { from: w.kg, target: 0, at: Date.now() }); return { ok: true }; }
   if (p === '/dev/mills') return MILLS.map((x) => ({ code: x.code, name: x.name }));
@@ -162,13 +169,13 @@ async function route(req, url, body) {
   }
   if ((r = p.match(/^\/api\/v1\/gate\/plants\/([^/]+)\/board$/))) {
     rule(r[1] === mill.plant.id, 'Unknown plant');
-    return [...mill.tokens.values()].filter((t) => !['EXITED', 'REJECTED'].includes(t.stage))
+    return [...mill.tokens.values()].filter((t) => !['EXITED', 'REJECTED', 'CANCELLED'].includes(t.stage))
       .map((t) => ({ id: t.id, tokenNo: t.tokenNo, vehicleNo: t.vehicleNo, party: t.party, purchaseType: t.purchaseType, variety: t.variety, bags: t.bags, stage: t.stage, waitingMinutes: waiting(t) }));
   }
   if (p === '/api/v1/gate/tokens' && m === 'POST') {
     need(ctx, GATE_WORK);
     rule(body.vehicleNo?.trim(), 'Vehicle number is required'); rule(/^\d{10}$/.test(body.driverPhone ?? '') && body.bags > 0, 'Some fields are missing or invalid');
-    { const v = body.vehicleNo.trim().replace(/s+/g, ' ').toUpperCase(); const dup = [...mill.tokens.values()].find((t) => t.vehicleNo.replace(/s/g, '') === v.replace(/s/g, '') && !['EXITED', 'REJECTED'].includes(t.stage)); rule(!dup, `Vehicle ${v} already has an open token #${dup?.tokenNo}`); }
+    { const v = body.vehicleNo.trim().replace(/s+/g, ' ').toUpperCase(); const dup = [...mill.tokens.values()].find((t) => t.vehicleNo.replace(/s/g, '') === v.replace(/s/g, '') && !['EXITED', 'REJECTED', 'CANCELLED'].includes(t.stage)); rule(!dup, `Vehicle ${v} already has an open token #${dup?.tokenNo}`); }
     const t = { id: randomUUID(), tokenNo: Math.max(...[...mill.tokens.values()].map((x) => x.tokenNo)) + 1, vehicleNo: body.vehicleNo.toUpperCase(), driverName: body.driverName, driverPhone: body.driverPhone, party: body.partyName,
       purchaseType: body.purchaseType, variety: body.variety || null, bags: body.bags, stage: 'GATE_ENTRY', moisturePct: null, fmPct: null, godown: null, stack: null, rejectReason: null, version: 0,
       openedAt: now().toISOString(), stageAt: now().toISOString(), events: [{ type: 'token.open', actor: ctx.user, detail: null, at: now().toISOString() }], weighments: [], bill: null };
@@ -192,12 +199,18 @@ async function route(req, url, body) {
         const key = req.headers['idempotency-key'];
         if (key && mill.idem.has(key)) return mill.idem.get(key);
         rule(t.stage === 'GROSS_WEIGHT' || t.stage === 'TARE_WEIGHT', `Token ${t.tokenNo} is not waiting for a weighment`);
-        rule(body.mt > 0, 'Weight must be positive');
-        if (body.manual) rule(body.reason?.trim(), 'A manual weight needs a reason'); else rule(body.stable, 'Wait for a stable reading before capturing');
-        const kg = Math.round(body.mt * 1000);
+        if (!body.manual) {
+          rule(body.reading, 'Capture the weight from the weighbridge indicator (signed reading), or enter it manually with a reason');
+          rule(body.reading.token === t.id, 'This weighbridge reading was taken for another token');
+          rule(!mill.nonces?.has(body.reading.nonce), 'This weighbridge reading was already used; capture a new one');
+          (mill.nonces ??= new Set()).add(body.reading.nonce);
+        } else rule(body.reason?.trim(), 'A manual weight needs a reason');
+        const kg = body.manual ? Math.round(body.mt * 1000) : body.reading.kg;
+        rule(kg > 0, 'Weight must be positive');
         if (t.stage === 'TARE_WEIGHT') { const g = t.weighments.find((w) => w.kind === 'GROSS').kg; rule(kg < g, `Tare ${kg / 1000} MT must be lower than gross ${g / 1000} MT`); }
+        if (body.manual) { t.manualPending = true; t.manualEnteredBy = ctx.user; }
         const kind = t.stage === 'GROSS_WEIGHT' ? 'GROSS' : 'TARE';
-        t.weighments.push({ kind, kg, stable: !!body.stable, manual: !!body.manual, reason: body.reason ?? null, deviceId: body.deviceId ?? 'WB-1', at: now().toISOString() });
+        t.weighments.push({ kind, kg, stable: !body.manual, manual: !!body.manual, reason: body.reason ?? null, deviceId: body.manual ? (body.deviceId ?? 'WB-1') : body.reading.device, at: now().toISOString() });
         advance(t, kind === 'GROSS' ? 'UNLOADING' : 'BILLING', ctx.user, `${kind.toLowerCase()} ${kg} kg${body.manual ? ' · manual: ' + body.reason : ''}`);
         const res = view(t); if (key) mill.idem.set(key, res); return res;
       }
@@ -205,8 +218,10 @@ async function route(req, url, body) {
         t.godown = body.godown; t.stack = body.stack || null; t.bags = body.bags; advance(t, 'TARE_WEIGHT', ctx.user, `${body.godown} · ${body.bags} bags`); return view(t);
       case 'bill': {
         need(ctx, BILL_WORK); expect(t, 'BILLING'); rule(body.ratePerQuintal > 0, 'Some fields are missing or invalid');
-        const b = computeBill(t, body);
-        const billNo = `PB-${++mill.billSeq}`;
+        rule(!t.manualPending, `Token ${t.tokenNo} has a manual weight waiting for approval by the owner or mill manager`);
+        // Like the API: moisture and foreign matter come from the lab result on the token, never from the bill form.
+        const b = computeBill(t, { ...body, moisturePct: t.moisturePct, foreignMatterPct: t.fmPct });
+        const billNo = `PB-${mill.plant.code}-${t.tokenNo}`;
         t.bill = { billNo, payableQtl: b.payableQuintals, paddyValue: b.paddyValue, netPayable: b.netPayableToSeller, status: 'DRAFT' };
         mill.bills.push({ id: randomUUID(), billNo, tokenNo: t.tokenNo, party: t.party, purchaseType: t.purchaseType, payableQtl: b.payableQuintals, ratePerQtl: body.ratePerQuintal, paddyValue: b.paddyValue,
           advanceAdjusted: b.advanceAdjusted, brokerCommission: b.brokerCommission, netPayable: b.netPayableToSeller, status: 'DRAFT', createdAt: now().toISOString() });
@@ -214,6 +229,13 @@ async function route(req, url, body) {
         advance(t, 'GATE_PASS', ctx.user, billNo); return b;
       }
       case 'exit': need(ctx, GATE_WORK); expect(t, 'GATE_PASS'); advance(t, 'EXITED', ctx.user); return view(t);
+      case 'approve-manual-weight': need(ctx, APPROVERS);
+        rule(t.manualPending, `Token ${t.tokenNo} has no manual weight waiting for approval`);
+        rule(t.manualEnteredBy !== ctx.user, 'A manual weight must be approved by someone other than the person who entered it');
+        t.manualPending = false; t.events.push({ type: 'weighment.manual_approved', actor: ctx.user, detail: body?.note || 'approved', at: now().toISOString() }); t.version++; return view(t);
+      case 'cancel': need(ctx, APPROVERS); rule(body.reason?.trim(), 'A cancellation needs a reason');
+        rule(['GATE_ENTRY', 'QUALITY', 'GROSS_WEIGHT', 'UNLOADING', 'TARE_WEIGHT'].includes(t.stage), `Token ${t.tokenNo} is already in stock; correct it with a stock adjustment instead of cancelling`);
+        t.cancelReason = body.reason; advance(t, 'CANCELLED', ctx.user, body.reason); return view(t);
     }
   }
   throw new Problem(404, `No route ${m} ${p}`);

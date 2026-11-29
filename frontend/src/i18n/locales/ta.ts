@@ -312,6 +312,11 @@ const ta: Table = {
   "Dispatch value": "அனுப்பிய மதிப்பு",
   "Energy intensity": "மின் நுகர்வு விகிதம்",
   "Target": "இலக்கு",
-  "Spec": "தரநிலை"
+  "Spec": "தரநிலை",
+  "Manual weight waiting for approval by the owner or mill manager": "கைமுறை எடை உரிமையாளர் அல்லது ஆலை மேலாளரின் ஒப்புதலுக்காகக் காத்திருக்கிறது",
+  "Approve manual weight": "கைமுறை எடையை அங்கீகரிக்கவும்",
+  "Cancel token": "டோக்கனை ரத்து செய்யவும்",
+  "Cancellation reason": "ரத்து செய்வதற்கான காரணம்",
+  "Manual weight approved": "கைமுறை எடை அங்கீகரிக்கப்பட்டது"
 };
 export default ta;

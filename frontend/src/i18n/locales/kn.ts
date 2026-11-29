@@ -312,6 +312,11 @@ const kn: Table = {
   "Dispatch value": "ರವಾನೆ ಮೌಲ್ಯ",
   "Energy intensity": "ವಿದ್ಯುತ್ ಬಳಕೆ ದರ",
   "Target": "ಗುರಿ",
-  "Spec": "ಮಾನದಂಡ"
+  "Spec": "ಮಾನದಂಡ",
+  "Manual weight waiting for approval by the owner or mill manager": "ಕೈಯಾರೆ ನಮೂದಿಸಿದ ತೂಕ ಮಾಲೀಕರು ಅಥವಾ ಮಿಲ್ ಮ್ಯಾನೇಜರ್ ಅನುಮೋದನೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ",
+  "Approve manual weight": "ಕೈಯಾರೆ ತೂಕವನ್ನು ಅನುಮೋದಿಸಿ",
+  "Cancel token": "ಟೋಕನ್ ರದ್ದುಮಾಡಿ",
+  "Cancellation reason": "ರದ್ದತಿಯ ಕಾರಣ",
+  "Manual weight approved": "ಕೈಯಾರೆ ತೂಕ ಅನುಮೋದಿಸಲಾಗಿದೆ"
 };
 export default kn;

@@ -5,6 +5,7 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { SharedArray } from 'k6/data';
 import { Trend, Rate } from 'k6/metrics';
+import crypto from 'k6/crypto';
 
 const mills = new SharedArray('mills', () => JSON.parse(open(__ENV.TOKENS || './tokens.json')));
 const intake = new Trend('intake_ms', true);
@@ -31,6 +32,15 @@ export const options = {
 };
 
 const API = __ENV.API;
+// Each mill in tokens.json carries its weighbridge key ("deviceKey", hex, from POST /api/v1/devices/weighbridges) so the
+// load test posts the same signed readings an edge gateway produces. Canonical: millos-wb-v1|device|token|kg|epoch|nonce.
+function live(m, token, mt) {
+  const kg = Math.round(mt * 1000), signedAt = Math.floor(Date.now() / 1000);
+  const nonce = `k6-${__VU}-${__ITER}-${kg}-${Math.floor(Math.random() * 1e9)}`;
+  const key = new Uint8Array(m.deviceKey.match(/../g).map((h) => parseInt(h, 16))).buffer;
+  const signature = crypto.hmac('sha256', key, ['millos-wb-v1', m.deviceId || 'WB-1', token, kg, signedAt, nonce].join('|'), 'hex');
+  return { manual: false, reading: { device: m.deviceId || 'WB-1', token, kg, signedAt, nonce, signature } };
+}
 function hdr(m, key) { const h = { Authorization: `Bearer ${m.jwt}`, 'Content-Type': 'application/json' }; if (key) h['Idempotency-Key'] = key; return { headers: h }; }
 function post(m, path, body, name, key) {
   const r = http.post(`${API}${path}`, body ? JSON.stringify(body) : null, Object.assign(hdr(m, key), { tags: { name } }));
@@ -47,10 +57,11 @@ export default function () {
   post(m, `/api/v1/gate/tokens/${id}/send-to-quality`, null, 'to_quality');
   post(m, `/api/v1/gate/tokens/${id}/quality`, { moisturePct: 17.4, foreignMatterPct: 0.7 }, 'quality');
   const key = `k6-${__VU}-${__ITER}`;
-  const g = post(m, `/api/v1/gate/tokens/${id}/weighments`, { mt: 30.2, stable: true, manual: false, deviceId: 'WB-1' }, 'weighment', `${key}:g`);
-  post(m, `/api/v1/gate/tokens/${id}/weighments`, { mt: 30.2, stable: true, manual: false, deviceId: 'WB-1' }, 'weighment_replay', `${key}:g`); // replay must be harmless
+  const grossBody = live(m, id, 30.2);
+  const g = post(m, `/api/v1/gate/tokens/${id}/weighments`, grossBody, 'weighment', `${key}:g`);
+  post(m, `/api/v1/gate/tokens/${id}/weighments`, grossBody, 'weighment_replay', `${key}:g`); // replay must be harmless
   post(m, `/api/v1/gate/tokens/${id}/unload`, { godown: 'Silo 1', bags: 560 }, 'unload');
-  post(m, `/api/v1/gate/tokens/${id}/weighments`, { mt: 10.05, stable: true, manual: false, deviceId: 'WB-1' }, 'weighment', `${key}:t`);
+  post(m, `/api/v1/gate/tokens/${id}/weighments`, live(m, id, 10.05), 'weighment', `${key}:t`);
   const bill = post(m, `/api/v1/gate/tokens/${id}/bill`, { ratePerQuintal: 4420, advanceOutstanding: 0, moisturePct: 17.4, foreignMatterPct: 0.7 }, 'bill');
   check(bill, { 'bill computed': (r) => r.status === 200 && r.json('payableQuintals') > 0, 'gross captured': () => g.status === 200 });
   post(m, `/api/v1/gate/tokens/${id}/exit`, null, 'exit');

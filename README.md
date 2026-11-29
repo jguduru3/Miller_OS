@@ -45,10 +45,11 @@ cd backend
 mvn -q -DskipTests install
 mvn -pl millos-app spring-boot:run -Dspring-boot.run.profiles=local
 
-# 3. Weighbridge gateway on :7070, simulator mode (new terminal)
+# 3. Weighbridge gateway on :7070, simulator mode (new terminal). It signs every stable reading with the
+#    weighbridge key; the API refuses live weights that are not signed. The local key below is seeded for DEMO / WB-1.
 cd backend
-java -jar millos-edge/target/millos-edge-0.1.0-SNAPSHOT.jar
-#    real indicator instead:  INDICATOR_MODE=tcp INDICATOR_HOST=… INDICATOR_PORT=… java -jar …
+DEVICE_ID=WB-1 DEVICE_KEY=local-dev-weighbridge-key-WB-1-change-me java -jar millos-edge/target/millos-edge-0.1.0-SNAPSHOT.jar
+#    real indicator instead:  INDICATOR_MODE=tcp INDICATOR_HOST=… INDICATOR_PORT=… DEVICE_ID=… DEVICE_KEY=… java -jar …
 
 # 4. Frontend on :5173 (new terminal)
 cd frontend
@@ -75,6 +76,7 @@ npm run e2e           # starts the mock + app itself, runs a full intake, screen
 cd backend
 mvn verify            # unit + integration (Testcontainers needs Docker)
 db-tests/run.sh 5432  # SQL safety tests against a running Postgres
+python3 tools/sql-contract-check.py 5432   # every SQL statement in the API prepared against the real schema as millos_app
 
 # against the running full stack (API :8080 with the local profile, edge :7070)
 node loadtest/api/features.mjs        # every endpoint step by step: rules, roles, isolation, sync, platform (82 checks)
@@ -88,7 +90,8 @@ node loadtest/api/stress.mjs 300 48   # 300 parallel intakes + races on one toke
 | frontend `.env.local` | `VITE_API_TARGET` — API the dev server proxies to | `http://localhost:8080` |
 | frontend `.env.local` | `VITE_EDGE_URL` — weighbridge gateway | `http://localhost:7070` |
 | backend `application-local.yml` | database, dev JWT secret | `localhost:5432/millos` |
-| edge (env vars) | `INDICATOR_MODE` sim\|tcp, `HTTP_PORT`, `DEVICE_ID`, `OUTBOX_DIR`, `API_BASE`, `API_TOKEN` | sim, 7070 |
+| edge (env vars) | `INDICATOR_MODE` sim\|tcp, `HTTP_PORT`, `HTTP_BIND`, `ALLOWED_ORIGIN`, `DEVICE_ID`, `DEVICE_KEY`, `OUTBOX_DIR`, `API_BASE`, `API_TOKEN` | sim, 7070, 127.0.0.1, http://localhost:5173 |
+| mill setting `weighbridge` | `requireSignedReadings`, `maxReadingAgeSeconds` | true, 900 |
 
 The `local` profile turns off Google Cloud (Pub/Sub, logging) and issues development sign-in tokens from `/dev/login`.
 Never enable the `local` profile in a deployed environment.
@@ -105,6 +108,16 @@ Never enable the `local` profile in a deployed environment.
 | Look and feel | `frontend/src/design/theme.css` |
 | Languages | `frontend/src/i18n/messages.ts` (English catalogue) + `locales/<code>.ts`; `npm test` fails on any missing string |
 | Database schema | new file in `backend/millos-app/src/main/resources/db/migration/` (never edit an applied one) |
+
+## Weighbridge security
+
+- Every weighbridge has its own key. The owner registers it once: `POST /api/v1/devices/weighbridges {"plantId": …, "code": "WB-1"}`
+  returns the key exactly once; put it in the gateway's `DEVICE_KEY`. Registering again issues a new key; `POST …/{code}/revoke` stops one.
+- The desk asks the gateway for the weight of one token (`GET /weight?token=…`); a stable reading comes back signed with the token,
+  time and a single-use nonce. The API and the database both refuse unsigned, altered, reused, stale (over 15 min) or moved readings.
+- Manual weights need a reason and are approved by the owner or mill manager (not the person who entered it) before billing.
+- An owner or mill manager can cancel a load with a reason up to the tare weight; after that the paddy is in stock.
+- A mill without a signing gateway yet can opt out explicitly: `tenant_setting` key `weighbridge` = `{"requireSignedReadings": false}`.
 
 ## Known limits
 

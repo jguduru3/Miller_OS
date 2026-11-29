@@ -312,6 +312,11 @@ const or: Table = {
   "Dispatch value": "ପଠାଣ ମୂଲ୍ୟ",
   "Energy intensity": "ଶକ୍ତି ବ୍ୟବହାର ହାର",
   "Target": "ଲକ୍ଷ୍ୟ",
-  "Spec": "ମାନକ"
+  "Spec": "ମାନକ",
+  "Manual weight waiting for approval by the owner or mill manager": "ମାନୁଆଲ ଓଜନ ମାଲିକ କିମ୍ବା ମିଲ ମ୍ୟାନେଜରଙ୍କ ଅନୁମୋଦନ ଅପେକ୍ଷାରେ ଅଛି",
+  "Approve manual weight": "ମାନୁଆଲ ଓଜନ ଅନୁମୋଦନ କରନ୍ତୁ",
+  "Cancel token": "ଟୋକେନ ବାତିଲ କରନ୍ତୁ",
+  "Cancellation reason": "ବାତିଲ କରିବାର କାରଣ",
+  "Manual weight approved": "ମାନୁଆଲ ଓଜନ ଅନୁମୋଦିତ"
 };
 export default or;

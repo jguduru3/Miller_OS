@@ -19,9 +19,14 @@ record RejectRequest(@NotBlank String reason) {}
 
 record UnloadRequest(@NotBlank String godown, String stack, @Positive int bags) {}
 
+/** Moisture and foreign matter come from the lab result stored on the token; values sent here are ignored. */
 record BillRequest(@NotNull @Positive BigDecimal ratePerQuintal, @NotNull @DecimalMin("0") BigDecimal advanceOutstanding,
-                   @NotNull BigDecimal moisturePct, @NotNull BigDecimal foreignMatterPct) {}
+                   BigDecimal moisturePct, BigDecimal foreignMatterPct) {}
 
-record TokenView(UUID id, int tokenNo, String stage, long version, BigDecimal netMt, boolean manualWeight) {}
+record ApproveRequest(String note) {}
+
+record CancelRequest(@NotBlank String reason) {}
+
+record TokenView(UUID id, int tokenNo, String stage, long version, BigDecimal netMt, boolean manualWeight, boolean manualPendingApproval) {}
 
 record BoardCard(UUID id, int tokenNo, String vehicleNo, String party, String purchaseType, String variety, int bags, String stage, int waitingMinutes) {}

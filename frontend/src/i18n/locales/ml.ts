@@ -312,6 +312,11 @@ const ml: Table = {
   "Dispatch value": "അയച്ച മൂല്യം",
   "Energy intensity": "ഊർജ്ജ ഉപയോഗ നിരക്ക്",
   "Target": "ലക്ഷ്യം",
-  "Spec": "നിലവാരം"
+  "Spec": "നിലവാരം",
+  "Manual weight waiting for approval by the owner or mill manager": "മാനുവൽ തൂക്കം ഉടമയുടെയോ മിൽ മാനേജരുടെയോ അംഗീകാരത്തിനായി കാത്തിരിക്കുന്നു",
+  "Approve manual weight": "മാനുവൽ തൂക്കം അംഗീകരിക്കുക",
+  "Cancel token": "ടോക്കൺ റദ്ദാക്കുക",
+  "Cancellation reason": "റദ്ദാക്കാനുള്ള കാരണം",
+  "Manual weight approved": "മാനുവൽ തൂക്കം അംഗീകരിച്ചു"
 };
 export default ml;

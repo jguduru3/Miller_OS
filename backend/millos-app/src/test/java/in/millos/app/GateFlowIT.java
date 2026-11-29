@@ -36,6 +36,22 @@ class GateFlowIT extends AbstractIntegrationTest {
         .contentType(MediaType.APPLICATION_JSON);
   }
 
+  /** Registers WB-1 for mill A through the API (as the owner) and returns its key, exactly as the edge gateway would be configured. */
+  private byte[] registerWeighbridge() throws Exception {
+    String body = mvc.perform(as(post("/api/v1/devices/weighbridges"), millA, "OWNER").content("{\"plantId\":\"%s\",\"code\":\"WB-1\"}".formatted(plantA)))
+        .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+    return java.util.HexFormat.of().parseHex(JsonPath.<String>read(body, "$.deviceKey"));
+  }
+
+  /** What the edge gateway returns under "reading" for GET /weight?token=id, signed with the device key. */
+  private static String signed(byte[] key, String tokenId, long kg) {
+    long now = java.time.Instant.now().getEpochSecond();
+    String nonce = UUID.randomUUID().toString();
+    String sig = new in.millos.domain.gate.WeighbridgeReading("WB-1", tokenId, kg, now, nonce).sign(key);
+    return "{\"manual\":false,\"reading\":{\"device\":\"WB-1\",\"token\":\"%s\",\"kg\":%d,\"signedAt\":%d,\"nonce\":\"%s\",\"signature\":\"%s\"}}"
+        .formatted(tokenId, kg, now, nonce, sig);
+  }
+
   private String open() throws Exception {
     String body = mvc.perform(as(post("/api/v1/gate/tokens"), millA, "GATE_WATCHMAN").content("""
         {"plantId":"%s","vehicleNo":"ts 05 ub 1234","tempVehicle":false,"driverName":"Ramulu","driverPhone":"9876543210",
@@ -46,38 +62,89 @@ class GateFlowIT extends AbstractIntegrationTest {
 
   @Test
   void fullIntakeProducesBillStockAndIntactAuditChain() throws Exception {
+    byte[] key = registerWeighbridge();
     String id = open();
     mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/send-to-quality"), millA, "GATE_WATCHMAN")).andExpect(status().isOk());
     mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/quality"), millA, "QC_MANAGER").content("{\"moisturePct\":17.4,\"foreignMatterPct\":0.7}")).andExpect(status().isOk());
     mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/weighments"), millA, "WEIGHBRIDGE_OPERATOR").header("Idempotency-Key", "wb1:1")
-        .content("{\"mt\":30.20,\"stable\":true,\"manual\":false,\"deviceId\":\"WB-1\"}")).andExpect(jsonPath("$.stage").value("UNLOADING"));
+        .content(signed(key, id, 30200))).andExpect(jsonPath("$.stage").value("UNLOADING"));
     mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/unload"), millA, "STORE_MANAGER").content("{\"godown\":\"Silo 1\",\"bags\":610}")).andExpect(status().isOk());
     mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/weighments"), millA, "WEIGHBRIDGE_OPERATOR").header("Idempotency-Key", "wb1:2")
-        .content("{\"mt\":10.05,\"stable\":true,\"manual\":false,\"deviceId\":\"WB-1\"}")).andExpect(jsonPath("$.netMt").value(20.15));
-    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/bill"), millA, "PURCHASE_MANAGER").content("{\"ratePerQuintal\":4420,\"advanceOutstanding\":0,\"moisturePct\":17.4,\"foreignMatterPct\":0.7}"))
+        .content(signed(key, id, 10050))).andExpect(jsonPath("$.netMt").value(20.15));
+    // Moisture typed at billing is ignored: the bill uses the lab's 17.4% / 0.7% stored on the token.
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/bill"), millA, "PURCHASE_MANAGER").content("{\"ratePerQuintal\":4420,\"advanceOutstanding\":0,\"moisturePct\":12,\"foreignMatterPct\":0}"))
         .andExpect(jsonPath("$.payableQuintals").value(196.74)).andExpect(jsonPath("$.paddyValue").value(869590.80));
+    org.junit.jupiter.api.Assertions.assertEquals(1L, platform.sql("select count(*) from purchase_bill where token_id = ?::uuid and bill_no like 'PB-U1-%' and moisture_pct = 17.4").param(id).query(Long.class).single());
     mvc.perform(as(get("/api/v1/stock/plants/" + plantA + "/balance"), millA, "STORE_MANAGER")).andExpect(jsonPath("$[0].qty_mt").value(20.15));
     org.junit.jupiter.api.Assertions.assertNull(platform.sql("select audit_verify(?)").param(millA).query(Long.class).optional().orElse(null));
   }
 
   @Test
   void replayedWeighmentIsAppliedOnce() throws Exception {
+    byte[] key = registerWeighbridge();
     String id = open();
     mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/send-to-quality"), millA, "OWNER"));
     mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/quality"), millA, "OWNER").content("{\"moisturePct\":17,\"foreignMatterPct\":1}"));
+    String reading = signed(key, id, 28420);
     for (int i = 0; i < 3; i++)
       mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/weighments"), millA, "OWNER").header("Idempotency-Key", "edge:77")
-          .content("{\"mt\":28.42,\"stable\":true,\"manual\":false,\"deviceId\":\"WB-1\"}")).andExpect(status().isOk());
+          .content(reading)).andExpect(status().isOk());
     org.junit.jupiter.api.Assertions.assertEquals(1L, platform.sql("select count(*) from weighment where token_id = ?::uuid").param(id).query(Long.class).single());
   }
 
   @Test
-  void unstableReadingIsRefusedWithTheRuleText() throws Exception {
+  void aWeightTypedByTheBrowserIsRefused() throws Exception {
     String id = open();
     mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/send-to-quality"), millA, "OWNER"));
     mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/quality"), millA, "OWNER").content("{\"moisturePct\":17,\"foreignMatterPct\":1}"));
-    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/weighments"), millA, "OWNER").content("{\"mt\":28.42,\"stable\":false,\"manual\":false,\"deviceId\":\"WB-1\"}"))
-        .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.detail").value("Wait for a stable reading before capturing"));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/weighments"), millA, "WEIGHBRIDGE_OPERATOR").content("{\"mt\":28.42,\"stable\":true,\"manual\":false,\"deviceId\":\"WB-1\"}"))
+        .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("Capture the weight from the weighbridge indicator")));
+  }
+
+  @Test
+  void aTamperedOrMovedReadingIsRefused() throws Exception {
+    byte[] key = registerWeighbridge();
+    String id = open(), other;
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/send-to-quality"), millA, "OWNER"));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/quality"), millA, "OWNER").content("{\"moisturePct\":17,\"foreignMatterPct\":1}"));
+    String tampered = signed(key, id, 28420).replace("\"kg\":28420", "\"kg\":38420");
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/weighments"), millA, "WEIGHBRIDGE_OPERATOR").content(tampered))
+        .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("The weighbridge reading was altered")));
+    other = UUID.randomUUID().toString();
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/weighments"), millA, "WEIGHBRIDGE_OPERATOR").content(signed(key, other, 28420)))
+        .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.detail").value("This weighbridge reading was taken for another token"));
+    org.junit.jupiter.api.Assertions.assertEquals(0L, platform.sql("select count(*) from weighment where token_id = ?::uuid").param(id).query(Long.class).single());
+  }
+
+  @Test
+  void aManualWeightNeedsAnotherPersonsApprovalBeforeBilling() throws Exception {
+    byte[] key = registerWeighbridge();
+    String id = open();
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/send-to-quality"), millA, "GATE_WATCHMAN"));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/quality"), millA, "QC_MANAGER").content("{\"moisturePct\":17.4,\"foreignMatterPct\":0.7}"));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/weighments"), millA, "WEIGHBRIDGE_OPERATOR")
+        .content("{\"mt\":30.20,\"manual\":true,\"reason\":\"Indicator display fault\",\"deviceId\":\"WB-1\"}"))
+        .andExpect(jsonPath("$.manualPendingApproval").value(true));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/unload"), millA, "STORE_MANAGER").content("{\"godown\":\"Silo 1\",\"bags\":610}"));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/weighments"), millA, "WEIGHBRIDGE_OPERATOR").content(signed(key, id, 10050)));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/bill"), millA, "PURCHASE_MANAGER").content("{\"ratePerQuintal\":4420,\"advanceOutstanding\":0}"))
+        .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("waiting for approval")));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/approve-manual-weight"), millA, "WEIGHBRIDGE_OPERATOR").content("{}")).andExpect(status().isForbidden());
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/approve-manual-weight"), millA, "OWNER").content("{\"note\":\"matches printout\"}")).andExpect(status().isOk());
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/bill"), millA, "PURCHASE_MANAGER").content("{\"ratePerQuintal\":4420,\"advanceOutstanding\":0}"))
+        .andExpect(jsonPath("$.payableQuintals").value(196.74));
+  }
+
+  @Test
+  void anApproverCanCancelAWeighedLoadBeforeStock() throws Exception {
+    byte[] key = registerWeighbridge();
+    String id = open();
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/send-to-quality"), millA, "OWNER"));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/quality"), millA, "OWNER").content("{\"moisturePct\":17,\"foreignMatterPct\":1}"));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/weighments"), millA, "OWNER").content(signed(key, id, 28420)));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/cancel"), millA, "GATE_WATCHMAN").content("{\"reason\":\"left\"}")).andExpect(status().isForbidden());
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/cancel"), millA, "OWNER").content("{\"reason\":\"Vehicle left without unloading\"}"))
+        .andExpect(jsonPath("$.stage").value("CANCELLED"));
   }
 
   @Test
@@ -99,6 +166,7 @@ class GateFlowIT extends AbstractIntegrationTest {
 
   @Test
   void aVehicleCannotHoldTwoOpenTokensAndAWeighedLoadCannotBeRejected() throws Exception {
+    byte[] key = registerWeighbridge();
     String id = open();
     mvc.perform(as(post("/api/v1/gate/tokens"), millA, "GATE_WATCHMAN").content("""
         {"plantId":"%s","vehicleNo":"TS05UB1234","tempVehicle":false,"driverName":"R","driverPhone":"9876543210",
@@ -106,7 +174,7 @@ class GateFlowIT extends AbstractIntegrationTest {
         .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.matchesPattern("Vehicle TS05UB1234 already has an open token #\\d+")));
     mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/send-to-quality"), millA, "OWNER"));
     mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/quality"), millA, "OWNER").content("{\"moisturePct\":17,\"foreignMatterPct\":1}"));
-    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/weighments"), millA, "OWNER").content("{\"mt\":28.42,\"stable\":true,\"manual\":false,\"deviceId\":\"WB-1\"}"));
+    mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/weighments"), millA, "OWNER").content(signed(key, id, 28420)));
     mvc.perform(as(post("/api/v1/gate/tokens/" + id + "/reject"), millA, "OWNER").content("{\"reason\":\"changed mind\"}"))
         .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.detail").value("Only a load at the gate or quality desk can be rejected"));
   }

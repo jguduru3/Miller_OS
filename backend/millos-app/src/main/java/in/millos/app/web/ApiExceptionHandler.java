@@ -22,8 +22,20 @@ public class ApiExceptionHandler {
   @ExceptionHandler(GateRepository.TokenNotFound.class)
   ProblemDetail notFound(RuntimeException e) { return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage()); }
 
+  /** Rules the database enforces itself (triggers), translated to the wording a desk can show. */
+  static final java.util.Map<String, String> DB_RULES = java.util.Map.of(
+      "weighbridge signature does not match", "The weighbridge reading was altered or is not from a registered weighbridge; capture it again from the indicator",
+      "weighbridge reading is too old", "Weighbridge reading is too old; capture it again from the indicator",
+      "live weight without a weighbridge signature", "Capture the weight from the weighbridge indicator (signed reading), or enter it manually with a reason",
+      "manual weight on this token is not approved", "A manual weight on this token is waiting for approval by the owner or mill manager");
+
   @ExceptionHandler(DataIntegrityViolationException.class)
-  ProblemDetail integrity(DataIntegrityViolationException e) { return problem(HttpStatus.CONFLICT, "Data integrity", "The database refused this change"); }
+  ProblemDetail integrity(DataIntegrityViolationException e) {
+    String cause = String.valueOf(e.getMostSpecificCause().getMessage());
+    for (var r : DB_RULES.entrySet()) if (cause.contains(r.getKey())) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", r.getValue());
+    if (cause.contains("weighment_nonce_once")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "This weighbridge reading was already used; capture a new one");
+    return problem(HttpStatus.CONFLICT, "Data integrity", "The database refused this change");
+  }
 
   @ExceptionHandler(IllegalArgumentException.class)
   ProblemDetail bad(IllegalArgumentException e) { return problem(HttpStatus.BAD_REQUEST, "Invalid request", e.getMessage()); }

@@ -37,6 +37,12 @@ public class GateController {
   @PostMapping("/tokens/{id}/bill") @PreAuthorize("@perm.can('PURCHASE','CREATE')")
   public PurchaseBill bill(@PathVariable UUID id, @Valid @RequestBody BillRequest r, Authentication who) { return gate.bill(id, r, who); }
 
+  @PostMapping("/tokens/{id}/approve-manual-weight") @PreAuthorize("@perm.can('GATE','APPROVE')")
+  public TokenView approveManual(@PathVariable UUID id, @RequestBody(required = false) ApproveRequest r, Authentication who) { return gate.approveManualWeight(id, r, who); }
+
+  @PostMapping("/tokens/{id}/cancel") @PreAuthorize("@perm.can('GATE','CANCEL')")
+  public TokenView cancel(@PathVariable UUID id, @Valid @RequestBody CancelRequest r, Authentication who) { return gate.cancel(id, r, who); }
+
   @PostMapping("/tokens/{id}/exit") @PreAuthorize("@perm.can('GATE','CREATE')")
   public TokenView exit(@PathVariable UUID id, Authentication who) { return gate.exit(id, who); }
 

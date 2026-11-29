@@ -312,6 +312,11 @@ const hi: Table = {
   "Dispatch value": "प्रेषण मूल्य",
   "Energy intensity": "ऊर्जा खपत दर",
   "Target": "लक्ष्य",
-  "Spec": "मानक"
+  "Spec": "मानक",
+  "Manual weight waiting for approval by the owner or mill manager": "मैनुअल वज़न मालिक या मिल मैनेजर की मंज़ूरी का इंतज़ार कर रहा है",
+  "Approve manual weight": "मैनुअल वज़न मंज़ूर करें",
+  "Cancel token": "टोकन रद्द करें",
+  "Cancellation reason": "रद्द करने का कारण",
+  "Manual weight approved": "मैनुअल वज़न मंज़ूर"
 };
 export default hi;

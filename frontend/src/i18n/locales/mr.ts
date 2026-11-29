@@ -312,6 +312,11 @@ const mr: Table = {
   "Dispatch value": "रवानगी मूल्य",
   "Energy intensity": "ऊर्जा वापर दर",
   "Target": "लक्ष्य",
-  "Spec": "मानक"
+  "Spec": "मानक",
+  "Manual weight waiting for approval by the owner or mill manager": "मॅन्युअल वजन मालक किंवा मिल मॅनेजरच्या मंजुरीच्या प्रतीक्षेत आहे",
+  "Approve manual weight": "मॅन्युअल वजन मंजूर करा",
+  "Cancel token": "टोकन रद्द करा",
+  "Cancellation reason": "रद्द करण्याचे कारण",
+  "Manual weight approved": "मॅन्युअल वजन मंजूर"
 };
 export default mr;

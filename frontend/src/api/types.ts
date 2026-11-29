@@ -13,12 +13,13 @@ export interface Dashboard {
   cmr: CmrRow[];
   attention: { severity: 'critical' | 'attention'; title: string; detail: string; link: string }[];
 }
-export type Stage = 'GATE_ENTRY' | 'QUALITY' | 'GROSS_WEIGHT' | 'UNLOADING' | 'TARE_WEIGHT' | 'BILLING' | 'GATE_PASS' | 'EXITED' | 'REJECTED';
+export type Stage = 'GATE_ENTRY' | 'QUALITY' | 'GROSS_WEIGHT' | 'UNLOADING' | 'TARE_WEIGHT' | 'BILLING' | 'GATE_PASS' | 'EXITED' | 'REJECTED' | 'CANCELLED';
 export interface BoardCard { id: string; tokenNo: number; vehicleNo: string; party: string; purchaseType: string; variety: string | null; bags: number; stage: Stage; waitingMinutes: number }
 export interface TokenView { id: string; tokenNo: number; stage: Stage; version: number; netMt: number | null; manualWeight: boolean }
 export interface TokenDetail {
   id: string; tokenNo: number; vehicleNo: string; driverName: string | null; driverPhone: string | null; party: string; purchaseType: string; variety: string | null; bags: number | null;
   stage: Stage; moisturePct: number | null; fmPct: number | null; godown: string | null; stack: string | null; rejectReason: string | null; version: number; openedAt: string; stageAt: string;
+  manualPending?: boolean; cancelReason?: string | null;
   events: { type: string; actor: string; detail: string | null; at: string }[];
   weighments: { kind: string; kg: number; stable: boolean; manual: boolean; reason: string | null; deviceId: string; at: string }[];
   bill: { billNo: string; payableQtl: number; paddyValue: number; netPayable: number; status: string } | null;

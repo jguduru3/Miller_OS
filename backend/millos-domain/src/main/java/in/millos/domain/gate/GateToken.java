@@ -19,6 +19,8 @@ public final class GateToken {
   private BigDecimal grossMt;
   private BigDecimal tareMt;
   private boolean manualWeight;
+  private boolean manualPendingApproval;
+  private String manualEnteredBy;
   private String godown;
   private String billNo;
   private long version;
@@ -35,8 +37,15 @@ public final class GateToken {
 
   /** Rebuilds a token from persisted state so the same rules apply to the next step. Events list starts empty (only new events are pending). */
   public static GateToken restore(int number, String vehicle, String party, GateStage stage, BigDecimal grossMt, BigDecimal tareMt, boolean manualWeight, long version) {
+    return restore(number, vehicle, party, stage, grossMt, tareMt, manualWeight, false, null, version);
+  }
+
+  /** Full restore including a manual weight that still waits for a second person's approval. */
+  public static GateToken restore(int number, String vehicle, String party, GateStage stage, BigDecimal grossMt, BigDecimal tareMt,
+                                  boolean manualWeight, boolean manualPendingApproval, String manualEnteredBy, long version) {
     GateToken t = new GateToken(number, vehicle, party);
     t.stage = stage; t.grossMt = grossMt; t.tareMt = tareMt; t.manualWeight = manualWeight; t.version = version;
+    t.manualPendingApproval = manualPendingApproval; t.manualEnteredBy = manualEnteredBy;
     return t;
   }
 
@@ -49,6 +58,8 @@ public final class GateToken {
   public GateStage stage() { return stage; }
   public List<GateEvent> events() { return Collections.unmodifiableList(events); }
   public boolean hasManualWeight() { return manualWeight; }
+  public boolean manualPendingApproval() { return manualPendingApproval; }
+  public String manualEnteredBy() { return manualEnteredBy; }
   public String godown() { return godown; }
   public String billNo() { return billNo; }
   public BigDecimal grossMt() { return grossMt; }
@@ -76,7 +87,7 @@ public final class GateToken {
 
   public void captureGross(Actor a, Weighment w, Instant at) {
     guard(a, GateStage.GROSS_WEIGHT);
-    validate(w);
+    validate(a, w);
     grossMt = w.mt();
     advance(a, GateStage.UNLOADING, "weighment.gross", describe(w), at);
   }
@@ -91,14 +102,42 @@ public final class GateToken {
 
   public void captureTare(Actor a, Weighment w, Instant at) {
     guard(a, GateStage.TARE_WEIGHT);
-    validate(w);
+    validate(a, w);
     if (w.mt().compareTo(grossMt) >= 0) throw new GateRuleViolation("Tare " + w.mt() + " MT must be lower than gross " + grossMt + " MT");
     tareMt = w.mt();
     advance(a, GateStage.BILLING, "weighment.tare", describe(w), at);
   }
 
+  /**
+   * A manual weight is approved by an approver (owner or mill manager) who did not enter it. Until then the token
+   * cannot be billed, so a weighbridge operator cannot type a weight and get it paid on their own.
+   */
+  public void approveManualWeight(Actor a, String note, Instant at) {
+    if (stage.terminal()) throw new GateRuleViolation("Token " + number + " is closed (" + stage + ")");
+    if (!manualPendingApproval) throw new GateRuleViolation("Token " + number + " has no manual weight waiting for approval");
+    if (!a.approver()) throw new GateRuleViolation("Only the owner or mill manager can approve a manual weight");
+    if (a.name().equals(manualEnteredBy)) throw new GateRuleViolation("A manual weight must be approved by someone other than the person who entered it");
+    manualPendingApproval = false;
+    record("weighment.manual_approved", a, note == null || note.isBlank() ? "approved" : note, at);
+  }
+
+  /**
+   * Cancels a load that will not complete (vehicle left, wrong party, duplicate token) before any stock was posted.
+   * Needs an approver and a reason. After the tare weight the paddy is in stock and must be corrected through stock.
+   */
+  public void cancel(Actor a, String reason, Instant at) {
+    if (stage.terminal()) throw new GateRuleViolation("Token " + number + " is closed (" + stage + ")");
+    if (stage.ordinal() > GateStage.TARE_WEIGHT.ordinal())
+      throw new GateRuleViolation("Token " + number + " is already in stock; correct it with a stock adjustment instead of cancelling");
+    if (!a.approver()) throw new GateRuleViolation("Only the owner or mill manager can cancel a token");
+    if (reason == null || reason.isBlank()) throw new GateRuleViolation("A cancellation needs a reason");
+    record("token.cancelled", a, reason, at);
+    stage = GateStage.CANCELLED;
+  }
+
   public void markBilled(Actor a, String billNo, Instant at) {
     guard(a, GateStage.BILLING);
+    if (manualPendingApproval) throw new GateRuleViolation("Token " + number + " has a manual weight waiting for approval by the owner or mill manager");
     if (billNo == null || billNo.isBlank()) throw new GateRuleViolation("Bill number is required");
     this.billNo = billNo;
     advance(a, GateStage.GATE_PASS, "token.billed", billNo, at);
@@ -106,11 +145,13 @@ public final class GateToken {
 
   public void exit(Actor a, Instant at) { advance(a, GateStage.EXITED, "token.exited", null, at); }
 
-  private void validate(Weighment w) {
+  private void validate(Actor a, Weighment w) {
     if (w.mt() == null || w.mt().signum() <= 0) throw new GateRuleViolation("Weight must be positive");
     if (w.manual()) {
       if (w.reason() == null || w.reason().isBlank()) throw new GateRuleViolation("A manual weight needs a reason");
       manualWeight = true;
+      manualPendingApproval = true;
+      manualEnteredBy = a.name();
     } else if (!w.stable()) {
       throw new GateRuleViolation("Wait for a stable reading before capturing");
     }
