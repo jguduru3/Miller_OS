@@ -71,3 +71,14 @@ export interface Invoice { id: string; invoiceNo: string; invoiceDate: string; v
   irn: string | null; complianceMode: string; taxable: number; cgst: number; sgst: number; igst: number; total: number; orderNo: string; placeOfSupply: string; seller: string; sellerGstin: string | null;
   sellerState: string | null; plant: string; buyer: string; buyerGstin: string | null; buyerState: string | null; buyerAddress: string | null;
   lines: { item: string; qtyMt: number; ratePerQtl: number; gstPct: number; lotNo: string | null; hsn: string; taxable: number }[] }
+export interface AgeingTotals { d0to30: number; d31to60: number; d61to90: number; over90: number; total: number }
+export interface ReceivableRow { dispatchId: string; invoiceNo: string; invoiceDate: string; customer: string; total: number; settled: number; due: number; bucket: string; days: number }
+export interface Receivables { invoices: ReceivableRow[]; customers: (AgeingTotals & { customer: string })[]; total: AgeingTotals }
+export interface PayableRow { billId: string; billNo: string; billDate: string; payee: string; purchaseType: string; netPayable: number; paid: number; pending: number; due: number; bucket: string }
+export interface Payables { bills: PayableRow[]; total: AgeingTotals }
+export interface ReceiptRow { id: string; receiptNo: string; customer: string; amount: number; mode: string; reference: string | null; receivedOn: string; createdBy: string; settled: number; cancelledBy: string | null; cancelReason: string | null }
+export interface ReceiptView { id: string; receiptNo: string; settled: { invoiceNo: string; amount: number }[]; onAccount: number }
+export interface PaymentRow { id: string; paymentNo: string; payee: string; payeeKind: string; amount: number; mode: string; reference: string | null; status: 'PENDING' | 'PAID' | 'REJECTED';
+  requestedBy: string; requestedAt: string; decidedBy: string | null; decisionReason: string | null; paidOn: string | null; bills: string | null }
+export interface PaymentView { id: string; paymentNo: string; status: 'PENDING' | 'PAID' | 'REJECTED'; payee: string; amount: number }
+export interface DayBookRow { type: 'Sales' | 'Purchase' | 'Receipt' | 'Payment'; no: string; party: string; amount: number; at: string; by: string | null }

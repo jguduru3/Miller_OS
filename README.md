@@ -77,7 +77,7 @@ cd backend
 mvn verify            # unit + integration (Testcontainers needs Docker)
 db-tests/run.sh 5432  # SQL safety tests against a running Postgres
 python3 tools/sql-contract-check.py 5432   # every SQL statement in the API prepared against the real schema as millos_app
-tools/service-harness/run.sh 5432          # the real gate, production, QC, inventory and sales services (and every controller, compiled) run against PostgreSQL (no Maven needed)
+tools/service-harness/run.sh 5432          # the real gate, production, QC, inventory, sales and accounts services (and every controller, compiled) run against PostgreSQL (no Maven needed)
 
 # against the running full stack (API :8080 with the local profile, edge :7070)
 node loadtest/api/features.mjs        # every endpoint step by step: rules, roles, isolation, sync, platform (82 checks)
@@ -165,6 +165,21 @@ E-way bill and e-invoice: mill setting `compliance` `{"mode": …}`. `MANUAL` (d
 government portal is entered at dispatch. `TEST`: the IRN is computed as the e-invoice system does (SHA-256 of GSTIN, year, type,
 number) and the e-way number simulated; invoices are marked TEST. `LIVE`: refused until GSP credentials are configured;
 nothing is ever faked as filed.
+
+## Accounts & payments
+
+| Call | What it does |
+|---|---|
+| `POST /api/v1/accounts/receipts` `{plantId, customerId, amount, mode, reference}` | settles the customer's oldest invoices first; the rest stays on account and settles later invoices automatically |
+| `POST /api/v1/accounts/receipts/{id}/cancel` `{reason}` | by someone other than who entered it; the invoices fall due again (or are settled from money on account) |
+| `POST /api/v1/accounts/payments` `{plantId, billIds, amount, mode, reference}` | pays one seller's purchase bills, oldest first, never beyond what is due; above the mill's limit (setting `accounts.paymentApprovalInr`, default ₹1,00,000) it waits |
+| `POST /api/v1/accounts/payments/{id}/decision` `{approve, reason}` | owner or mill manager, not who entered it |
+| `GET …/receivables`, `…/payables`, `…/day-book?date=`, `…/tally?from=&to=` | ageing (0–30, 31–60, 61–90, 90+ days), the day's documents, Tally XML import file |
+
+Income Tax cash limits are enforced in the service and the database: no cash receipt of ₹2,00,000 or more from one person in
+a day (Sec 269ST); no cash payment above ₹10,000 a day to one payee (Sec 40A(3)) unless the payee is a farmer paid for his own
+produce (Rule 6DD) — record farmers as such in parties. Bank modes need their UTR, UPI reference or cheque number.
+Receipts and payments are never edited; every Tally voucher is checked to balance before export.
 
 ## Weighbridge security
 

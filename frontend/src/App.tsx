@@ -13,6 +13,7 @@ import { Production } from './pages/Production';
 import { Purchase } from './pages/Purchase';
 import { Qc } from './pages/Qc';
 import { Sales } from './pages/Sales';
+import { Accounts } from './pages/Accounts';
 import { Stock } from './pages/Stock';
 import { Weighbridges } from './pages/Weighbridges';
 import { Shell } from './shell/Shell';
@@ -35,6 +36,7 @@ export function App() {
         {pages.includes('qc') && <Route path="/qc" element={<Qc />} />}
         {pages.includes('purchase') && <Route path="/purchase" element={<Purchase />} />}
         {pages.includes('sales') && <Route path="/sales" element={<Sales />} />}
+        {pages.includes('accounts') && <Route path="/accounts" element={<Accounts />} />}
         {pages.includes('stock') && <Route path="/stock" element={<Stock />} />}
         {pages.includes('cmr') && <Route path="/cmr" element={<Cmr />} />}
         {pages.includes('weighbridges') && <Route path="/weighbridges" element={<Weighbridges />} />}

@@ -1,2 +1,2 @@
 package org.springframework.web.bind.annotation;
-public @interface DeleteMapping { String[] value() default {}; }
+public @interface DeleteMapping { String[] value() default {}; String[] produces() default {}; }

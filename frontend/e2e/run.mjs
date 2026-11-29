@@ -285,6 +285,50 @@ try {
   await page.screenshot({ path: `${OUT}/13-sales.png`, fullPage: false });
   step('over the credit limit: kept as a quotation; the person who took it cannot approve the credit');
 
+  // Accounts: a receipt refused without its UTR, then settling the invoice with the rest kept on account; cash of ₹2 lakh
+  // refused; cash to a trader above ₹10,000 refused; a big payment waiting for an approver other than its maker; Tally file.
+  await page.goto(BASE + '/accounts');
+  await page.getByText('Record a receipt').waitFor();
+  const rcForm = page.locator('form', { has: page.getByRole('button', { name: 'Record receipt' }) });
+  await rcForm.getByLabel('Customer').selectOption({ label: 'Gulf Star Imports' });
+  await rcForm.getByLabel('Amount (₹)').fill('200000');
+  await rcForm.getByLabel('Mode').selectOption('NEFT');
+  await page.getByRole('button', { name: 'Record receipt' }).click();
+  await page.getByText(/Give the bank's UTR for the NEFT transfer/).first().waitFor();
+  await rcForm.getByLabel('Bank reference (UTR, UPI or cheque no.)').fill('SBIN 2261 2345 6789');
+  await page.getByRole('button', { name: 'Record receipt' }).click();
+  await page.getByText(/Receipt RC-U1-00001: ₹11,000\.00 kept on account/).first().waitFor();
+  await rcForm.getByLabel('Amount (₹)').fill('200000');
+  await rcForm.getByLabel('Mode').selectOption('CASH');
+  await page.getByRole('button', { name: 'Record receipt' }).click();
+  await page.getByText(/Income Tax Sec 269ST/).first().waitFor();
+  step('receipt needs its UTR; ₹2 L settles the ₹1.89 L invoice and keeps ₹11,000 on account; ₹2 L cash refused (269ST)');
+
+  await page.getByRole('checkbox', { name: /Pay PB-/ }).first().waitFor();
+  const laxmi = page.locator('tr', { hasText: 'Laxmi Agro' });
+  await laxmi.getByRole('checkbox').check();
+  const payForm = page.locator('form', { has: page.getByRole('button', { name: 'Pay', exact: true }) });
+  await payForm.getByLabel('Amount (₹)').fill('15000');
+  await payForm.getByLabel('Mode').selectOption('CASH');
+  await page.getByRole('button', { name: 'Pay', exact: true }).click();
+  await page.getByText(/Income Tax Sec 40A\(3\)/).first().waitFor();
+  await laxmi.getByRole('checkbox').uncheck();
+  await page.locator('tr', { hasText: 'B. Yadaiah' }).getByRole('checkbox').check();
+  if (await payForm.getByLabel('Amount (₹)').inputValue() !== '') throw new Error('amount from the previous seller carried over');
+  await payForm.getByLabel('Mode').selectOption('RTGS');
+  await payForm.getByLabel('Bank reference (UTR, UPI or cheque no.)').fill('HDFCR52026112912345');
+  await page.getByRole('button', { name: 'Pay', exact: true }).click();
+  await page.getByText(/Payment PY-U1-00001 is waiting for approval/).first().waitFor();
+  await page.locator('tr', { hasText: 'PY-U1-00001' }).getByRole('button', { name: 'Approve' }).click();
+  await page.getByText('The person who entered the payment cannot also approve it').first().waitFor();
+  step('₹15,000 cash to a trader refused (40A(3)); full payment to a farmer waits for approval; its maker cannot approve it');
+
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download Tally file' }).click()]);
+  const tally = await (await import('node:fs/promises')).readFile(await download.path(), 'utf8');
+  if (!tally.includes('VCHTYPE="Receipt"') || !tally.includes('VCHTYPE="Sales"') || !tally.startsWith('<?xml')) throw new Error('Tally file is missing vouchers');
+  await page.screenshot({ path: `${OUT}/14-accounts.png`, fullPage: false });
+  step(`Tally file downloaded (${download.suggestedFilename()}) with sales and receipt vouchers`);
+
   await page.goto(BASE + '/weighbridges');
   await page.getByLabel('Weighbridge code').fill('WB-2');
   await page.getByRole('button', { name: 'Register weighbridge' }).click();

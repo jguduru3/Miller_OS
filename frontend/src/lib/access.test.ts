@@ -5,7 +5,7 @@ describe('access (mirrors the backend AccessPolicy)', () => {
     expect(navFor(['WEIGHBRIDGE_OPERATOR'])).toEqual(['gate']);
   });
   it('owner sees every built module', () => {
-    expect(navFor(['OWNER'])).toEqual(['dashboard', 'gate', 'production', 'qc', 'purchase', 'sales', 'stock', 'cmr', 'weighbridges']);
+    expect(navFor(['OWNER'])).toEqual(['dashboard', 'gate', 'production', 'qc', 'purchase', 'sales', 'accounts', 'stock', 'cmr', 'weighbridges']);
   });
   it('salesperson sees sales and stock, not the gate or production', () => {
     const nav = navFor(['SALES']);
@@ -13,9 +13,12 @@ describe('access (mirrors the backend AccessPolicy)', () => {
     expect(nav).not.toContain('gate'); expect(nav).not.toContain('production');
     expect(can(['SALES'], 'SALES', 'CANCEL')).toBe(false);
   });
-  it('chartered accountant sees the dashboard only and cannot act at the gate', () => {
-    expect(navFor(['CA'])).toEqual(['dashboard']);
+  it('chartered accountant sees the dashboard and accounts, read only, and cannot act at the gate', () => {
+    expect(navFor(['CA'])).toEqual(['dashboard', 'accounts']);
     expect(can(['CA'], 'GATE', 'CREATE')).toBe(false);
+    expect(can(['CA'], 'ACCOUNTS', 'CREATE')).toBe(false);
+    expect(can(['ACCOUNTANT'], 'ACCOUNTS', 'CREATE')).toBe(true);
+    expect(can(['ACCOUNTANT'], 'ACCOUNTS', 'APPROVE')).toBe(false);
   });
   it('QC lab sees the gate queue and may record quality but not open tokens', () => {
     expect(can(['QC_MANAGER'], 'GATE', 'VIEW')).toBe(true);

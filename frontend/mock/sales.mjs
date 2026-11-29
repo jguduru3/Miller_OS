@@ -133,9 +133,10 @@ export function salesRoute({ p, m, body, ctx, mill, rule, need, Problem }) {
     }
     const done = o.lines.every((l) => l.dispatchedMt >= l.qtyMt); if (done) o.status = 'CLOSED';
     const dsp = { id: randomUUID(), orderId: o.id, customerId: o.customerId, invoiceNo, invoiceDate: new Date().toISOString().slice(0, 10), vehicleNo: veh, transporter: body.transporter ?? null,
-      distanceKm: body.distanceKm ?? null, ewayBillNo: eway, ewayValidUntil: validUntil, irn, complianceMode: mode, ...tot, createdBy: ctx.user,
+      distanceKm: body.distanceKm ?? null, ewayBillNo: eway, ewayValidUntil: validUntil, irn, complianceMode: mode, ...tot, createdBy: ctx.user, createdAt: new Date().toISOString(),
       lines: picks.map(({ l, d, lot }) => ({ item: l.item, qtyMt: d.qtyMt, ratePerQtl: l.ratePerQtl, gstPct: l.gstPct, lotNo: lot?.lotNo ?? null, hsn: hsn(l.item), taxable: r2(d.qtyMt * 10 * l.ratePerQtl) })) };
     mill.dispatches.push(dsp);
+    mill.applyOnAccount?.(o.customerId);
     return { id: dsp.id, invoiceNo, total: tot.total, ewayBillNo: eway, irn, complianceMode: mode, orderStatus: o.status };
   }
   if ((r = p.match(/^\/api\/v1\/sales\/plants\/([^/]+)\/dispatches$/)) && m === 'GET') {

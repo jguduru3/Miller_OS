@@ -76,6 +76,7 @@ public final class Harness {
     if (only.isEmpty() || only.contains("qc")) scenario("qc", () -> in.millos.app.qc.QcScenario.run(plant));
     if (only.isEmpty() || only.contains("inventory")) scenario("inventory", () -> in.millos.app.stock.InventoryScenario.run(plant));
     if (only.isEmpty() || only.contains("sales")) scenario("sales", () -> in.millos.app.sales.SalesScenario.run(plant));
+    if (only.isEmpty() || only.contains("accounts")) scenario("accounts", () -> in.millos.app.accounts.AccountsScenario.run(plant));
     if (only.isEmpty() || only.contains("web")) scenario("web", in.millos.app.web.ErrorMappingScenario::run);
     System.out.println("\nService scenarios: " + (pass + fail) + "  passed: " + pass + "  failed: " + fail);
     System.exit(fail == 0 ? 0 : 1);

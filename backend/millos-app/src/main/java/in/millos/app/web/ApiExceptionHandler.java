@@ -8,6 +8,8 @@ import in.millos.app.stock.InventoryService;
 import in.millos.domain.stock.StockRuleViolation;
 import in.millos.app.sales.SalesService;
 import in.millos.domain.sales.SalesRuleViolation;
+import in.millos.app.accounts.AccountsService;
+import in.millos.domain.accounts.AccountsRuleViolation;
 import in.millos.domain.gate.GateRuleViolation;
 import in.millos.domain.production.ProductionRuleViolation;
 import in.millos.domain.purchase.PurchaseRuleViolation;
@@ -21,13 +23,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /** RFC 9457 problem responses. Business-rule refusals are 422 with the rule's own wording so desks can show it as-is. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
-  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class, ProductionRuleViolation.class, QcRuleViolation.class, StockRuleViolation.class, SalesRuleViolation.class})
+  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class, ProductionRuleViolation.class, QcRuleViolation.class, StockRuleViolation.class, SalesRuleViolation.class, AccountsRuleViolation.class})
   ProblemDetail rule(RuntimeException e) { return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", e.getMessage()); }
 
   @ExceptionHandler(OptimisticLockingFailureException.class)
   ProblemDetail conflict(RuntimeException e) { return problem(HttpStatus.CONFLICT, "Changed by someone else", e.getMessage()); }
 
-  @ExceptionHandler({GateRepository.TokenNotFound.class, ProductionService.LotNotFound.class, QcService.QcNotFound.class, InventoryService.StockNotFound.class, SalesService.SalesNotFound.class})
+  @ExceptionHandler({GateRepository.TokenNotFound.class, ProductionService.LotNotFound.class, QcService.QcNotFound.class, InventoryService.StockNotFound.class, SalesService.SalesNotFound.class, AccountsService.AccountsNotFound.class})
   ProblemDetail notFound(RuntimeException e) { return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage()); }
 
   /** Rules the database enforces itself (triggers), translated to the wording a desk can show. */
@@ -41,7 +43,12 @@ public class ApiExceptionHandler {
       java.util.Map.entry("nothing recorded to reverse", "There is nothing recorded to reverse for this entry"),
       java.util.Map.entry("source lot is on QC hold", "The source lot failed QC and is on hold; it moves on after a passing re-test or a concession"),
       java.util.Map.entry("lot not released by QC", "This lot is not released by QC and cannot be dispatched"),
-      java.util.Map.entry("rice dispatched without a lot", "Rice is dispatched from a lot; choose the lot"));
+      java.util.Map.entry("rice dispatched without a lot", "Rice is dispatched from a lot; choose the lot"),
+      java.util.Map.entry("invoice settled beyond its total", "That is more than is still due on the invoice"),
+      java.util.Map.entry("receipt allocated beyond its amount", "That is more than is left on the receipt"),
+      java.util.Map.entry("bill paid beyond what is owed", "That is more than is still due on the bill"),
+      java.util.Map.entry("a payment is decided once and never edited", "This payment has already been decided"),
+      java.util.Map.entry("the person who entered a receipt cannot cancel it", "The person who entered a receipt cannot cancel it"));
 
   @ExceptionHandler(DataIntegrityViolationException.class)
   ProblemDetail integrity(DataIntegrityViolationException e) {
@@ -58,6 +65,8 @@ public class ApiExceptionHandler {
     if (cause.contains("a decided count is final")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "This count has already been decided");
     if (cause.contains("sales_order_line_not_over")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "That is more than remains on the order");
     if (cause.contains("dispatch_eway_required")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "An e-way bill is required above ₹50,000");
+    if (cause.contains("receipt_cash_269st")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "Cash of ₹2,00,000 or more from one person in a day is not allowed (Income Tax Sec 269ST)");
+    if (cause.contains("payment_cash_40a3")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "Cash above ₹10,000 a day to one payee is not allowed as an expense (Income Tax Sec 40A(3))");
     if (cause.contains("lot_movement_reversed_once")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "This entry was already reversed");
     if (cause.contains("weighment_nonce_once")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "This weighbridge reading was already used; capture a new one");
     return problem(HttpStatus.CONFLICT, "Data integrity", "The database refused this change");

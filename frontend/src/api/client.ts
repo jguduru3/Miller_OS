@@ -7,11 +7,13 @@ export interface ClientOptions { token: () => string | null; fetch: typeof fetch
 export interface Api {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body?: unknown, opts?: { idempotencyKey?: string }): Promise<T>;
+  /** A file the API returns as text (an export), with the same sign-in and error handling. */
+  getText(path: string): Promise<string>;
 }
 
 export function createClient(o: ClientOptions): Api {
-  async function call<T>(method: string, path: string, body?: unknown, key?: string): Promise<T> {
-    const headers: Record<string, string> = { Accept: 'application/json' };
+  async function call<T>(method: string, path: string, body?: unknown, key?: string, raw = false): Promise<T> {
+    const headers: Record<string, string> = { Accept: raw ? '*/*' : 'application/json' };
     const t = o.token();
     if (t) headers.Authorization = `Bearer ${t}`;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -24,6 +26,7 @@ export function createClient(o: ClientOptions): Api {
     }
     if (res.status === 401) { o.onUnauthorized(); throw new ApiError('Please sign in again', 401); }
     const text = await res.text();
+    if (raw && res.ok) return text as T;
     let data: { detail?: string; title?: string } | null = null;
     try { data = text ? JSON.parse(text) : null; } catch { /* not JSON (proxy error page) */ }
     if (!res.ok) throw new ApiError(errorMessage(res.status, data), res.status, res.status >= 502);
@@ -32,6 +35,7 @@ export function createClient(o: ClientOptions): Api {
   return {
     get: (p) => call('GET', p),
     post: (p, b, opts) => call('POST', p, b, opts?.idempotencyKey),
+    getText: (p) => call<string>('GET', p, undefined, undefined, true),
   };
 }
 

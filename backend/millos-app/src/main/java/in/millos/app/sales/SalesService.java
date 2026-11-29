@@ -72,12 +72,12 @@ public class SalesService {
     return Map.of("id", id, "name", r.name().trim(), "stateCode", state);
   }
 
-  /** Customers with what they owe (invoiced; receipts are subtracted once Accounts records them) and open order value. */
+  /** Customers with what they owe: invoices less receipts (a receipt on account counts as paid in advance). */
   @Transactional(readOnly = true)
   public List<Map<String, Object>> customers() {
     return jdbc.sql("""
         select p.id, p.name, p.gstin, p.state_code as "stateCode", p.credit_limit_inr as "creditLimitInr", p.phone, p.address,
-               coalesce(ci.invoiced, 0) as "outstanding", ci.last_invoice as "lastInvoice"
+               coalesce(ci.outstanding, 0) as "outstanding", coalesce(ci.invoiced, 0) as "invoiced", coalesce(ci.received, 0) as "received", ci.last_invoice as "lastInvoice"
         from party p left join customer_invoiced ci on ci.customer_id = p.id where p.kind = 'CUSTOMER' order by p.name""").query().listOfRows();
   }
 
@@ -114,7 +114,7 @@ public class SalesService {
   }
 
   /**
-   * Confirms an order after the credit check: exposure = invoiced and unpaid + value still to dispatch on other confirmed
+   * Confirms an order after the credit check: exposure = invoiced less received + value still to dispatch on other confirmed
    * orders + this order. Over the limit only the owner or mill manager (not the person who took the order) confirms, with a reason.
    */
   @Transactional
@@ -124,7 +124,7 @@ public class SalesService {
     if (!"QUOTATION".equals(o.get("status"))) throw new SalesRuleViolation("Order " + o.get("order_no") + " is " + o.get("status") + ", not a quotation");
     UUID customerId = (UUID) o.get("customer_id");
     Map<String, Object> cust = customer(customerId);
-    BigDecimal invoiced = jdbc.sql("select coalesce(sum(invoiced), 0) from customer_invoiced where customer_id = ?").param(customerId).query(BigDecimal.class).single();
+    BigDecimal invoiced = jdbc.sql("select coalesce(sum(outstanding), 0) from customer_invoiced where customer_id = ?").param(customerId).query(BigDecimal.class).single();
     BigDecimal openOrders = jdbc.sql("""
         select coalesce(sum((l.qty_mt - l.dispatched_mt) * 10 * l.rate_per_qtl * (1 + l.gst_pct / 100)), 0)
         from sales_order_line l join sales_order s on s.id = l.order_id where s.customer_id = ? and s.status = 'CONFIRMED'""").param(customerId).query(BigDecimal.class).single();
@@ -233,6 +233,9 @@ public class SalesService {
       jdbc.sql("insert into stock_ledger(tenant_id, plant_id, location, item, lot_ref, movement, qty_mt, reference) values (current_tenant(), ?, ?, ?, ?, 'DISPATCH', ?, ?)")
           .params(o.get("plant_id"), row[1], row[2], row[5], ((BigDecimal) row[4]).negate(), "Invoice " + invoiceNo).update();
     }
+    // Money the customer paid in advance settles the new invoice straight away.
+    UUID customerId = jdbc.sql("select customer_id from sales_order where id = ?").param(r.orderId()).query(UUID.class).single();
+    in.millos.app.accounts.AccountsService.applyOnAccount(jdbc, customerId);
     boolean complete = jdbc.sql("select bool_and(dispatched_mt = qty_mt) from sales_order_line where order_id = ?").param(r.orderId()).query(Boolean.class).single();
     if (complete) jdbc.sql("update sales_order set status = 'CLOSED', version = version + 1 where id = ?").param(r.orderId()).update();
     audit.record(who.getName(), "sales.dispatch", invoiceNo, (String) o.get("order_no"), vehicle + " · " + tot.total().toPlainString() + (eway == null ? "" : " · EWB " + eway), null);
