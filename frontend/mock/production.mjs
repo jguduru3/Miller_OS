@@ -96,6 +96,7 @@ export function productionRoute({ p, m, url, body, ctx, mill, rule, need, Proble
     rule(l.custody == null || l.custody === custody, `Lot ${l.lotNo} holds ${l.custody ? 'government (custody)' : "the mill's own"} material; ${custody ? 'custody' : 'own'} material must go into a separate lot`);
     if (body.sourceLotId) {
       const src = lotOf(body.sourceLotId);
+      rule(mill.qcState?.(src.id) !== 'HELD', 'The source lot failed QC and is on hold; it moves on after a passing re-test or a concession');
       rule(src.lotNo !== l.lotNo && !lineage(l.lotNo, 'down').includes(src.lotNo), `Link ${src.lotNo} -> ${l.lotNo} would create a cycle`);
       mill.links.push({ parent: src.lotNo, child: l.lotNo });
     }

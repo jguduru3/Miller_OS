@@ -73,6 +73,7 @@ public final class Harness {
     List<String> only = Arrays.asList(a).subList(3, a.length);
     if (only.isEmpty() || only.contains("gate")) scenario("gate", () -> in.millos.app.gate.GateScenario.run(plant));
     if (only.isEmpty() || only.contains("production")) scenario("production", () -> in.millos.app.production.ProductionScenario.run(plant));
+    if (only.isEmpty() || only.contains("qc")) scenario("qc", () -> in.millos.app.qc.QcScenario.run(plant));
     System.out.println("\nService scenarios: " + (pass + fail) + "  passed: " + pass + "  failed: " + fail);
     System.exit(fail == 0 ? 0 : 1);
   }

@@ -38,3 +38,15 @@ export interface LotDetail { id: string; lotNo: string; kind: string; variety: s
   openedAt: string; openedBy: string | null; closedAt: string | null; closedBy: string | null; closeReason: string | null; closeResult: (MassBalance & { tolerancePct: number }) | null;
   inputKg: number; outputsKg: Partial<Record<Fraction, number>>; balance: MassBalance | null; movements: LotMovement[]; qc: { reportNo: string; verdict: string; at: string }[]; upstream: string[]; downstream: string[] }
 export interface Device { code: string; kind: string; plant: string; lastSeenAt: string | null }
+export type Verdict = 'PASS' | 'WATCH' | 'FAIL';
+export type QcLotState = 'NOT_TESTED' | 'RELEASED' | 'HELD' | 'RELEASED_UNDER_CONCESSION';
+export interface QcLimit { parameter: string; min?: number | null; max?: number | null; severity: 'FAIL' | 'WATCH' }
+export interface QcSpecRow { id: string; code: string; name: string; variety: string | null; buyer: string | null; limits: string; active: boolean; version: number; updatedAt: string }
+export interface QcBreach { parameter: string; value: number; min?: number | null; max?: number | null; severity: 'FAIL' | 'WATCH' }
+export interface QcTestRow { id: string; reportNo: string; verdict: Verdict; results: string; breaches: string | null; shift: string | null; sampleRef: string | null; testedBy: string | null;
+  testedAt: string; retestOf: string | null; lotNo: string | null; lotId: string | null; specCode: string | null; lotState: QcLotState | null }
+export interface QcTestView { id: string; reportNo: string; verdict: Verdict; breaches: QcBreach[]; lotState: QcLotState | null }
+export interface QcLotStatus { lotId: string; state: QcLotState; latest: { id: string; reportNo: string; verdict: Verdict; testedBy: string; testedAt: string } | null;
+  concessions: { releasedBy: string; reason: string; at: string; reportNo: string }[] }
+export interface QcCertificate { id: string; reportNo: string; verdict: Verdict; results: string; spec: string; breaches: string | null; testedBy: string | null; testedAt: string;
+  sampleRef: string | null; shift: string | null; lotNo: string | null; variety: string | null; plant: string | null; mill: string | null; gstin: string | null; concession: string | null; concessionBy: string | null }

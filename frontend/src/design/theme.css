@@ -185,3 +185,12 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   .weight { font-size: 44px; }
 }
 @media (min-width: 761px) { .only-sm { display: none !important; } }
+
+/* Certificate of analysis: spaced blocks on screen; on paper only the certificate, without app chrome or buttons. */
+.cert { display: grid; gap: 14px; }
+@media print {
+  body * { visibility: hidden; }
+  .drawer, .drawer * { visibility: visible; }
+  .drawer { position: absolute; inset: 0; width: auto; max-width: none; box-shadow: none; border: 0; }
+  .drawer .iconbtn, .drawer .actions, .toasts { display: none !important; }
+}

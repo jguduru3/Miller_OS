@@ -163,6 +163,42 @@ try {
   await page.keyboard.press('Escape');
   await page.screenshot({ path: `${OUT}/06-production-register.png`, fullPage: true });
 
+  // QC lab: a failed result holds the lot; the tester cannot concede it; a re-test within limits releases it.
+  await page.goto(BASE + '/qc');
+  await page.getByText('Lab register').waitFor();
+  await page.locator('select:has(option:text("No lot (dispatch or outside sample)"))').selectOption({ label: `${lotNo} · 1121` });
+  await page.getByRole('spinbutton', { name: 'Broken %' }).fill('5.6');
+  await page.getByRole('spinbutton', { name: 'Moisture %' }).fill('12.4');
+  await page.getByRole('button', { name: 'Save result' }).click();
+  await page.locator('.notice').filter({ hasText: 'QC hold' }).first().waitFor();
+  step('a result above the broken limit is a computed Fail and puts the lot on QC hold');
+  await page.getByRole('button', { name: 'Release under concession' }).first().click();
+  await page.getByLabel(/Concession reason for/).fill('Buyer accepted 5.6% broken by email');
+  await page.getByRole('button', { name: 'Release under concession' }).last().click();
+  await page.getByText('cannot also release it under concession').first().waitFor();
+  step('the person who ran the test cannot release it under concession');
+  await page.getByRole('button', { name: 'Cancel' }).last().click();
+  await page.getByRole('button', { name: 'Re-test' }).first().click();
+  await page.getByRole('spinbutton', { name: 'Broken %' }).fill('4.5');
+  await page.getByRole('spinbutton', { name: 'Moisture %' }).fill('12.1');
+  await page.getByRole('button', { name: 'Save result' }).click();
+  await page.locator('.notice').filter({ hasText: 'Watch' }).filter({ hasText: 'Released' }).first().waitFor();
+  step('a re-test crossing only a watch limit releases the lot');
+  await page.getByRole('button', { name: 'Certificate' }).first().click();
+  await page.getByText('Certificate of analysis').first().waitFor();
+  await page.screenshot({ path: `${OUT}/09-qc-certificate.png` });
+  await page.emulateMedia({ media: 'print' });
+  await page.screenshot({ path: `${OUT}/09b-qc-certificate-print.png` });
+  await page.emulateMedia({ media: 'screen' });
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Code').fill('EXPORT-1121');
+  await page.getByLabel('Variety', { exact: true }).last().fill('1121');
+  await page.getByLabel('Maximum').fill('5');
+  await page.getByRole('button', { name: 'Save specification' }).click();
+  await page.getByText('Specification saved').first().waitFor();
+  await page.screenshot({ path: `${OUT}/10-qc-lab.png`, fullPage: true });
+  step('certificate printed for the released result; a variety specification added');
+
   await page.goto(BASE + '/weighbridges');
   await page.getByLabel('Weighbridge code').fill('WB-2');
   await page.getByRole('button', { name: 'Register weighbridge' }).click();

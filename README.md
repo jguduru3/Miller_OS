@@ -77,7 +77,7 @@ cd backend
 mvn verify            # unit + integration (Testcontainers needs Docker)
 db-tests/run.sh 5432  # SQL safety tests against a running Postgres
 python3 tools/sql-contract-check.py 5432   # every SQL statement in the API prepared against the real schema as millos_app
-tools/service-harness/run.sh 5432          # the real gate and production services run against PostgreSQL (no Maven needed)
+tools/service-harness/run.sh 5432          # the real gate, production and QC services run against PostgreSQL (no Maven needed)
 
 # against the running full stack (API :8080 with the local profile, edge :7070)
 node loadtest/api/features.mjs        # every endpoint step by step: rules, roles, isolation, sync, platform (82 checks)
@@ -125,6 +125,19 @@ Never enable the `local` profile in a deployed environment.
 Outputs can never exceed input, government (CMR, job-work) material never shares a lot with the mill's own and its output stays
 custody stock, and the journal is append-only. The database enforces these itself as well as the API.
 Approvers: owner, mill manager, production manager.
+
+## QC lab
+
+| Call | What it does |
+|---|---|
+| `POST /api/v1/qc/specs` `{code, variety?, buyer?, limits:[{parameter, min?, max?, severity: FAIL\|WATCH}]}` | specification; changing it makes a new version, old results keep the limits they were judged by |
+| `POST /api/v1/qc/tests` `{lotId? \| plantId, specId?, results:{brokenPct: 4.2, …}, retestOfId?}` | records a result; the verdict is computed (spec chosen, else the lot's variety, else `DEFAULT`) |
+| `GET /api/v1/qc/plants/{plantId}/tests`, `GET /api/v1/qc/lots/{lotId}/status` | lab register; lot status `NOT_TESTED`, `RELEASED`, `HELD`, `RELEASED_UNDER_CONCESSION` |
+| `POST /api/v1/qc/lots/{lotId}/release` `{reason}` | owner or mill manager (not the tester) releases a failed lot under a written concession |
+| `GET /api/v1/qc/tests/{id}/certificate` | certificate of analysis data, only for a released result |
+
+Results are never edited (the database refuses it); a correction is a re-test. A lot whose latest test failed is on QC hold:
+the database refuses to issue it into the next lot (for example sortex into packing) until a re-test passes or a concession is recorded.
 
 ## Weighbridge security
 

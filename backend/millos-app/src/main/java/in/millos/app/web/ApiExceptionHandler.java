@@ -2,6 +2,8 @@ package in.millos.app.web;
 
 import in.millos.app.gate.GateRepository;
 import in.millos.app.production.ProductionService;
+import in.millos.app.qc.QcService;
+import in.millos.domain.qc.QcRuleViolation;
 import in.millos.domain.gate.GateRuleViolation;
 import in.millos.domain.production.ProductionRuleViolation;
 import in.millos.domain.purchase.PurchaseRuleViolation;
@@ -15,13 +17,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /** RFC 9457 problem responses. Business-rule refusals are 422 with the rule's own wording so desks can show it as-is. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
-  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class, ProductionRuleViolation.class})
+  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class, ProductionRuleViolation.class, QcRuleViolation.class})
   ProblemDetail rule(RuntimeException e) { return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", e.getMessage()); }
 
   @ExceptionHandler(OptimisticLockingFailureException.class)
   ProblemDetail conflict(RuntimeException e) { return problem(HttpStatus.CONFLICT, "Changed by someone else", e.getMessage()); }
 
-  @ExceptionHandler({GateRepository.TokenNotFound.class, ProductionService.LotNotFound.class})
+  @ExceptionHandler({GateRepository.TokenNotFound.class, ProductionService.LotNotFound.class, QcService.QcNotFound.class})
   ProblemDetail notFound(RuntimeException e) { return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage()); }
 
   /** Rules the database enforces itself (triggers), translated to the wording a desk can show. */
@@ -32,7 +34,8 @@ public class ApiExceptionHandler {
       "manual weight on this token is not approved", "A manual weight on this token is waiting for approval by the owner or mill manager",
       "lot is closed", "This lot is closed; reopen it to make a correction",
       "lot outputs exceed input", "Outputs of this lot would exceed what was issued in",
-      "nothing recorded to reverse", "There is nothing recorded to reverse for this entry");
+      "nothing recorded to reverse", "There is nothing recorded to reverse for this entry",
+      "source lot is on QC hold", "The source lot failed QC and is on hold; it moves on after a passing re-test or a concession");
 
   @ExceptionHandler(DataIntegrityViolationException.class)
   ProblemDetail integrity(DataIntegrityViolationException e) {

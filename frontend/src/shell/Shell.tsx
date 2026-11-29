@@ -14,12 +14,13 @@ const NAV: Record<Page, { label: MessageKey; icon: IconName; section: MessageKey
   dashboard: { label: 'Dashboard', icon: 'home', section: 'Overview' },
   gate: { label: 'Gate & weighbridge', icon: 'gate', section: 'Operations' },
   production: { label: 'Production', icon: 'production', section: 'Operations' },
+  qc: { label: 'QC lab', icon: 'flask', section: 'Operations' },
   stock: { label: 'Inventory', icon: 'stock', section: 'Operations' },
   purchase: { label: 'Paddy purchase', icon: 'purchase', section: 'Commercial' },
   cmr: { label: 'CMR & government', icon: 'cmr', section: 'Commercial' },
   weighbridges: { label: 'Weighbridges', icon: 'key', section: 'Settings' },
 };
-const ORDER: Page[] = ['dashboard', 'gate', 'production', 'stock', 'purchase', 'cmr', 'weighbridges'];
+const ORDER: Page[] = ['dashboard', 'gate', 'production', 'qc', 'stock', 'purchase', 'cmr', 'weighbridges'];
 
 const PlantCtx = createContext<{ plantId: string; me: Me }>({ plantId: '', me: {} as Me });
 export const usePlant = () => useContext(PlantCtx);

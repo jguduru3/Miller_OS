@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { Fraction, LotDetail, LotRow, LotView, StockRow } from '../api/types';
+import type { Fraction, LotDetail, LotRow, LotView, QcLotStatus, StockRow } from '../api/types';
 import { useAuth } from '../auth/auth';
 import { Card, Chip, Drawer, Kpi, Skeleton, StatBars, useToast } from '../components/ui';
 import { useI18n } from '../i18n/i18n';
@@ -8,6 +8,7 @@ import type { MessageKey } from '../i18n/messages';
 import { can } from '../lib/access';
 import { dateTime, num } from '../lib/format';
 import { PageHead, usePlant } from '../shell/Shell';
+import { STATE_LABEL, STATE_TONE } from './Qc';
 
 const KINDS: { kind: string; label: MessageKey }[] = [
   { kind: 'MILLING', label: 'Milling' }, { kind: 'PARBOIL', label: 'Parboiling' }, { kind: 'SORTEX', label: 'Sortex' }, { kind: 'PACKING', label: 'Packing' },
@@ -97,6 +98,7 @@ function LotDrawer({ id, lots, onClose }: { id: string; lots: LotRow[]; onClose:
   const toast = useToast();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['lot', id], queryFn: () => api.get<LotDetail>(`/api/v1/production/lots/${id}`) });
+  const qcState = useQuery({ queryKey: ['qc-lot', id], queryFn: () => api.get<QcLotStatus>(`/api/v1/qc/lots/${id}/status`) });
   const stock = useQuery({ queryKey: ['stock', plantId], queryFn: () => api.get<StockRow[]>(`/api/v1/stock/plants/${plantId}/balance`), enabled: !!plantId });
   const refresh = () => { qc.invalidateQueries({ queryKey: ['lot', id] }); qc.invalidateQueries({ queryKey: ['lots'] }); qc.invalidateQueries({ queryKey: ['stock'] }); };
   const act = useMutation({
@@ -124,6 +126,7 @@ function LotDrawer({ id, lots, onClose }: { id: string; lots: LotRow[]; onClose:
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <Chip tone={d.status === 'OPEN' ? 'info' : 'ok'}>{d.status === 'OPEN' ? t('Open') : t('Closed')}</Chip>
         {d.custody && <Chip tone="info">{t('Custody (government) material')}</Chip>}
+        {qcState.data && <Chip tone={STATE_TONE[qcState.data.state]}>{t(STATE_LABEL[qcState.data.state])}</Chip>}
         {d.closeResult?.exception && <Chip tone="bad">{t('Mass balance exception')}</Chip>}
       </div>
       {d.closeReason && <div className="notice">{t('Closed with reason: {reason}', { reason: d.closeReason })}</div>}
