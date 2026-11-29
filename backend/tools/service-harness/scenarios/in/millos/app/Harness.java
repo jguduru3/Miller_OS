@@ -40,6 +40,18 @@ public final class Harness {
     catch (Exception e) { throw new RuntimeException(e); }
   }
 
+  /** One transaction as millos_platform with no mill set, like the sign-in path (UserDirectory) before the tenant is known. */
+  public static <T> T platformTx(Work<T> w) {
+    try (Connection c = DriverManager.getConnection(url, "millos_platform", appPassword)) {
+      c.setAutoCommit(false);
+      JdbcClient.bind(c);
+      try { T r = w.run(); c.commit(); return r; }
+      catch (Exception | Error e) { c.rollback(); throw e; }
+      finally { JdbcClient.bind(null); }
+    } catch (RuntimeException | Error e) { throw e; }
+    catch (Exception e) { throw new RuntimeException(e); }
+  }
+
   /** Setup as the schema owner (creating mills and plants is a platform action). */
   public static void owner(String sql) {
     try (Connection c = DriverManager.getConnection(url, "postgres", ownerPassword); var st = c.createStatement()) { st.execute(sql); }
@@ -77,6 +89,7 @@ public final class Harness {
     if (only.isEmpty() || only.contains("inventory")) scenario("inventory", () -> in.millos.app.stock.InventoryScenario.run(plant));
     if (only.isEmpty() || only.contains("sales")) scenario("sales", () -> in.millos.app.sales.SalesScenario.run(plant));
     if (only.isEmpty() || only.contains("accounts")) scenario("accounts", () -> in.millos.app.accounts.AccountsScenario.run(plant));
+    if (only.isEmpty() || only.contains("admin")) scenario("admin", in.millos.app.admin.AdminScenario::run);
     if (only.isEmpty() || only.contains("web")) scenario("web", in.millos.app.web.ErrorMappingScenario::run);
     System.out.println("\nService scenarios: " + (pass + fail) + "  passed: " + pass + "  failed: " + fail);
     System.exit(fail == 0 ? 0 : 1);

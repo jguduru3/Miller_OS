@@ -9,6 +9,7 @@ import { qcRoute, seedQc } from './qc.mjs';
 import { inventoryRoute, seedInventory } from './inventory.mjs';
 import { salesRoute, seedSales } from './sales.mjs';
 import { accountsRoute, seedAccounts } from './accounts.mjs';
+import { adminRoute, directoryRoles, seedAdmin } from './admin.mjs';
 
 const PORT = Number(process.env.MOCK_PORT ?? 8090);
 const SETTINGS = { moistureStandardPct: 17, moistureRejectPct: 21, foreignMatterStandardPct: 1, bagWeightKg: 0.65, hamaliPerBag: 6, hamaliBorneBy: 'MILL', brokerCommissionPct: 2.5 };
@@ -54,7 +55,7 @@ function makeMill(code, name, plantName, offset) {
   return { code, name, tenantId: randomUUID(), plant: { id: plantId, code: 'U1', name: plantName }, tokens, bills, stock, idem: new Map(), billSeq: 1200 + offset };
 }
 const MILLS = [makeMill('DEMO', 'Demo Rice Mill', 'Unit 1 · Miryalguda', 0), makeMill('OTHER', 'Second Mill (isolation check)', 'Unit 1 · Suryapet', 500)];
-MILLS.forEach((x) => { seedProduction(x); seedQc(x); seedInventory(x); seedSales(x); seedAccounts(x); });
+MILLS.forEach((x) => { seedProduction(x); seedQc(x); seedInventory(x); seedSales(x); seedAccounts(x); seedAdmin(x); });
 const RATES = { PADDY: 2320, RICE_RAW: 3900, RICE_PARBOILED: 4100, BROKEN: 2200, BRAN: 1800, HUSK: 450 };
 
 // ---------- edge weighbridge simulator (same contract as millos-edge :7070) ----------
@@ -85,7 +86,7 @@ function auth(req) {
   const c = JSON.parse(Buffer.from(h.slice(12), 'base64url').toString());
   const mill = MILLS.find((m) => m.code === c.mill);
   if (!mill) throw new Problem(401, 'Unknown mill');
-  return { mill, roles: c.roles, user: c.user };
+  return { mill, roles: directoryRoles(mill, c.user, c.roles), user: c.user };
 }
 function tokenOf(mill, id) { const t = mill.tokens.get(id); if (!t) throw new Problem(404, 'Token not found'); return t; }
 function advance(t, to, actor, detail) {
@@ -157,7 +158,7 @@ async function route(req, url, body) {
   if (p === '/edge/sim/load' && m === 'POST') { const w = weight(); Object.assign(scale, { from: w.kg, target: Number(url.searchParams.get('kg') ?? 30000), at: Date.now() }); return { ok: true }; }
   if (p === '/edge/sim/unload' && m === 'POST') { const w = weight(); Object.assign(scale, { from: w.kg, target: 0, at: Date.now() }); return { ok: true }; }
   if (p === '/dev/mills') return MILLS.map((x) => ({ code: x.code, name: x.name }));
-  if (p === '/dev/login' && m === 'POST') { rule(MILLS.some((x) => x.code === body.millCode), 'Unknown mill'); return { token: encode({ mill: body.millCode, roles: [body.role], user: `${body.role.toLowerCase()}@${body.millCode.toLowerCase()}` }) }; }
+  if (p === '/dev/login' && m === 'POST') { rule(MILLS.some((x) => x.code === body.millCode), 'Unknown mill'); return { token: encode({ mill: body.millCode, roles: [body.role], user: `${body.role.toLowerCase()}@${body.millCode.toLowerCase()}.millos.test` }) }; }
   if (p === '/actuator/health') return { status: 'UP' };
 
   const ctx = auth(req), mill = ctx.mill;
@@ -170,6 +171,7 @@ async function route(req, url, body) {
   { const out = inventoryRoute({ p, m, url, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
   { const out = salesRoute({ p, m, url, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
   { const out = accountsRoute({ p, m, url, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
+  { const out = adminRoute({ p, m, url, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
   let r;
   if ((r = p.match(/^\/api\/v1\/stock\/plants\/([^/]+)\/balance$/))) { rule(r[1] === mill.plant.id, 'Unknown plant'); return mill.stock; }
   if ((r = p.match(/^\/api\/v1\/gate\/plants\/([^/]+)\/board$/))) {

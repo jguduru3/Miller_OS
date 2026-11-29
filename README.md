@@ -77,7 +77,7 @@ cd backend
 mvn verify            # unit + integration (Testcontainers needs Docker)
 db-tests/run.sh 5432  # SQL safety tests against a running Postgres
 python3 tools/sql-contract-check.py 5432   # every SQL statement in the API prepared against the real schema as millos_app
-tools/service-harness/run.sh 5432          # the real gate, production, QC, inventory, sales and accounts services (and every controller, compiled) run against PostgreSQL (no Maven needed)
+tools/service-harness/run.sh 5432          # the real gate, production, QC, inventory, sales, accounts and admin services, the sign-in user directory (and every controller, compiled) run against PostgreSQL (no Maven needed)
 
 # against the running full stack (API :8080 with the local profile, edge :7070)
 node loadtest/api/features.mjs        # every endpoint step by step: rules, roles, isolation, sync, platform (82 checks)
@@ -180,6 +180,19 @@ Income Tax cash limits are enforced in the service and the database: no cash rec
 a day (Sec 269ST); no cash payment above ₹10,000 a day to one payee (Sec 40A(3)) unless the payee is a farmer paid for his own
 produce (Rule 6DD) — record farmers as such in parties. Bank modes need their UTR, UPI reference or cheque number.
 Receipts and payments are never edited; every Tally voucher is checked to balance before export.
+
+## Users, roles & mill settings
+
+Roles come from the mill's own user list once it keeps one (`UserDirectory`, read on every request through the sign-in
+converter): switching someone off or changing a role works on their next request, and a sign-in token claiming roles for
+someone not on the list gets none. A mill that has not added users yet keeps the roles in the sign-in token, as before.
+
+| Call | What it does |
+|---|---|
+| `GET/POST /api/v1/admin/users` | list; invite by email (they join at first sign-in with it). The first invitation adds the inviting owner too |
+| `POST /api/v1/admin/users/{id}/roles` / `…/active` | change roles; switch off (with a reason) or on. The mill always keeps an active owner (also enforced in the database), and nobody removes their own owner role |
+| `GET /api/v1/admin/settings`, `POST /api/v1/admin/settings/{group}/{key}` `{value, reason}` | the 13 settings modules read, typed and bounded (`SettingsCatalog`); loosening a control needs a reason; every change audited with before and after |
+| `GET/POST /api/v1/admin/parties` | farmers, brokers, traders, suppliers, transporters (mobile and PAN checked, no duplicates); recording a farmer here is what allows cash payment for his paddy (Rule 6DD) |
 
 ## Weighbridge security
 

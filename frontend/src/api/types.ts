@@ -82,3 +82,7 @@ export interface PaymentRow { id: string; paymentNo: string; payee: string; paye
   requestedBy: string; requestedAt: string; decidedBy: string | null; decisionReason: string | null; paidOn: string | null; bills: string | null }
 export interface PaymentView { id: string; paymentNo: string; status: 'PENDING' | 'PAID' | 'REJECTED'; payee: string; amount: number }
 export interface DayBookRow { type: 'Sales' | 'Purchase' | 'Receipt' | 'Payment'; no: string; party: string; amount: number; at: string; by: string | null }
+export interface AppUser { id: string; displayName: string; email: string | null; phone: string | null; active: boolean; invitedBy: string | null; createdAt: string; lastSeenAt: string | null; roles: string[]; status: 'ACTIVE' | 'INVITED' | 'DISABLED' }
+export interface MillSetting { group: string; key: string; label: string; type: 'NUMBER' | 'BOOLEAN' | 'CHOICE'; sensitive: boolean; min: number | null; max: number | null; choices: string[];
+  default: number | boolean | string; value: number | boolean | string; updatedBy?: string; updatedAt?: string }
+export interface PartyRow { id: string; kind: string; name: string; phone: string | null; pan: string | null; gstin: string | null; address: string | null; active: boolean; createdAt: string }

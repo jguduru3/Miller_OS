@@ -37,12 +37,16 @@ public class SecurityConfig {
     return http.build();
   }
 
+  /** Roles from the mill's own user list when it keeps one (see UserDirectory), otherwise from the sign-in token. */
   @Bean
-  JwtAuthenticationConverter jwtConverter() {
+  JwtAuthenticationConverter jwtConverter(UserDirectory directory) {
     JwtAuthenticationConverter c = new JwtAuthenticationConverter();
     c.setJwtGrantedAuthoritiesConverter(jwt -> {
-      List<String> roles = jwt.getClaimAsStringList(ROLES_CLAIM);
-      Collection<GrantedAuthority> out = roles == null ? List.of() : roles.stream().map(r -> (GrantedAuthority) new SimpleGrantedAuthority("ROLE_" + r)).toList();
+      String tenantClaim = jwt.getClaimAsString("millos_tenant");
+      java.util.UUID tenant;
+      try { tenant = tenantClaim == null ? null : java.util.UUID.fromString(tenantClaim); } catch (IllegalArgumentException e) { tenant = null; }
+      UserDirectory.Resolution r = directory.resolve(tenant, jwt.getSubject(), jwt.getClaimAsString("email"), jwt.getClaimAsStringList(ROLES_CLAIM));
+      Collection<GrantedAuthority> out = r.roles().stream().map(role -> (GrantedAuthority) new SimpleGrantedAuthority("ROLE_" + role)).toList();
       return out;
     });
     return c;

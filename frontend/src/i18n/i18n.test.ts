@@ -34,7 +34,7 @@ describe('interface languages', () => {
     });
   }
 
-  const STATUTORY = ['GSTIN', 'HSN', 'IGST', 'CGST', 'SGST', 'IRN'];
+  const STATUTORY = ['GSTIN', 'HSN', 'IGST', 'CGST', 'SGST', 'IRN', 'PAN'];
   it('every visible string in the pages goes through the catalogue', () => {
     // JSX text that starts with a letter and is not inside {…}: an untranslated label.
     const offenders: string[] = [];
@@ -55,6 +55,15 @@ describe('interface languages', () => {
     const fromApi = ['Paddy milled', 'Head rice yield', 'Broken in pack', 'Packed rice', 'Dispatch value', 'Energy intensity', 'Target', 'Spec'];
     expect(fromApi.filter((s) => !(MESSAGES as readonly string[]).includes(s))).toEqual([]);
     expect(translateLoose('hi', 'Paddy milled')).not.toBe('Paddy milled');
+  });
+
+  it('has every mill-setting label the backend catalogue sends', () => {
+    // The Mill settings screen shows labels from SettingsCatalog.java; a setting added there must be translated here too.
+    const java = readFileSync(join(__dirname, '../../../backend/millos-domain/src/main/java/in/millos/domain/admin/SettingsCatalog.java'), 'utf8');
+    const labels = [...java.matchAll(/(?:num|bool|choice)\("[a-z]+", "[A-Za-z]+",.*?"([^"]+)", (?:true|false)\);/g)].map((m) => m[1]);
+    expect(labels.length).toBeGreaterThanOrEqual(13);
+    expect(labels.filter((l) => !(MESSAGES as readonly string[]).includes(l))).toEqual([]);
+    expect(translateLoose('hi', 'Payments above this need approval (₹)')).not.toBe('Payments above this need approval (₹)');
   });
 
   it('fills placeholders and falls back to English for unknown text', () => {

@@ -2,7 +2,7 @@
 // The API remains the authority; this only decides what to show.
 export type Module = 'GATE' | 'PURCHASE' | 'INVENTORY' | 'PRODUCTION' | 'QC' | 'SALES' | 'ACCOUNTS' | 'CMR' | 'MAINTENANCE' | 'ENERGY' | 'LABOUR' | 'REPORTS' | 'AUDIT' | 'SETTINGS' | 'PLATFORM';
 export type Action = 'VIEW' | 'CREATE' | 'EDIT' | 'APPROVE' | 'CANCEL' | 'EXPORT';
-export type Page = 'dashboard' | 'gate' | 'production' | 'qc' | 'purchase' | 'sales' | 'accounts' | 'stock' | 'cmr' | 'weighbridges';
+export type Page = 'dashboard' | 'gate' | 'production' | 'qc' | 'purchase' | 'sales' | 'accounts' | 'stock' | 'cmr' | 'parties' | 'users' | 'settings' | 'weighbridges';
 
 const ALL: Action[] = ['VIEW', 'CREATE', 'EDIT', 'APPROVE', 'CANCEL', 'EXPORT'];
 const READ: Action[] = ['VIEW', 'EXPORT'];
@@ -29,8 +29,10 @@ export function can(roles: string[] | undefined, m: Module, a: Action): boolean 
   return (roles ?? []).some((r) => ROLES[r]?.[m]?.includes(a) ?? false);
 }
 
-const PAGE_NEEDS: [Page, Module][] = [['dashboard', 'REPORTS'], ['gate', 'GATE'], ['production', 'PRODUCTION'], ['qc', 'QC'], ['purchase', 'PURCHASE'], ['sales', 'SALES'], ['accounts', 'ACCOUNTS'], ['stock', 'INVENTORY'], ['cmr', 'CMR'], ['weighbridges', 'SETTINGS']];
+/** A page shows when the user may view any one of its modules. */
+const PAGE_NEEDS: [Page, Module[]][] = [['dashboard', ['REPORTS']], ['gate', ['GATE']], ['production', ['PRODUCTION']], ['qc', ['QC']], ['purchase', ['PURCHASE']], ['sales', ['SALES']],
+  ['accounts', ['ACCOUNTS']], ['stock', ['INVENTORY']], ['cmr', ['CMR']], ['parties', ['PURCHASE', 'ACCOUNTS', 'SETTINGS']], ['users', ['SETTINGS']], ['settings', ['SETTINGS']], ['weighbridges', ['SETTINGS']]];
 
 export function navFor(roles: string[]): Page[] {
-  return PAGE_NEEDS.filter(([, m]) => can(roles, m, 'VIEW')).map(([p]) => p);
+  return PAGE_NEEDS.filter(([, ms]) => ms.some((m) => can(roles, m, 'VIEW'))).map(([p]) => p);
 }

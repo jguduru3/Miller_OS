@@ -130,7 +130,8 @@ try {
   await page.getByLabel('Variety').fill('1121');
   await page.getByRole('button', { name: 'Open lot' }).click();
   const lotTitle = page.locator('.drawer h2');
-  await lotTitle.waitFor();
+  // The drawer opens with "Loading…" and fills in the lot number when it arrives: wait for the number, not the drawer.
+  await page.locator('.drawer h2', { hasText: /^MILL-U1-\d{4}$/ }).waitFor();
   const lotNo = (await lotTitle.textContent())?.trim() ?? '';
   if (!/^MILL-U1-\d{4}$/.test(lotNo)) throw new Error('unexpected lot number ' + lotNo);
   await page.getByLabel('From stock').selectOption({ value: 'Silo 1|PADDY' });
@@ -332,6 +333,7 @@ try {
   await page.goto(BASE + '/weighbridges');
   await page.getByLabel('Weighbridge code').fill('WB-2');
   await page.getByRole('button', { name: 'Register weighbridge' }).click();
+  await page.getByTestId('device-key').filter({ hasText: /^\s*[0-9a-f]{64}\s*$/ }).waitFor();
   const key = (await page.getByTestId('device-key').textContent())?.trim() ?? '';
   if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('device key not shown');
   await page.getByText('WB-2').first().waitFor();
@@ -347,6 +349,73 @@ try {
   await m.screenshot({ path: `${OUT}/08-production-mobile.png`, fullPage: true });
   await m.screenshot({ path: `${OUT}/05-mobile-gate.png`, fullPage: true });
   step('mobile layouts render');
+
+  // Mill settings: out-of-range refused, loosening a control needs a reason.
+  await page.goto(BASE + '/settings');
+  const pay = page.getByLabel('Payments above this need approval (₹)');
+  await pay.fill('250000');
+  const payRow = page.locator('.setting-row', { has: pay });
+  await payRow.getByRole('button', { name: 'Save' }).click();
+  await page.getByText(/Give the reason for changing "Payments above this need approval/).first().waitFor();
+  await payRow.getByLabel('Reason for the change').fill('Paddy season: larger farmer payments');
+  await payRow.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Saved: Payments above this need approval (₹)').first().waitFor();
+  const mb = page.getByLabel('Mass balance tolerance when closing a lot (%)');
+  await mb.fill('12');
+  const mbRow = page.locator('.setting-row', { has: mb });
+  await mbRow.getByLabel('Reason for the change').fill('testing an impossible value');
+  await mbRow.getByRole('button', { name: 'Save' }).click();
+  await page.getByText(/must be between 0.1 and 5/).first().waitFor();
+  await page.screenshot({ path: `${OUT}/15-settings.png`, fullPage: false });
+  step('payment approval limit raised with a reason; a 12% mass-balance tolerance refused');
+
+  // Party master: a farmer recorded once.
+  await page.goto(BASE + '/parties');
+  const partyForm = page.locator('form', { has: page.getByRole('button', { name: 'Save party' }) });
+  await partyForm.getByLabel('Name').fill('Kamala  Devi');
+  await partyForm.getByLabel('Mobile').fill('+91 98480 11111');
+  await page.getByRole('button', { name: 'Save party' }).click();
+  await page.locator('tr', { hasText: 'Kamala Devi' }).getByText('9848011111').waitFor();
+  await partyForm.getByLabel('Name').fill('kamala devi');
+  await page.getByRole('button', { name: 'Save party' }).click();
+  await page.getByText(/There is already a farmer named kamala devi/).first().waitFor();
+  step('farmer Kamala Devi recorded with a normalised mobile; a duplicate refused');
+
+  // Users: invite an accountant; a stranger's token gets nothing; switching off works at once; owner cannot demote self.
+  const tokenFor = async (role) => (await (await fetch(BASE + '/dev/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ millCode: 'DEMO', role }) })).json()).token;
+  const as = async (role) => { const pg = await browser.newPage({ viewport: { width: 1280, height: 800 } }); await pg.addInitScript((t) => localStorage.setItem('millos.token', t), await tokenFor(role)); return pg; };
+  await page.goto(BASE + '/users');
+  await page.getByText(/Roles still come from each person’s sign-in/).waitFor();
+  const inviteForm = page.locator('form', { has: page.getByRole('button', { name: 'Invite' }) });
+  await inviteForm.getByLabel('Name').fill('Lakshmi');
+  await inviteForm.getByLabel('Email they sign in with').fill('Accountant@Demo.millos.test');
+  await inviteForm.getByLabel('Accountant', { exact: true }).check();
+  await page.getByRole('button', { name: 'Invite' }).click();
+  await page.getByText('Invitation saved for accountant@demo.millos.test').first().waitFor();
+  await page.locator('tr', { hasText: 'Lakshmi' }).getByText('Invited').waitFor();
+  const stranger = await as('SALES');
+  await stranger.goto(BASE + '/dashboard'); await stranger.getByText('No access to Demo Rice Mill').waitFor(); await stranger.screenshot({ path: `${OUT}/17-not-a-user.png` });
+  if (await stranger.getByRole('link', { name: 'Sales & dispatch' }).count() > 0) throw new Error('a token not on the list still opened Sales');
+  const acct = await as('ACCOUNTANT');
+  await acct.goto(BASE + '/accounts'); await acct.getByRole('link', { name: 'Accounts' }).waitFor();
+  await page.reload(); await page.locator('tr', { hasText: 'Lakshmi' }).getByText('Active', { exact: true }).waitFor();
+  step('accountant invited and linked at first sign-in; a token not on the list opens nothing');
+
+  await page.locator('tr', { hasText: 'Lakshmi' }).getByRole('button', { name: 'Switch off' }).click();
+  await page.getByLabel(/Reason for switching Lakshmi off/).fill('Left the company');
+  await page.getByRole('button', { name: 'Switch off' }).last().click();
+  await page.getByText('Lakshmi is switched off').first().waitFor();
+  await acct.reload(); await acct.getByText(/this mill has not given you a role/).waitFor();
+  if (await acct.getByRole('link', { name: 'Accounts' }).count() > 0) throw new Error('switched-off user still sees Accounts');
+  await page.locator('tr', { hasText: 'owner@demo.millos.test' }).getByRole('button', { name: 'Change roles' }).click();
+  const editor = page.locator('div', { has: page.getByText(/^Roles for /) }).filter({ has: page.getByRole('button', { name: 'Save roles' }) }).last();
+  await editor.getByLabel('Owner', { exact: true }).uncheck();
+  await editor.getByLabel('Mill manager', { exact: true }).check();
+  await page.getByRole('button', { name: 'Save roles' }).click();
+  await page.getByText(/You cannot remove your own owner role/).first().waitFor();
+  await page.screenshot({ path: `${OUT}/16-users.png`, fullPage: false });
+  step('switching Lakshmi off takes effect on her next page; the owner cannot remove their own owner role');
+  await stranger.close(); await acct.close();
 
   if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
   console.log(`\nE2E passed. Screenshots in ${OUT}/`);
