@@ -9,8 +9,10 @@ import { Cmr } from './pages/Cmr';
 import { Dashboard } from './pages/Dashboard';
 import { Gate } from './pages/Gate';
 import { Login } from './pages/Login';
+import { Production } from './pages/Production';
 import { Purchase } from './pages/Purchase';
 import { Stock } from './pages/Stock';
+import { Weighbridges } from './pages/Weighbridges';
 import { Shell } from './shell/Shell';
 
 export function App() {
@@ -27,9 +29,11 @@ export function App() {
       <Routes>
         {pages.includes('dashboard') && <Route path="/dashboard" element={<Dashboard />} />}
         {pages.includes('gate') && <Route path="/gate" element={<Gate />} />}
+        {pages.includes('production') && <Route path="/production" element={<Production />} />}
         {pages.includes('purchase') && <Route path="/purchase" element={<Purchase />} />}
         {pages.includes('stock') && <Route path="/stock" element={<Stock />} />}
         {pages.includes('cmr') && <Route path="/cmr" element={<Cmr />} />}
+        {pages.includes('weighbridges') && <Route path="/weighbridges" element={<Weighbridges />} />}
         <Route path="*" element={<Navigate to={`/${home}`} replace />} />
       </Routes>
     </Shell>

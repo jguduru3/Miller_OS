@@ -124,11 +124,61 @@ try {
   await page.screenshot({ path: `${OUT}/04-cancelled.png` });
   step('an approver cancels the load before stock, with a reason');
 
+  // Production: open a milling lot, issue paddy from the silo, record outputs, close with mass balance.
+  await page.goto(BASE + '/production');
+  await page.getByText('Lot register').waitFor();
+  await page.getByLabel('Variety').fill('1121');
+  await page.getByRole('button', { name: 'Open lot' }).click();
+  const lotTitle = page.locator('.drawer h2');
+  await lotTitle.waitFor();
+  const lotNo = (await lotTitle.textContent())?.trim() ?? '';
+  if (!/^MILL-U1-\d{4}$/.test(lotNo)) throw new Error('unexpected lot number ' + lotNo);
+  await page.getByLabel('From stock').selectOption({ value: 'Silo 1|PADDY' });
+  await page.getByLabel('Quantity (kg)').first().fill('10000');
+  await page.getByRole('button', { name: 'Issue to lot' }).click();
+  await page.getByText('Record output').first().waitFor();
+  step(`lot ${lotNo} opened and 10 MT paddy issued from Silo 1`);
+
+  const recordOut = async (label, kg) => {
+    await page.getByLabel('Fraction').selectOption({ label });
+    const qty = page.locator('form', { has: page.getByLabel('Fraction') }).getByLabel('Quantity (kg)');
+    await qty.fill(String(kg));
+    await page.getByRole('button', { name: 'Record', exact: true }).click();
+    await page.waitForTimeout(300);
+  };
+  await recordOut('Head rice', 5200);
+  await recordOut('Husk', 2100);
+  await recordOut('Bran', 3000);
+  await page.getByText(/more than the 10000 kg issued in/).first().waitFor();
+  step('outputs recorded; an output beyond the input is refused');
+
+  await page.getByRole('button', { name: 'Close lot' }).click();
+  await page.getByText(/unaccounted; give the reason/).first().waitFor();
+  await page.getByLabel('Reason (needed when the loss is outside tolerance)').fill('Bran and broken not weighed this shift');
+  await page.getByRole('button', { name: 'Close lot' }).click();
+  await page.getByText('Lot closed').first().waitFor();
+  await page.getByText('Closed with reason: Bran and broken not weighed this shift').waitFor();
+  await page.screenshot({ path: `${OUT}/05-production-lot.png` });
+  step('a lot with 27% unaccounted closes only with a reason');
+  await page.keyboard.press('Escape');
+  await page.screenshot({ path: `${OUT}/06-production-register.png`, fullPage: true });
+
+  await page.goto(BASE + '/weighbridges');
+  await page.getByLabel('Weighbridge code').fill('WB-2');
+  await page.getByRole('button', { name: 'Register weighbridge' }).click();
+  const key = (await page.getByTestId('device-key').textContent())?.trim() ?? '';
+  if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('device key not shown');
+  await page.getByText('WB-2').first().waitFor();
+  await page.screenshot({ path: `${OUT}/07-weighbridges.png`, fullPage: true });
+  step('owner registers weighbridge WB-2; the key is shown once');
+
   const m = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   await m.addInitScript((t) => localStorage.setItem('millos.token', t), await page.evaluate(() => localStorage.getItem('millos.token')));
   await m.goto(BASE + '/dashboard'); await m.getByText('Energy intensity').first().waitFor();
   await m.screenshot({ path: `${OUT}/04-mobile-dashboard.png`, fullPage: true });
   await m.goto(BASE + '/gate'); await m.getByText('Gate entry').first().waitFor();
+  await m.goto(BASE + '/production'); await m.getByText('Lot register').first().waitFor();
+  await m.screenshot({ path: `${OUT}/08-production-mobile.png`, fullPage: true });
   await m.screenshot({ path: `${OUT}/05-mobile-gate.png`, fullPage: true });
   step('mobile layouts render');
 

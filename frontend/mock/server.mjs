@@ -4,6 +4,7 @@
 // moisture reject limit, purchase-bill formula (PurchaseBillCalculator), Idempotency-Key replay, role checks.
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { productionRoute, seedProduction } from './production.mjs';
 
 const PORT = Number(process.env.MOCK_PORT ?? 8090);
 const SETTINGS = { moistureStandardPct: 17, moistureRejectPct: 21, foreignMatterStandardPct: 1, bagWeightKg: 0.65, hamaliPerBag: 6, hamaliBorneBy: 'MILL', brokerCommissionPct: 2.5 };
@@ -49,6 +50,7 @@ function makeMill(code, name, plantName, offset) {
   return { code, name, tenantId: randomUUID(), plant: { id: plantId, code: 'U1', name: plantName }, tokens, bills, stock, idem: new Map(), billSeq: 1200 + offset };
 }
 const MILLS = [makeMill('DEMO', 'Demo Rice Mill', 'Unit 1 · Miryalguda', 0), makeMill('OTHER', 'Second Mill (isolation check)', 'Unit 1 · Suryapet', 500)];
+MILLS.forEach(seedProduction);
 const RATES = { PADDY: 2320, RICE_RAW: 3900, RICE_PARBOILED: 4100, BROKEN: 2200, BRAN: 1800, HUSK: 450 };
 
 // ---------- edge weighbridge simulator (same contract as millos-edge :7070) ----------
@@ -159,6 +161,7 @@ async function route(req, url, body) {
   if (p === '/api/v1/dashboard') return dashboard(mill, Number(url.searchParams.get('days') ?? 30));
   if (p === '/api/v1/cmr/control-tower') return dashboard(mill, 30).cmr;
   if (p === '/api/v1/purchase/bills') return [...mill.bills].reverse();
+  { const out = productionRoute({ p, m, url, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
   let r;
   if ((r = p.match(/^\/api\/v1\/stock\/plants\/([^/]+)\/balance$/))) { rule(r[1] === mill.plant.id, 'Unknown plant'); return mill.stock; }
   if (p === '/api/v1/stock/counts' && m === 'POST') {

@@ -28,3 +28,13 @@ export interface PurchaseBill { netWeightMt: number; bagWeightMt: number; moistu
 export interface BillRow { id: string; billNo: string; tokenNo: number; party: string; purchaseType: string; payableQtl: number; ratePerQtl: number; paddyValue: number; advanceAdjusted: number; brokerCommission: number; netPayable: number; status: string; createdAt: string }
 export interface StockRow { location: string; item: string; qty_mt: number; bags: number; last_movement_at: string }
 export interface StockVariance { bookMt: number; physicalMt: number; varianceMt: number; variancePct: number; varianceValue: number; needsOwnerApproval: boolean }
+
+export type Fraction = 'HEAD_RICE' | 'BROKEN' | 'REJECTION' | 'BRAN' | 'HUSK' | 'MOISTURE_LOSS' | 'OTHER';
+export interface MassBalance { headRiceYieldPct: number; totalRiceOutturnPct: number; unaccountedKg: number; unaccountedPct: number; exception: boolean }
+export interface LotRow { id: string; lotNo: string; kind: string; variety: string | null; machine: string | null; status: 'OPEN' | 'CLOSED'; custody: boolean | null; plannedMt: number | null; inputKg: number; headRiceKg: number; openedAt: string; closedAt: string | null; massBalanceException: boolean | null }
+export interface LotView { id: string; lotNo: string; kind: string; status: 'OPEN' | 'CLOSED'; custody: boolean | null; inputKg: number; outputsKg: Partial<Record<Fraction, number>>; version: number; balance: MassBalance | null }
+export interface LotMovement { id: number; kind: 'INPUT' | 'OUTPUT' | 'REVERSAL'; fraction: string | null; kg: number; location: string | null; item: string | null; actor: string; reason: string | null; reverses: number | null; at: string }
+export interface LotDetail { id: string; lotNo: string; kind: string; variety: string | null; machine: string | null; status: 'OPEN' | 'CLOSED'; custody: boolean | null; plannedMt: number | null; version: number; plant: string;
+  openedAt: string; openedBy: string | null; closedAt: string | null; closedBy: string | null; closeReason: string | null; closeResult: (MassBalance & { tolerancePct: number }) | null;
+  inputKg: number; outputsKg: Partial<Record<Fraction, number>>; balance: MassBalance | null; movements: LotMovement[]; qc: { reportNo: string; verdict: string; at: string }[]; upstream: string[]; downstream: string[] }
+export interface Device { code: string; kind: string; plant: string; lastSeenAt: string | null }

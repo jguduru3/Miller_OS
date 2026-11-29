@@ -5,7 +5,7 @@ describe('access (mirrors the backend AccessPolicy)', () => {
     expect(navFor(['WEIGHBRIDGE_OPERATOR'])).toEqual(['gate']);
   });
   it('owner sees every built module', () => {
-    expect(navFor(['OWNER'])).toEqual(['dashboard', 'gate', 'purchase', 'stock', 'cmr']);
+    expect(navFor(['OWNER'])).toEqual(['dashboard', 'gate', 'production', 'purchase', 'stock', 'cmr', 'weighbridges']);
   });
   it('chartered accountant sees the dashboard only and cannot act at the gate', () => {
     expect(navFor(['CA'])).toEqual(['dashboard']);
@@ -18,5 +18,12 @@ describe('access (mirrors the backend AccessPolicy)', () => {
   });
   it('roles combine', () => {
     expect(navFor(['STORE_MANAGER', 'PURCHASE_MANAGER'])).toEqual(['dashboard', 'gate', 'purchase', 'stock']);
+  });
+  it('production manager runs lots and approves corrections; only the owner manages weighbridge keys', () => {
+    expect(navFor(['PRODUCTION_MANAGER'])).toEqual(['production', 'stock']);
+    expect(can(['PRODUCTION_MANAGER'], 'PRODUCTION', 'APPROVE')).toBe(true);
+    expect(can(['QC_MANAGER'], 'PRODUCTION', 'APPROVE')).toBe(false);
+    expect(navFor(['MILL_MANAGER'])).not.toContain('weighbridges');
+    expect(can(['OWNER'], 'SETTINGS', 'APPROVE')).toBe(true);
   });
 });
