@@ -77,7 +77,7 @@ cd backend
 mvn verify            # unit + integration (Testcontainers needs Docker)
 db-tests/run.sh 5432  # SQL safety tests against a running Postgres
 python3 tools/sql-contract-check.py 5432   # every SQL statement in the API prepared against the real schema as millos_app
-tools/service-harness/run.sh 5432          # the real gate, production and QC services run against PostgreSQL (no Maven needed)
+tools/service-harness/run.sh 5432          # the real gate, production, QC and inventory services run against PostgreSQL (no Maven needed)
 
 # against the running full stack (API :8080 with the local profile, edge :7070)
 node loadtest/api/features.mjs        # every endpoint step by step: rules, roles, isolation, sync, platform (82 checks)
@@ -138,6 +138,18 @@ Approvers: owner, mill manager, production manager.
 
 Results are never edited (the database refuses it); a correction is a re-test. A lot whose latest test failed is on QC hold:
 the database refuses to issue it into the next lot (for example sortex into packing) until a re-test passes or a concession is recorded.
+
+## Inventory
+
+| Call | What it does |
+|---|---|
+| `GET/POST /api/v1/stock/…locations` | silos, godowns, yard per plant with capacity; the database never fills a location beyond it |
+| `POST /api/v1/stock/transfers` `{plantId, from, to, item, qtyMt}` | moves stock as one numbered transfer (`TR-U1-00001`); both sides must balance |
+| `POST /api/v1/stock/counts` | physical count: within tolerance (mill setting `inventory.countApprovalPct`, default 0.5%) the book is corrected at once |
+| `POST /api/v1/stock/counts/{id}/decision` `{approve, reason}` | beyond tolerance: owner or mill manager (not the counter) approves, correcting to today's book, or rejects with a reason |
+| `GET …/ageing`, `…/minimums`, `…/movements` | FIFO stock age by location, minimum levels with items to replenish, movement history |
+
+Stock never goes negative and a decided count is final; both enforced by the database.
 
 ## Weighbridge security
 

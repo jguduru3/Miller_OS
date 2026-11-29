@@ -50,3 +50,10 @@ export interface QcLotStatus { lotId: string; state: QcLotState; latest: { id: s
   concessions: { releasedBy: string; reason: string; at: string; reportNo: string }[] }
 export interface QcCertificate { id: string; reportNo: string; verdict: Verdict; results: string; spec: string; breaches: string | null; testedBy: string | null; testedAt: string;
   sampleRef: string | null; shift: string | null; lotNo: string | null; variety: string | null; plant: string | null; mill: string | null; gstin: string | null; concession: string | null; concessionBy: string | null }
+export interface StockLocation { id: string; code: string; kind: string; capacityMt: number | null; active: boolean; qtyMt: number }
+export interface CountResult extends StockVariance { id: string; status: 'POSTED' | 'PENDING' | 'REJECTED' }
+export interface CountRow { id: string; location: string; item: string; bookMt: number; physicalMt: number; varianceMt: number; variancePct: number; varianceValue: number;
+  status: 'POSTED' | 'PENDING' | 'REJECTED'; countedBy: string; countedAt: string; decidedBy: string | null; decidedAt: string | null; decisionReason: string | null; postedMt: number | null }
+export interface AgeingRow { location: string; item: string; qtyMt: number; upTo30: number; d31to90: number; d91to180: number; over180: number; oldestDays: number | null }
+export interface MinimumRow { item: string; minMt: number; qtyMt: number; below: boolean }
+export interface MovementRow { id: number; location: string; item: string; movement: string; qtyMt: number; bags: number | null; reference: string; lotRef: string | null; transferRef: string | null; at: string }

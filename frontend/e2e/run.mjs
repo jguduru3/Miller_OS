@@ -199,6 +199,43 @@ try {
   await page.screenshot({ path: `${OUT}/10-qc-lab.png`, fullPage: true });
   step('certificate printed for the released result; a variety specification added');
 
+  // Inventory: a new godown with capacity, a transfer refused over capacity then made, a count beyond tolerance
+  // that the counter cannot approve, and a minimum level alert.
+  await page.goto(BASE + '/stock');
+  await page.getByText('Stock ageing').waitFor();
+  const locForm = page.locator('form', { has: page.getByRole('button', { name: 'Save location' }) });
+  await locForm.getByLabel('Location').fill('Godown Z');
+  await locForm.getByLabel('Capacity MT').fill('5');
+  await page.getByRole('button', { name: 'Save location' }).click();
+  await page.getByText('Location saved').first().waitFor();
+  await page.locator('tr', { hasText: 'Silo 1' }).filter({ hasText: 'PADDY' }).first().getByRole('button', { name: 'Move' }).click();
+  const moveForm = page.locator('form', { has: page.getByRole('button', { name: 'Move stock' }) });
+  await moveForm.getByLabel('To').selectOption('Godown Z');
+  await moveForm.getByLabel('Quantity (MT)').fill('6');
+  await page.getByRole('button', { name: 'Move stock' }).click();
+  await page.getByText(/Location over capacity: Godown Z/).first().waitFor();
+  await moveForm.getByLabel('Quantity (MT)').fill('4');
+  await page.getByRole('button', { name: 'Move stock' }).click();
+  await page.getByText(/Moved: TR-U1-\d{5}/).first().waitFor();
+  step('godown with 5 MT capacity: 6 MT refused, 4 MT moved under a transfer number');
+
+  const countForm = page.locator('form', { has: page.getByRole('button', { name: 'Reconcile' }) });
+  await countForm.locator('select').selectOption({ value: 'Godown Z|PADDY' });
+  await countForm.getByLabel('Physical quantity (MT)').fill('3.5');
+  await page.getByRole('button', { name: 'Reconcile' }).click();
+  await page.locator('.notice').filter({ hasText: 'Waiting for approval' }).first().waitFor();
+  await page.getByRole('button', { name: 'Approve' }).first().click();
+  await page.getByText('cannot also approve the count').first().waitFor();
+  step('a count 12.5% short waits for approval; the person who counted cannot approve it');
+
+  const minForm = page.locator('form', { has: page.getByRole('button', { name: 'Save minimum' }) });
+  await minForm.getByLabel('Item').fill('BRAN');
+  await minForm.getByLabel('Minimum (MT)').fill('5000');
+  await page.getByRole('button', { name: 'Save minimum' }).click();
+  await page.locator('tr', { hasText: 'BRAN' }).getByText('Below minimum', { exact: true }).first().waitFor({ timeout: 8000 });
+  await page.screenshot({ path: `${OUT}/11-inventory.png`, fullPage: true });
+  step('minimum stock level set; the item shows below minimum');
+
   await page.goto(BASE + '/weighbridges');
   await page.getByLabel('Weighbridge code').fill('WB-2');
   await page.getByRole('button', { name: 'Register weighbridge' }).click();
