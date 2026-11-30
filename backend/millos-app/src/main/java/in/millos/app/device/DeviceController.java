@@ -49,6 +49,6 @@ public class DeviceController {
 
   @GetMapping @PreAuthorize("@perm.can('SETTINGS','VIEW') or @perm.can('GATE','VIEW')") @Transactional(readOnly = true)
   public List<Map<String, Object>> list() {
-    return jdbc.sql("select d.code, d.kind, p.code as plant, d.last_seen_at as \"lastSeenAt\" from device d join plant p on p.id = d.plant_id order by d.code").query().listOfRows();
+    return jdbc.sql("select d.code, d.kind, p.code as plant, d.last_seen_at as \"lastSeenAt\", not device_is_active(d.code) as revoked from device d join plant p on p.id = d.plant_id order by d.code").query().listOfRows();
   }
 }

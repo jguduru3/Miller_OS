@@ -12,6 +12,7 @@ import in.millos.app.accounts.AccountsService;
 import in.millos.domain.accounts.AccountsRuleViolation;
 import in.millos.app.admin.AdminService;
 import in.millos.domain.admin.AdminRuleViolation;
+import in.millos.domain.reports.ReportRuleViolation;
 import in.millos.domain.gate.GateRuleViolation;
 import in.millos.domain.production.ProductionRuleViolation;
 import in.millos.domain.purchase.PurchaseRuleViolation;
@@ -25,7 +26,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /** RFC 9457 problem responses. Business-rule refusals are 422 with the rule's own wording so desks can show it as-is. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
-  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class, ProductionRuleViolation.class, QcRuleViolation.class, StockRuleViolation.class, SalesRuleViolation.class, AccountsRuleViolation.class, AdminRuleViolation.class})
+  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class, ProductionRuleViolation.class, QcRuleViolation.class, StockRuleViolation.class, SalesRuleViolation.class, AccountsRuleViolation.class, AdminRuleViolation.class, ReportRuleViolation.class})
   ProblemDetail rule(RuntimeException e) { return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", e.getMessage()); }
 
   @ExceptionHandler(OptimisticLockingFailureException.class)

@@ -52,8 +52,9 @@ export function Weighbridges() {
           <div className="tblwrap"><table className="tbl">
             <thead><tr><th>{t('Weighbridge code')}</th><th>{t('Plant')}</th><th>{t('Last seen')}</th><th /></tr></thead>
             <tbody>{rows.map((d) => (
-              <tr key={d.code}><td><b>{d.code}</b></td><td>{d.plant}</td><td className="muted">{d.lastSeenAt ? dateTime(d.lastSeenAt) : <Chip tone="mute">{t('Never')}</Chip>}</td>
-                <td>{owner && <button className="btn sm danger" onClick={() => setRevoke({ code: d.code, reason: '' })}>{t('Revoke key')}</button>}</td></tr>))}</tbody>
+              <tr key={d.code} style={d.revoked ? { opacity: 0.6 } : undefined}><td><b>{d.code}</b>{d.revoked && <> <Chip tone="bad">{t('Key revoked')}</Chip></>}</td><td>{d.plant}</td>
+                <td className="muted">{d.lastSeenAt ? dateTime(d.lastSeenAt) : <Chip tone="mute">{t('Never')}</Chip>}</td>
+                <td>{owner && !d.revoked && <button className="btn sm danger" onClick={() => setRevoke({ code: d.code, reason: '' })}>{t('Revoke key')}</button>}</td></tr>))}</tbody>
           </table></div>)}
         {revoke && (
           <div className="formgrid mt">

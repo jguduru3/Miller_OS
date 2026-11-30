@@ -60,6 +60,7 @@ public final class GateScenario {
     WeighmentRequest gross = live(t, 30200);
     TokenView g = tx(() -> gate.weigh(t, gross, "wb:" + t + ":g", WB));
     ok("signed gross captured -> UNLOADING", "UNLOADING".equals(g.stage()));
+    ok("the weighbridge that signed it is now marked as seen", tx(() -> jdbc.sql("select last_seen_at is not null from device where code = 'WB-1'").query(Boolean.class).single()));
     TokenView again = tx(() -> gate.weigh(t, gross, "wb:" + t + ":g", WB));
     ok("same capture replayed with its key is a no-op", "UNLOADING".equals(again.stage())
         && tx(() -> jdbc.sql("select count(*) from weighment where token_id = ?").param(t).query(Long.class).single()) == 1L);

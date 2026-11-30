@@ -10,6 +10,7 @@ import { inventoryRoute, seedInventory } from './inventory.mjs';
 import { salesRoute, seedSales } from './sales.mjs';
 import { accountsRoute, seedAccounts } from './accounts.mjs';
 import { adminRoute, directoryRoles, seedAdmin } from './admin.mjs';
+import { reportsRoute } from './reports.mjs';
 
 const PORT = Number(process.env.MOCK_PORT ?? 8090);
 const SETTINGS = { moistureStandardPct: 17, moistureRejectPct: 21, foreignMatterStandardPct: 1, bagWeightKg: 0.65, hamaliPerBag: 6, hamaliBorneBy: 'MILL', brokerCommissionPct: 2.5 };
@@ -172,6 +173,7 @@ async function route(req, url, body) {
   { const out = salesRoute({ p, m, url, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
   { const out = accountsRoute({ p, m, url, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
   { const out = adminRoute({ p, m, url, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
+  { const out = reportsRoute({ p, m, url, ctx, mill, rule, need }); if (out !== undefined) return out; }
   let r;
   if ((r = p.match(/^\/api\/v1\/stock\/plants\/([^/]+)\/balance$/))) { rule(r[1] === mill.plant.id, 'Unknown plant'); return mill.stock; }
   if ((r = p.match(/^\/api\/v1\/gate\/plants\/([^/]+)\/board$/))) {
@@ -211,6 +213,7 @@ async function route(req, url, body) {
           rule(body.reading.token === t.id, 'This weighbridge reading was taken for another token');
           rule(!mill.nonces?.has(body.reading.nonce), 'This weighbridge reading was already used; capture a new one');
           (mill.nonces ??= new Set()).add(body.reading.nonce);
+          { const dv = mill.devices?.find((d) => d.code === body.reading.device && !d.revoked); if (dv) dv.lastSeenAt = now().toISOString(); } // a signed reading means the weighbridge is live
         } else rule(body.reason?.trim(), 'A manual weight needs a reason');
         const kg = body.manual ? Math.round(body.mt * 1000) : body.reading.kg;
         rule(kg > 0, 'Weight must be positive');

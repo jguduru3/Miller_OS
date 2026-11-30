@@ -66,6 +66,16 @@ describe('interface languages', () => {
     expect(translateLoose('hi', 'Payments above this need approval (₹)')).not.toBe('Payments above this need approval (₹)');
   });
 
+  it('has a translated title for every alert the backend raises', () => {
+    const java = readFileSync(join(__dirname, '../../../backend/millos-app/src/main/java/in/millos/app/reports/ReportsService.java'), 'utf8');
+    const codes = [...new Set([...java.matchAll(/new Alert\("([A-Z0-9_]+)"/g)].map((m) => m[1]))];
+    expect(codes.length).toBeGreaterThanOrEqual(12);
+    const page = readFileSync(join(__dirname, '../pages/Reports.tsx'), 'utf8');
+    const titles = Object.fromEntries([...page.matchAll(/([A-Z0-9_]+): '([^']+)'/g)].map((m) => [m[1], m[2]]));
+    expect(codes.filter((c) => !titles[c])).toEqual([]);
+    expect(codes.map((c) => titles[c]).filter((t) => !(MESSAGES as readonly string[]).includes(t))).toEqual([]);
+  });
+
   it('fills placeholders and falls back to English for unknown text', () => {
     expect(fill('Token #{n} opened', { n: 1578 })).toBe('Token #1578 opened');
     expect(translate('en', 'Token #{n} opened', { n: 7 })).toBe('Token #7 opened');

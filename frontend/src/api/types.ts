@@ -37,7 +37,7 @@ export interface LotMovement { id: number; kind: 'INPUT' | 'OUTPUT' | 'REVERSAL'
 export interface LotDetail { id: string; lotNo: string; kind: string; variety: string | null; machine: string | null; status: 'OPEN' | 'CLOSED'; custody: boolean | null; plannedMt: number | null; version: number; plant: string;
   openedAt: string; openedBy: string | null; closedAt: string | null; closedBy: string | null; closeReason: string | null; closeResult: (MassBalance & { tolerancePct: number }) | null;
   inputKg: number; outputsKg: Partial<Record<Fraction, number>>; balance: MassBalance | null; movements: LotMovement[]; qc: { reportNo: string; verdict: string; at: string }[]; upstream: string[]; downstream: string[] }
-export interface Device { code: string; kind: string; plant: string; lastSeenAt: string | null }
+export interface Device { code: string; kind: string; plant: string; lastSeenAt: string | null; revoked: boolean }
 export type Verdict = 'PASS' | 'WATCH' | 'FAIL';
 export type QcLotState = 'NOT_TESTED' | 'RELEASED' | 'HELD' | 'RELEASED_UNDER_CONCESSION';
 export interface QcLimit { parameter: string; min?: number | null; max?: number | null; severity: 'FAIL' | 'WATCH' }
@@ -86,3 +86,8 @@ export interface AppUser { id: string; displayName: string; email: string | null
 export interface MillSetting { group: string; key: string; label: string; type: 'NUMBER' | 'BOOLEAN' | 'CHOICE'; sensitive: boolean; min: number | null; max: number | null; choices: string[];
   default: number | boolean | string; value: number | boolean | string; updatedBy?: string; updatedAt?: string }
 export interface PartyRow { id: string; kind: string; name: string; phone: string | null; pan: string | null; gstin: string | null; address: string | null; active: boolean; createdAt: string }
+export interface AlertRow { code: string; severity: 'HIGH' | 'MEDIUM' | 'LOW'; count: number; amount: number | null; quantityMt: number | null; page: string }
+export interface DailySummaryView { day: string; mill: string; trucksIn: number; paddyReceivedMt: number; purchaseValue: number; paddyMilledMt: number; riceProducedMt: number;
+  headRiceYieldPct: number | null; dispatchedMt: number; invoiced: number; received: number; paid: number; cashIn: number; cashOut: number; alerts: AlertRow[] }
+export interface LotMarginRow { lotId: string; lotNo: string; variety: string | null; closedAt: string; custody: boolean; inputQtl: number; paddyCostPerQtl?: number | null; paddyCost?: number | null;
+  outputValue?: number; margin?: number | null; marginPct?: number | null; marginPerQtlPaddy?: number | null; missingPrices?: string[]; paddyCostKnown?: boolean; complete?: boolean }

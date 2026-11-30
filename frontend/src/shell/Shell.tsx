@@ -12,6 +12,7 @@ import { useOffline } from '../offline/OfflineProvider';
 
 const NAV: Record<Page, { label: MessageKey; icon: IconName; section: MessageKey }> = {
   dashboard: { label: 'Dashboard', icon: 'home', section: 'Overview' },
+  reports: { label: 'Owner’s report', icon: 'bill', section: 'Overview' },
   gate: { label: 'Gate & weighbridge', icon: 'gate', section: 'Operations' },
   production: { label: 'Production', icon: 'production', section: 'Operations' },
   qc: { label: 'QC lab', icon: 'flask', section: 'Operations' },
@@ -25,7 +26,7 @@ const NAV: Record<Page, { label: MessageKey; icon: IconName; section: MessageKey
   settings: { label: 'Mill settings', icon: 'grid', section: 'Settings' },
   weighbridges: { label: 'Weighbridges', icon: 'key', section: 'Settings' },
 };
-const ORDER: Page[] = ['dashboard', 'gate', 'production', 'qc', 'stock', 'purchase', 'sales', 'accounts', 'cmr', 'parties', 'users', 'settings', 'weighbridges'];
+const ORDER: Page[] = ['dashboard', 'reports', 'gate', 'production', 'qc', 'stock', 'purchase', 'sales', 'accounts', 'cmr', 'parties', 'users', 'settings', 'weighbridges'];
 
 const PlantCtx = createContext<{ plantId: string; me: Me }>({ plantId: '', me: {} as Me });
 export const usePlant = () => useContext(PlantCtx);

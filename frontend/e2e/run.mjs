@@ -330,6 +330,30 @@ try {
   await page.screenshot({ path: `${OUT}/14-accounts.png`, fullPage: false });
   step(`Tally file downloaded (${download.suggestedFilename()}) with sales and receipt vouchers`);
 
+  // Owner's report: the dashboard banner, alerts with the waiting payment, the daily message (copied and shareable),
+  // and lot margins that name a missing price instead of guessing one.
+  await page.goto(BASE + '/dashboard');
+  await page.getByText(/Needs your attention: \d+/).first().waitFor();
+  await page.locator('.notice', { hasText: 'Needs your attention' }).getByRole('link', { name: 'Owner’s report' }).click();
+  await page.getByRole('heading', { name: 'Owner’s report' }).waitFor();
+  await page.locator('tr', { hasText: 'Payments waiting for approval' }).waitFor();
+  const msg = page.getByTestId('daily-text');
+  await msg.filter({ hasText: /^Demo Rice Mill — / }).waitFor();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await page.getByText('Message copied').first().waitFor();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  if (!copied.includes('Dispatched:') || !copied.includes('need')) throw new Error('daily message not copied: ' + copied);
+  const wa = await page.getByRole('link', { name: 'Send on WhatsApp' }).getAttribute('href');
+  if (!wa?.startsWith('https://wa.me/?text=') || !decodeURIComponent(wa.split('text=')[1]).startsWith('Demo Rice Mill')) throw new Error('WhatsApp link wrong: ' + wa);
+  const lot1 = page.locator('tr', { hasText: 'MILL-U1-0001' });
+  await lot1.locator('xpath=following-sibling::tr[1]').getByText(/Needs a price for RICE-HEAD-BPT5204/).waitFor();
+  if ((await lot1.locator('td').nth(3).textContent())?.trim() !== '–') throw new Error('a partial output value is shown as if it were the total');
+  await page.screenshot({ path: `${OUT}/18-owners-report.png`, fullPage: false });
+  await page.getByText('Margin per milling lot').scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/18b-lot-margins.png`, fullPage: false });
+  step('dashboard banner leads to the owner’s report: waiting payment listed, daily message copied and ready for WhatsApp, missing price named');
+
   await page.goto(BASE + '/weighbridges');
   await page.getByLabel('Weighbridge code').fill('WB-2');
   await page.getByRole('button', { name: 'Register weighbridge' }).click();

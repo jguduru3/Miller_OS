@@ -194,6 +194,17 @@ someone not on the list gets none. A mill that has not added users yet keeps the
 | `GET /api/v1/admin/settings`, `POST /api/v1/admin/settings/{group}/{key}` `{value, reason}` | the 13 settings modules read, typed and bounded (`SettingsCatalog`); loosening a control needs a reason; every change audited with before and after |
 | `GET/POST /api/v1/admin/parties` | farmers, brokers, traders, suppliers, transporters (mobile and PAN checked, no duplicates); recording a farmer here is what allows cash payment for his paddy (Rule 6DD) |
 
+## Owner's report
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/reports/plants/{id}/alerts` | what needs a decision, most urgent first: receivables over 90 / 61–90 days, customers over limit, payments, counts and manual weights waiting (urgent after a day), QC holds, mass-balance exceptions, weighbridges silent for 24 hours, stock over 180 days, items below minimum |
+| `GET …/daily?date=` | the day: paddy in, milled, head-rice yield, dispatched, invoiced, received, paid, cash; plus a short message to copy or send on WhatsApp |
+| `GET …/lot-margins?from=&to=` | gross margin per closed milling lot: outputs at the last 90 days' selling prices against paddy at the last 90 days' landed cost (same variety if bought). A missing price or cost is named, never guessed; custody lots carry no margin. For those who see the accounts |
+
+A weighbridge is "seen" whenever it delivers a verified signed reading (database trigger); `device_is_active` tells the
+screens whether its key is revoked without exposing the key.
+
 ## Weighbridge security
 
 - Every weighbridge has its own key. The owner registers it once: `POST /api/v1/devices/weighbridges {"plantId": …, "code": "WB-1"}`

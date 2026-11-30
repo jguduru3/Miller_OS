@@ -5,6 +5,8 @@ import type { Dashboard as D, Kpi as K } from '../api/types';
 import { useAuth } from '../auth/auth';
 import { Icon } from '../components/Icon';
 import { Card, Chip, Donut, Kpi, Skeleton, StatBars } from '../components/ui';
+import type { AlertRow } from '../api/types';
+import { ALERT_TITLE } from './Reports';
 import { useI18n } from '../i18n/i18n';
 import type { MessageKey } from '../i18n/messages';
 import { inr, num } from '../lib/format';
@@ -38,6 +40,8 @@ export function Dashboard() {
   const [days, setDays] = useState(30);
   const q = useQuery({ queryKey: ['dashboard', plantId, days], queryFn: () => api.get<D>(`/api/v1/dashboard?plantId=${plantId}&days=${days}`), enabled: !!plantId, refetchInterval: 60_000 });
   const d = q.data;
+  const alerts = useQuery({ queryKey: ['alerts', plantId], queryFn: () => api.get<AlertRow[]>(`/api/v1/reports/plants/${plantId}/alerts`), enabled: !!plantId, refetchInterval: 120_000 });
+  const urgent = (alerts.data ?? []).filter((a) => a.severity === 'HIGH').length;
 
   const tiles: [MessageKey, string | number, MessageKey, string][] = d ? [
     ['Vehicles today', num(d.gate.arrived), 'arrived', '/gate'], ['In yard', num(d.gate.inYard), 'waiting / working', '/gate'], ['Rejected', num(d.gate.rejected), 'at quality', '/gate'],
@@ -50,6 +54,12 @@ export function Dashboard() {
       <PageHead eyebrow={t('Plant overview')} title={t('Plant performance')} sub={d ? (days === 1 ? t('Last day against the day before') : t('Last {days} days against the period before', { days })) : undefined}
         actions={<div className="segctl" role="group" aria-label={t('Period')}>{PERIODS.map(([v, l]) => <button key={v} className={days === v ? 'on' : ''} aria-pressed={days === v} onClick={() => setDays(v)}>{t(l)}</button>)}</div>} />
       {q.isError && <div className="notice bad">{ts((q.error as Error).message)}</div>}
+      {(alerts.data ?? []).length > 0 && (
+        <div className={`notice ${urgent > 0 ? 'bad' : ''}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <span>{urgent > 0 ? t('Needs your attention: {n} ({u} urgent)', { n: alerts.data!.length, u: urgent }) : t('Needs your attention: {n}', { n: alerts.data!.length })}
+            {' · '}<b>{t(ALERT_TITLE[alerts.data![0].code] ?? 'Attention')}</b></span>
+          <Link className="btn sm" to="/reports">{t('Owner’s report')}</Link>
+        </div>)}
       {!d ? (!q.isError && <div className="grid g6">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} />)}</div>) : (
         <>
           <div className="grid g6">

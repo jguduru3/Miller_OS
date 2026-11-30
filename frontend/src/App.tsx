@@ -15,6 +15,7 @@ import { Qc } from './pages/Qc';
 import { Sales } from './pages/Sales';
 import { Accounts } from './pages/Accounts';
 import { Parties, Settings, Users } from './pages/Admin';
+import { Reports } from './pages/Reports';
 import { Stock } from './pages/Stock';
 import { Weighbridges } from './pages/Weighbridges';
 import { Shell } from './shell/Shell';
@@ -42,6 +43,7 @@ export function App() {
     <Shell me={me.data}>
       <Routes>
         {pages.includes('dashboard') && <Route path="/dashboard" element={<Dashboard />} />}
+        {pages.includes('reports') && <Route path="/reports" element={<Reports />} />}
         {pages.includes('gate') && <Route path="/gate" element={<Gate />} />}
         {pages.includes('production') && <Route path="/production" element={<Production />} />}
         {pages.includes('qc') && <Route path="/qc" element={<Qc />} />}

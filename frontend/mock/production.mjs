@@ -51,7 +51,7 @@ export function productionRoute({ p, m, url, body, ctx, mill, rule, need, Proble
   const record = (l, mv) => { l.movements.push({ id: mill.moveSeq++, actor: ctx.user, at: new Date().toISOString(), reason: null, reverses: null, location: null, item: null, fraction: null, ...mv }); l.version++; };
   const lineage = (lotNo, dir) => { const seen = new Set(); const q = [lotNo]; while (q.length) { const n = q.shift(); for (const e of mill.links) { const [a, b] = dir === 'up' ? [e.child, e.parent] : [e.parent, e.child]; if (a === n && !seen.has(b)) { seen.add(b); q.push(b); } } } return [...seen]; };
 
-  if (p === '/api/v1/devices' && m === 'GET') { need(ctx, ['OWNER', 'MILL_MANAGER', 'GATE_WATCHMAN', 'WEIGHBRIDGE_OPERATOR', 'PURCHASE_MANAGER', 'QC_MANAGER', 'STORE_MANAGER']); return mill.devices.map(({ revoked, ...d }) => d); }
+  if (p === '/api/v1/devices' && m === 'GET') { need(ctx, ['OWNER', 'MILL_MANAGER', 'GATE_WATCHMAN', 'WEIGHBRIDGE_OPERATOR', 'PURCHASE_MANAGER', 'QC_MANAGER', 'STORE_MANAGER']); return mill.devices.map((d) => ({ ...d })); }
   if (p === '/api/v1/devices/weighbridges' && m === 'POST') {
     need(ctx, ['OWNER']); rule(/^[A-Za-z0-9-]{1,32}$/.test(body.code ?? ''), 'Some fields are missing or invalid'); rule(body.plantId === mill.plant.id, 'Unknown plant');
     const key = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
