@@ -69,4 +69,14 @@ public final class Dispatching {
       return HexFormat.of().formatHex(h);
     } catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
   }
+
+  /** Bags on a dispatch line, when given: positive, and a bag weight of 10 to 100 kg (catches 50 bags typed for 25 MT). */
+  public static void requireBags(String item, java.math.BigDecimal qtyMt, Integer bags) {
+    if (bags == null) return;
+    if (bags <= 0) throw new SalesRuleViolation("Bags on " + item + " must be more than zero");
+    java.math.BigDecimal kgPerBag = qtyMt.multiply(java.math.BigDecimal.valueOf(1000)).divide(java.math.BigDecimal.valueOf(bags), 1, java.math.RoundingMode.HALF_UP);
+    if (kgPerBag.compareTo(java.math.BigDecimal.TEN) < 0 || kgPerBag.compareTo(java.math.BigDecimal.valueOf(100)) > 0)
+      throw new SalesRuleViolation(bags + " bags for " + qtyMt.stripTrailingZeros().toPlainString() + " MT of " + item + " is " + kgPerBag.toPlainString()
+          + " kg a bag; check the bag count (10 to 100 kg a bag)");
+  }
 }

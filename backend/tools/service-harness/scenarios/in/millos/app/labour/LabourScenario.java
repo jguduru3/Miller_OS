@@ -85,6 +85,38 @@ public final class LabourScenario {
         .filter(w -> "Ramulu".equals(w.get("name"))).allMatch(w -> ((BigDecimal) w.get("advanceOutstanding")).signum() == 0));
     for (UUID w : List.of(mallesh, raju, venkat, gopal)) tx(() -> l.pay(sheet, new PayRequest(w, "CASH", null), ACCT));
     ok("all paid: the sheet is PAID", "PAID".equals(tx(() -> l.sheet(sheet)).get("status")));
+    // Loading checked against the bags dispatched (V25), on a plant of its own.
+    UUID p8 = UUID.randomUUID(), g8gang, w8, cust8 = UUID.randomUUID(), ord8 = UUID.randomUUID(), inv8 = UUID.randomUUID(), inv8b = UUID.randomUUID();
+    LocalDate day = today.minusDays(3), dayB = today.minusDays(4);
+    owner("insert into plant(id, tenant_id, code, name) values ('" + p8 + "', '" + tenant + "', 'L8', 'Loading unit')");
+    g8gang = (UUID) tx(() -> l.addGang(new GangRequest(p8, "Loading gang"), OWNER)).get("id");
+    UUID gang8 = g8gang;
+    w8 = (UUID) tx(() -> l.addWorker(new WorkerRequest(p8, "L8-1", "Yadaiah", "HAMALI", null, gang8, true, null, null, null), OWNER)).get("id");
+    UUID w8f = w8;
+    tx(() -> l.markAttendance(new AttendanceRequest(p8, day, List.of(new Mark(w8f, "P"))), STORE));
+    tx(() -> l.markAttendance(new AttendanceRequest(p8, dayB, List.of(new Mark(w8f, "P"))), STORE));
+    owner("insert into party(id, tenant_id, kind, name, state_code) values ('" + cust8 + "','" + tenant + "','CUSTOMER','Bran buyer','36')");
+    owner("insert into sales_order(id, tenant_id, plant_id, order_no, customer_id, place_of_supply, status, taxable, cgst, sgst, igst, total, created_by) values ('" + ord8 + "','" + tenant + "','" + p8
+        + "','SO-L8-1','" + cust8 + "','36','CONFIRMED',270000,6750,6750,0,283500,'s')");
+    owner("insert into sales_order_line(id, tenant_id, order_id, line_no, item, qty_mt, rate_per_qtl, gst_pct) values (9801,'" + tenant + "','" + ord8 + "',1,'BRAN',20,1800,5)");
+    owner("insert into dispatch(id, tenant_id, plant_id, order_id, invoice_no, invoice_date, vehicle_no, distance_km, eway_bill_no, compliance_mode, taxable, cgst, sgst, igst, total, created_by) values ('" + inv8 + "','" + tenant + "','" + p8
+        + "','" + ord8 + "','L8/26-27/00001','" + day + "','TS 05 UB 1234',100,'391012345679','MANUAL',270000,6750,6750,0,283500,'s')");
+    owner("insert into dispatch_line(id, tenant_id, dispatch_id, order_line_id, location, item, qty_mt, bags) values (9801,'" + tenant + "','" + inv8 + "',9801,'G1','BRAN',15,300)");
+    tx(() -> l.recordPieceWork(new PieceRequest(gang8, day, "LOAD", 300, d("5"), null), STORE));
+    refused("loading beyond the 300 bags dispatched that day needs a reason", LabourRuleViolation.class, "Dispatches recorded 0 bags loaded", () -> l.recordPieceWork(new PieceRequest(gang8, day, "LOAD", 50, d("5"), null), STORE));
+    tx(() -> l.recordPieceWork(new PieceRequest(gang8, day, "LOAD", 50, d("5"), "Reloaded a lorry after its tarpaulin tore"), STORE));
+    ok("300 bags loaded against 300 dispatched accepted; 50 more only with a reason", tx(() -> l.pieceWork(p8, day, day)).size() == 2);
+    // A day whose dispatch has no bag count (an older client): loading cannot be checked, so it is not refused.
+    owner("insert into dispatch(id, tenant_id, plant_id, order_id, invoice_no, invoice_date, vehicle_no, compliance_mode, taxable, cgst, sgst, igst, total, created_by) values ('" + inv8b + "','" + tenant + "','" + p8
+        + "','" + ord8 + "','L8/26-27/00002','" + dayB + "','TS 05 UB 1234','MANUAL',18000,450,450,0,18900,'s')");
+    owner("insert into dispatch_line(id, tenant_id, dispatch_id, order_line_id, location, item, qty_mt) values (9802,'" + tenant + "','" + inv8b + "',9801,'G1','BRAN',1)");
+    tx(() -> l.recordPieceWork(new PieceRequest(gang8, dayB, "LOAD", 40, d("5"), null), STORE));
+    ok("a day with a dispatch without bags is not checked (no false alarm)", tx(() -> l.pieceWork(p8, dayB, dayB)).size() == 1);
+    boolean refusedBadBags;
+    try { owner("insert into dispatch_line(id, tenant_id, dispatch_id, order_line_id, location, item, qty_mt, bags) values (9803,'" + tenant + "','" + inv8b + "',9801,'G1','BRAN',1,2)"); refusedBadBags = false; }
+    catch (RuntimeException e) { refusedBadBags = String.valueOf(e.getMessage()).contains("dispatch_line_bags"); }
+    ok("the database refuses 2 bags for 1 MT (500 kg a bag)", refusedBadBags);
+
     ok("audit chain intact after labour", tx(() -> jdbc.sql("select audit_verify(current_tenant())").query(Long.class).optional()).isEmpty());
   }
 }

@@ -87,17 +87,17 @@ function Hamali() {
   return (
     <>
       {can(me.roles, 'LABOUR', 'CREATE') && (
-        <Card title={t('Record hamali work')} sub={t('Unloading is checked against the bags the gate recorded that day')}>
+        <Card title={t('Record hamali work')} sub={t('Unloading is checked against the gate, loading against the bags dispatched that day')}>
           <form className="formgrid" onSubmit={(e) => { e.preventDefault(); post.mutate({ path: '/api/v1/labour/piece-work', body: { ...f, bags: Number(f.bags), ratePerBag: Number(f.ratePerBag), overrideReason: f.overrideReason || null } },
             { onSuccess: (r) => { toast(t('{bags} bags recorded: {amount}', { bags: f.bags, amount: rupees(Number(r.amount)) })); setF({ ...f, bags: '', overrideReason: '' }); setNeedReason(false); },
-              onError: (e: Error) => { if (/gate recorded/.test(e.message)) setNeedReason(true); } }); }}>
+              onError: (e: Error) => { if (/gate recorded|Dispatches recorded/.test(e.message)) setNeedReason(true); } }); }}>
             <label className="f">{t('Gang')}<select required value={f.gangId} onChange={(e) => setF({ ...f, gangId: e.target.value })}><option value="">{t('Choose…')}</option>
               {(roster.data?.gangs ?? []).filter((g) => g.active).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
             <label className="f">{t('Date')}<input required type="date" max={day()} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
             <label className="f">{t('Work')}<select value={f.activity} onChange={(e) => setF({ ...f, activity: e.target.value })}>{Object.keys(ACT_LABEL).map((a) => <option key={a} value={a}>{t(ACT_LABEL[a])}</option>)}</select></label>
             <label className="f">{t('Bags')}<input required type="number" min="1" value={f.bags} onChange={(e) => setF({ ...f, bags: e.target.value })} /></label>
             <label className="f">{t('Rate per bag (₹)')}<input required type="number" min="0.01" max="100" step="0.01" value={f.ratePerBag} onChange={(e) => setF({ ...f, ratePerBag: e.target.value })} /></label>
-            {needReason && <label className="f" style={{ gridColumn: '1 / -1' }}>{t('Why are more bags claimed than the gate recorded?')}<input autoFocus required minLength={10} value={f.overrideReason} onChange={(e) => setF({ ...f, overrideReason: e.target.value })} /></label>}
+            {needReason && <label className="f" style={{ gridColumn: '1 / -1' }}>{t('Why are more bags claimed than were recorded?')}<input autoFocus required minLength={10} value={f.overrideReason} onChange={(e) => setF({ ...f, overrideReason: e.target.value })} /></label>}
             <div className="actions" style={{ alignSelf: 'end' }}><button className="btn primary" disabled={post.isPending}>{t('Record work')}</button></div>
           </form>
         </Card>)}

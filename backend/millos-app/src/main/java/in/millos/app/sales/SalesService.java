@@ -45,7 +45,10 @@ public class SalesService {
   public record LineRequest(String item, BigDecimal qtyMt, BigDecimal ratePerQtl, BigDecimal gstPct) {}
   public record OrderRequest(UUID plantId, UUID customerId, List<LineRequest> lines, boolean quotation) {}
   public record ConfirmRequest(String creditReason) {}
-  public record DispatchLineRequest(Long orderLineId, BigDecimal qtyMt, String location, UUID lotId) {}
+  public record DispatchLineRequest(Long orderLineId, BigDecimal qtyMt, String location, UUID lotId, Integer bags) {
+    /** Without a bag count (clients before bags were recorded). */
+    public DispatchLineRequest(Long orderLineId, BigDecimal qtyMt, String location, UUID lotId) { this(orderLineId, qtyMt, location, lotId, null); }
+  }
   public record DispatchRequest(UUID orderId, String vehicleNo, String transporter, Integer distanceKm, String ewayBillNo, List<DispatchLineRequest> lines) {}
   public record OrderView(UUID id, String orderNo, String status, BigDecimal total, boolean creditOverride, String notice) {
     OrderView(UUID id, String orderNo, String status, BigDecimal total, boolean creditOverride) { this(id, orderNo, status, total, creditOverride, null); }
@@ -190,7 +193,8 @@ public class SalesService {
       }
       Dispatching.requireQc(item, lotNo, lotState);
       taxLines.add(new Gst.Line(item, d.qtyMt(), (BigDecimal) l.get("rate_per_qtl"), (BigDecimal) l.get("gst_pct")));
-      rows.add(new Object[]{d.orderLineId(), d.location().trim(), item, d.lotId(), d.qtyMt(), lotNo});
+      Dispatching.requireBags(item, d.qtyMt(), d.bags());
+      rows.add(new Object[]{d.orderLineId(), d.location().trim(), item, d.lotId(), d.qtyMt(), lotNo, d.bags()});
     }
     Gst.Totals tot = Gst.of(taxLines, millState(), (String) o.get("place_of_supply"));
 
@@ -228,10 +232,10 @@ public class SalesService {
         .params(id, o.get("plant_id"), r.orderId(), invoiceNo, java.sql.Date.valueOf(today), vehicle, r.transporter(), r.distanceKm(), eway, validUntil, irn, mode,
             tot.taxable(), tot.cgst(), tot.sgst(), tot.igst(), tot.total(), who.getName()).update();
     for (Object[] row : rows) {
-      jdbc.sql("insert into dispatch_line(tenant_id, dispatch_id, order_line_id, location, item, lot_id, qty_mt) values (current_tenant(), ?, ?, ?, ?, ?, ?)")
-          .params(id, row[0], row[1], row[2], row[3], row[4]).update();
-      jdbc.sql("insert into stock_ledger(tenant_id, plant_id, location, item, lot_ref, movement, qty_mt, reference) values (current_tenant(), ?, ?, ?, ?, 'DISPATCH', ?, ?)")
-          .params(o.get("plant_id"), row[1], row[2], row[5], ((BigDecimal) row[4]).negate(), "Invoice " + invoiceNo).update();
+      jdbc.sql("insert into dispatch_line(tenant_id, dispatch_id, order_line_id, location, item, lot_id, qty_mt, bags) values (current_tenant(), ?, ?, ?, ?, ?, ?, ?)")
+          .params(id, row[0], row[1], row[2], row[3], row[4], row[6]).update();
+      jdbc.sql("insert into stock_ledger(tenant_id, plant_id, location, item, lot_ref, movement, qty_mt, bags, reference) values (current_tenant(), ?, ?, ?, ?, 'DISPATCH', ?, ?, ?)")
+          .params(o.get("plant_id"), row[1], row[2], row[5], ((BigDecimal) row[4]).negate(), row[6] == null ? null : -((Integer) row[6]), "Invoice " + invoiceNo).update();
     }
     // Money the customer paid in advance settles the new invoice straight away.
     UUID customerId = jdbc.sql("select customer_id from sales_order where id = ?").param(r.orderId()).query(UUID.class).single();

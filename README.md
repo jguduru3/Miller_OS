@@ -257,8 +257,8 @@ report adds yesterday's unusual energy and grid or solar meters not read.
 | `POST /api/v1/labour/wage-sheets`, `…/{id}/approve`, `…/{id}/pay` | a period's sheet: days x rate plus piece shares (by attendance; paise left over to the leader), PF and ESI when switched on, advance recovery, minimum-wage flag; approved by someone other than the preparer (a reason when anyone is below the minimum wage); paid line by line, bank needs a UTR |
 
 PF, ESI and the minimum wage are mill settings (off or unset by default): confirm rates, ceilings and the state's minimum
-wage with the mill's accountant before relying on them. Loading claims are not yet checked against a record (dispatch
-does not record bags).
+wage with the mill's accountant before relying on them. Loading claims are checked against the bags dispatched that day
+(sales dispatch lines and CMR depot deliveries, V25); days with a dispatch line that has no bag count are not checked.
 
 ## GST returns
 

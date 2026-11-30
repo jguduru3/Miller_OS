@@ -109,6 +109,8 @@ export function salesRoute({ p, m, body, ctx, mill, rule, need, Problem }) {
       const left = r3(l.qtyMt - l.dispatchedMt);
       rule(d.qtyMt > 0, `Dispatch quantity must be positive on ${l.item}`); rule(d.qtyMt <= left, `Only ${left} MT of ${l.item} remains on the order`);
       rule(d.location, `Choose where the ${l.item} is loaded from`);
+      if (d.bags != null) { rule(d.bags > 0, `Bags on ${l.item} must be more than zero`); const kg = Math.round((d.qtyMt * 1000 / d.bags) * 10) / 10;
+        rule(kg >= 10 && kg <= 100, `${d.bags} bags for ${d.qtyMt} MT of ${l.item} is ${kg} kg a bag; check the bag count (10 to 100 kg a bag)`); }
       let lot = null;
       if (d.lotId) { lot = mill.lots?.get(d.lotId); rule(lot, `Unknown lot ${d.lotId}`); }
       if (/^(CUSTODY-)?RICE-/i.test(l.item)) {
@@ -131,12 +133,12 @@ export function salesRoute({ p, m, body, ctx, mill, rule, need, Problem }) {
     const validUntil = eway && body.distanceKm ? new Date(Date.now() + Math.ceil(body.distanceKm / 200) * 864e5).toISOString() : null;
     for (const { l, d, s, lot } of picks) {
       l.dispatchedMt = r3(l.dispatchedMt + d.qtyMt); s.qty_mt = r3(s.qty_mt - d.qtyMt); s.last_movement_at = new Date().toISOString();
-      mill.ledger?.push({ id: mill.ledger.length + 1, location: d.location, item: l.item, movement: 'DISPATCH', qtyMt: -d.qtyMt, bags: null, reference: `Invoice ${invoiceNo}`, lotRef: lot?.lotNo ?? null, transferRef: null, at: new Date().toISOString() });
+      mill.ledger?.push({ id: mill.ledger.length + 1, location: d.location, item: l.item, movement: 'DISPATCH', qtyMt: -d.qtyMt, bags: d.bags != null ? -d.bags : null, reference: `Invoice ${invoiceNo}`, lotRef: lot?.lotNo ?? null, transferRef: null, at: new Date().toISOString() });
     }
     const done = o.lines.every((l) => l.dispatchedMt >= l.qtyMt); if (done) o.status = 'CLOSED';
     const dsp = { id: randomUUID(), orderId: o.id, customerId: o.customerId, invoiceNo, invoiceDate: new Date().toISOString().slice(0, 10), vehicleNo: veh, transporter: body.transporter ?? null,
       distanceKm: body.distanceKm ?? null, ewayBillNo: eway, ewayValidUntil: validUntil, irn, complianceMode: mode, ...tot, createdBy: ctx.user, createdAt: new Date().toISOString(),
-      lines: picks.map(({ l, d, lot }) => ({ item: l.item, qtyMt: d.qtyMt, ratePerQtl: l.ratePerQtl, gstPct: l.gstPct, lotNo: lot?.lotNo ?? null, hsn: hsn(l.item), taxable: r2(d.qtyMt * 10 * l.ratePerQtl) })) };
+      lines: picks.map(({ l, d, lot }) => ({ item: l.item, qtyMt: d.qtyMt, bags: d.bags ?? null, ratePerQtl: l.ratePerQtl, gstPct: l.gstPct, lotNo: lot?.lotNo ?? null, hsn: hsn(l.item), taxable: r2(d.qtyMt * 10 * l.ratePerQtl) })) };
     mill.dispatches.push(dsp);
     mill.applyOnAccount?.(o.customerId);
     return { id: dsp.id, invoiceNo, total: tot.total, ewayBillNo: eway, irn, complianceMode: mode, orderStatus: o.status };

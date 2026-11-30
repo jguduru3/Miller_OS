@@ -1091,6 +1091,8 @@ const gu: Table = {
   "asked by {who}": "{who} એ માગ્યું",
   "credited {amount}": "ક્રેડિટ {amount}",
   "returned {qty} MT": "{qty} MT પરત",
-  "₹ per quintal": "ક્વિન્ટલ દીઠ ₹"
+  "₹ per quintal": "ક્વિન્ટલ દીઠ ₹",
+  "Unloading is checked against the gate, loading against the bags dispatched that day": "ઉતારાઈ ગેટ સાથે, ચડાવવું તે દિવસે મોકલેલી ગૂણો સાથે મેળવાય છે",
+  "Why are more bags claimed than were recorded?": "નોંધ કરતાં વધુ ગૂણો કેમ?"
 };
 export default gu;

@@ -1091,6 +1091,8 @@ const bn: Table = {
   "asked by {who}": "{who} চেয়েছেন",
   "credited {amount}": "ক্রেডিট {amount}",
   "returned {qty} MT": "{qty} MT ফেরত",
-  "₹ per quintal": "কুইন্টাল প্রতি ₹"
+  "₹ per quintal": "কুইন্টাল প্রতি ₹",
+  "Unloading is checked against the gate, loading against the bags dispatched that day": "খালাস গেটের সঙ্গে, বোঝাই সেদিন পাঠানো বস্তার সঙ্গে মেলানো হয়",
+  "Why are more bags claimed than were recorded?": "লেখার চেয়ে বেশি বস্তা কেন?"
 };
 export default bn;

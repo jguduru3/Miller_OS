@@ -260,12 +260,16 @@ try {
   await page.locator('tr', { hasText: 'SO-U1-00001' }).getByRole('button', { name: 'Dispatch' }).click();
   const drawer = page.locator('.drawer');
   await drawer.getByLabel('Quantity (MT)').fill('10');
+  await drawer.getByLabel('Bags', { exact: true }).fill('20');
   await drawer.getByLabel('Load from').selectOption({ index: 1 });
   await drawer.getByLabel('Vehicle number').fill('tgfhg');
   await drawer.getByLabel('Distance (km)').fill('700');
   await drawer.getByRole('button', { name: 'Raise invoice and dispatch' }).click();
   await page.getByText(/'tgfhg' is not a vehicle registration number/).first().waitFor();
   await drawer.getByLabel('Vehicle number').fill('mh04ab1234');
+  await drawer.getByRole('button', { name: 'Raise invoice and dispatch' }).click();
+  await page.getByText(/20 bags for 10 MT of BRAN is 500 kg a bag/).first().waitFor();
+  await drawer.getByLabel('Bags', { exact: true }).fill('200');
   await drawer.getByRole('button', { name: 'Raise invoice and dispatch' }).click();
   await page.getByText('An e-way bill number has 12 digits').first().waitFor();
   await drawer.getByLabel('E-way bill number').fill('3310 0987 6543');
@@ -276,7 +280,7 @@ try {
   await inv.getByText('IGST', { exact: true }).waitFor();
   await inv.getByText('2302').waitFor();
   await page.screenshot({ path: `${OUT}/12-sales-invoice.png`, fullPage: false });
-  step("'tgfhg' and a missing e-way bill refused; tax invoice raised with IGST, HSN 2302 and the vehicle normalised");
+  step("'tgfhg', a missing e-way bill and 20 bags for 10 MT refused; tax invoice raised with 200 bags, IGST, HSN 2302 and the vehicle normalised");
   await inv.getByRole('button', { name: 'Close' }).first().click();
 
   await orderForm.getByLabel('Customer').selectOption({ label: 'Gulf Star Imports · 27' });
@@ -511,7 +515,7 @@ try {
   await page.getByLabel('Bags', { exact: true }).fill('5000');
   await page.getByRole('button', { name: 'Record work' }).click();
   await page.getByText(/The gate recorded \d+ bags unloaded/).first().waitFor();
-  await page.getByLabel('Why are more bags claimed than the gate recorded?').fill('Second shift unloaded a lorry entered under yesterday');
+  await page.getByLabel('Why are more bags claimed than were recorded?').fill('Second shift unloaded a lorry entered under yesterday');
   await page.getByRole('button', { name: 'Record work' }).click();
   await page.getByText('5000 bags recorded: ₹30,000.00').first().waitFor();
   step('attendance marked; 5,000 hamali bags beyond the gate record refused, then recorded with a reason');

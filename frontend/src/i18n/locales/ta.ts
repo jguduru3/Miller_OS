@@ -1091,6 +1091,8 @@ const ta: Table = {
   "asked by {who}": "{who} கேட்டார்",
   "credited {amount}": "வரவு {amount}",
   "returned {qty} MT": "{qty} MT திரும்பியது",
-  "₹ per quintal": "குவிண்டாலுக்கு ₹"
+  "₹ per quintal": "குவிண்டாலுக்கு ₹",
+  "Unloading is checked against the gate, loading against the bags dispatched that day": "இறக்குதல் வாயிலுடனும், ஏற்றுதல் அன்று அனுப்பிய மூட்டைகளுடனும் சரிபார்க்கப்படும்",
+  "Why are more bags claimed than were recorded?": "பதிவானதை விட அதிக மூட்டைகள் ஏன்?"
 };
 export default ta;

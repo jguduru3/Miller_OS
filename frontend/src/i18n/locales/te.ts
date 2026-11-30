@@ -1091,6 +1091,8 @@ const te: Table = {
   "asked by {who}": "{who} అడిగారు",
   "credited {amount}": "క్రెడిట్ {amount}",
   "returned {qty} MT": "{qty} MT వాపసు",
-  "₹ per quintal": "క్వింటాల్‌కు ₹"
+  "₹ per quintal": "క్వింటాల్‌కు ₹",
+  "Unloading is checked against the gate, loading against the bags dispatched that day": "అన్‌లోడింగ్ గేట్‌తో, లోడింగ్ ఆ రోజు పంపిన బస్తాలతో సరిచూస్తారు",
+  "Why are more bags claimed than were recorded?": "నమోదు కంటే ఎక్కువ బస్తాలు ఎందుకు?"
 };
 export default te;

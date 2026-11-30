@@ -109,4 +109,14 @@ class SalesRulesTest {
     assertEquals(64, irn.length());
     assertNotEquals(irn, Dispatching.irn("03AAACV1234E1Z5", "2026-27", "INV", "U1/26-27/00043"));
   }
+
+  @Test
+  void bagsMakeSense() {
+    Dispatching.requireBags("RICE", new BigDecimal("25"), 500);   // 50 kg bags
+    Dispatching.requireBags("RICE", new BigDecimal("25"), 1000);  // 25 kg bags
+    Dispatching.requireBags("RICE", new BigDecimal("25"), null);  // not given
+    assertThrows(SalesRuleViolation.class, () -> Dispatching.requireBags("RICE", new BigDecimal("25"), 50), "500 kg a bag");
+    assertThrows(SalesRuleViolation.class, () -> Dispatching.requireBags("RICE", new BigDecimal("1"), 500), "2 kg a bag");
+    assertThrows(SalesRuleViolation.class, () -> Dispatching.requireBags("RICE", new BigDecimal("1"), 0));
+  }
 }

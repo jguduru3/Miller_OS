@@ -1091,6 +1091,8 @@ const mr: Table = {
   "asked by {who}": "{who} यांनी मागितले",
   "credited {amount}": "क्रेडिट {amount}",
   "returned {qty} MT": "{qty} MT परत",
-  "₹ per quintal": "₹ प्रति क्विंटल"
+  "₹ per quintal": "₹ प्रति क्विंटल",
+  "Unloading is checked against the gate, loading against the bags dispatched that day": "उतरवणी गेटशी, चढवणी त्या दिवशी पाठवलेल्या पोत्यांशी जुळवली जाते",
+  "Why are more bags claimed than were recorded?": "नोंदीपेक्षा जास्त पोती का?"
 };
 export default mr;

@@ -114,6 +114,16 @@ export function labourRoute({ p, m, url, body, ctx, mill, rule, need, Problem })
     rule(body.bags > 0, 'Bags must be more than zero'); rule(body.ratePerBag > 0 && body.ratePerBag <= 100, 'Rate per bag must be between ₹0 and ₹100');
     rule(mill.workers.some((w) => w.gangId === g.id && ['P', 'H'].includes(mill.attendance[body.date]?.[w.id])), `No one in ${g.name} is marked present on ${body.date}; mark attendance first`);
     let recorded = null;
+    if (act === 'LOAD') {
+      // Bags that left that day (sales dispatch lines; CMR deliveries); not checked if a dispatch that day has no bag count.
+      const lines = mill.dispatches.filter((d) => d.invoiceDate === body.date).flatMap((d) => d.lines);
+      if (!lines.some((x) => x.bags == null)) {
+        const loaded = lines.reduce((a, x) => a + x.bags, 0) + (mill.cmr?.acks ?? []).filter((k) => k.deliveredOn === body.date).reduce((a, k) => a + (k.bags ?? 0), 0);
+        recorded = Math.max(0, loaded - mill.pieceWork.filter((x) => x.date === body.date && x.activity === 'LOAD').reduce((s, x) => s + x.bags, 0));
+        rule(body.bags <= recorded * 1.05 || (body.overrideReason ?? '').trim().length >= 10,
+          `Dispatches recorded ${recorded} bags loaded on ${body.date} not yet claimed; ${body.bags} claimed. Give the reason (at least 10 characters) to record more`);
+      }
+    }
     if (act === 'UNLOAD') {
       const gate = (mill.gateBags[body.date] ?? 0) + [...mill.tokens.values()].filter((t) => t.weighments.some((w) => w.kind === 'TARE') && (t.stageAt ?? '').slice(0, 10) === body.date).reduce((s, t) => s + (t.bags ?? 0), 0);
       recorded = Math.max(0, gate - mill.pieceWork.filter((x) => x.date === body.date && x.activity === 'UNLOAD').reduce((s, x) => s + x.bags, 0));

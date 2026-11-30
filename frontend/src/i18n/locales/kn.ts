@@ -1091,6 +1091,8 @@ const kn: Table = {
   "asked by {who}": "{who} ಕೇಳಿದ್ದಾರೆ",
   "credited {amount}": "ಜಮೆ {amount}",
   "returned {qty} MT": "{qty} MT ಹಿಂತಿರುಗಿದೆ",
-  "₹ per quintal": "ಕ್ವಿಂಟಾಲ್‌ಗೆ ₹"
+  "₹ per quintal": "ಕ್ವಿಂಟಾಲ್‌ಗೆ ₹",
+  "Unloading is checked against the gate, loading against the bags dispatched that day": "ಇಳಿಸುವಿಕೆಯನ್ನು ಗೇಟ್‌ನೊಂದಿಗೆ, ಲೋಡಿಂಗ್ ಅನ್ನು ಆ ದಿನ ಕಳುಹಿಸಿದ ಚೀಲಗಳೊಂದಿಗೆ ತಾಳೆ ಮಾಡಲಾಗುತ್ತದೆ",
+  "Why are more bags claimed than were recorded?": "ದಾಖಲಾದದ್ದಕ್ಕಿಂತ ಹೆಚ್ಚು ಚೀಲಗಳು ಏಕೆ?"
 };
 export default kn;

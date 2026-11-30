@@ -143,6 +143,20 @@ public class LabourService {
           and (occurred_at at time zone 'Asia/Kolkata')::date = ?""").params(plantId, Date.valueOf(date)).query(Integer.class).single();
   }
 
+  /**
+   * Bags that left the plant that day: sales dispatch lines and CMR depot deliveries. Null when a dispatch that day has no
+   * bag count (lines from before bags were recorded), since loading cannot then be checked.
+   */
+  Integer recordedLoadBags(UUID plantId, LocalDate date) {
+    Map<String, Object> d = jdbc.sql("""
+        select coalesce(sum(l.bags), 0) as bags, count(*) filter (where l.bags is null) as unknown
+        from dispatch_line l join dispatch d on d.id = l.dispatch_id where d.plant_id = ? and d.invoice_date = ?""")
+        .params(plantId, Date.valueOf(date)).query().singleRow();
+    if (((Number) d.get("unknown")).longValue() > 0) return null;
+    int cmr = jdbc.sql("select coalesce(sum(bags), 0) from cmr_ack where plant_id = ? and delivered_on = ?").params(plantId, Date.valueOf(date)).query(Integer.class).single();
+    return ((Number) d.get("bags")).intValue() + cmr;
+  }
+
   @Transactional
   public Map<String, Object> recordPieceWork(PieceRequest r, Authentication who) {
     Map<String, Object> g = jdbc.sql("select id, plant_id, name from gang where id = ? and active").param(r.gangId()).query().listOfRows().stream().findFirst()
@@ -156,6 +170,16 @@ public class LabourService {
         .params(Date.valueOf(r.date()), r.gangId()).query(Long.class).single() == 0)
       throw new LabourRuleViolation("No one in " + g.get("name") + " is marked present on " + r.date() + "; mark attendance first");
     Integer recorded = null;
+    if ("LOAD".equals(act)) {
+      Integer loaded = recordedLoadBags(plant, r.date());
+      if (loaded != null) {
+        int already = jdbc.sql("select coalesce(sum(bags), 0) from piece_work where plant_id = ? and work_date = ? and activity = 'LOAD'").params(plant, Date.valueOf(r.date())).query(Integer.class).single();
+        recorded = Math.max(0, loaded - already);
+        if (LabourRules.claimExceedsRecord(r.bags(), recorded) && (r.overrideReason() == null || r.overrideReason().trim().length() < 10))
+          throw new LabourRuleViolation("Dispatches recorded " + recorded + " bags loaded on " + r.date() + " not yet claimed; " + r.bags()
+              + " claimed. Give the reason (at least 10 characters) to record more");
+      }
+    }
     if ("UNLOAD".equals(act)) {
       int already = jdbc.sql("select coalesce(sum(bags), 0) from piece_work where plant_id = ? and work_date = ? and activity = 'UNLOAD'").params(plant, Date.valueOf(r.date())).query(Integer.class).single();
       recorded = Math.max(0, recordedUnloadBags(plant, r.date()) - already);

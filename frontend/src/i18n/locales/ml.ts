@@ -1091,6 +1091,8 @@ const ml: Table = {
   "asked by {who}": "{who} ചോദിച്ചു",
   "credited {amount}": "ക്രെഡിറ്റ് {amount}",
   "returned {qty} MT": "{qty} MT തിരികെ",
-  "₹ per quintal": "ക്വിന്റലിന് ₹"
+  "₹ per quintal": "ക്വിന്റലിന് ₹",
+  "Unloading is checked against the gate, loading against the bags dispatched that day": "ഇറക്കൽ ഗേറ്റുമായും കയറ്റൽ അന്ന് അയച്ച ചാക്കുകളുമായും ഒത്തുനോക്കും",
+  "Why are more bags claimed than were recorded?": "രേഖപ്പെടുത്തിയതിനെക്കാൾ കൂടുതൽ ചാക്കുകൾ എന്തുകൊണ്ട്?"
 };
 export default ml;

@@ -1091,6 +1091,8 @@ const hi: Table = {
   "asked by {who}": "{who} ने माँगा",
   "credited {amount}": "क्रेडिट {amount}",
   "returned {qty} MT": "{qty} MT वापस",
-  "₹ per quintal": "₹ प्रति क्विंटल"
+  "₹ per quintal": "₹ प्रति क्विंटल",
+  "Unloading is checked against the gate, loading against the bags dispatched that day": "उतराई गेट से, लदाई उस दिन भेजी गई बोरियों से मिलाई जाती है",
+  "Why are more bags claimed than were recorded?": "दर्ज से अधिक बोरियाँ क्यों दावा की गईं?"
 };
 export default hi;

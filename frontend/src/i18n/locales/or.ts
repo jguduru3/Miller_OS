@@ -1091,6 +1091,8 @@ const or: Table = {
   "asked by {who}": "{who} ମାଗିଲେ",
   "credited {amount}": "କ୍ରେଡିଟ {amount}",
   "returned {qty} MT": "{qty} MT ଫେରସ୍ତ",
-  "₹ per quintal": "କ୍ୱିଣ୍ଟାଲ ପିଛା ₹"
+  "₹ per quintal": "କ୍ୱିଣ୍ଟାଲ ପିଛା ₹",
+  "Unloading is checked against the gate, loading against the bags dispatched that day": "ଖଲାସ ଗେଟ ସହ, ଲୋଡିଂ ସେଦିନ ପଠାଯାଇଥିବା ବସ୍ତା ସହ ମିଳାଯାଏ",
+  "Why are more bags claimed than were recorded?": "ଲେଖାଠାରୁ ଅଧିକ ବସ୍ତା କାହିଁକି?"
 };
 export default or;

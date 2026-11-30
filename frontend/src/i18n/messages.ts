@@ -1091,7 +1091,9 @@ export const MESSAGES = [
   "asked by {who}",
   "credited {amount}",
   "returned {qty} MT",
-  "₹ per quintal"
+  "₹ per quintal",
+  "Unloading is checked against the gate, loading against the bags dispatched that day",
+  "Why are more bags claimed than were recorded?"
 ] as const;
 
 export type MessageKey = (typeof MESSAGES)[number];

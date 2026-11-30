@@ -1091,6 +1091,8 @@ const pa: Table = {
   "asked by {who}": "{who} ਨੇ ਮੰਗਿਆ",
   "credited {amount}": "ਕ੍ਰੈਡਿਟ {amount}",
   "returned {qty} MT": "{qty} MT ਵਾਪਸ",
-  "₹ per quintal": "₹ ਪ੍ਰਤੀ ਕੁਇੰਟਲ"
+  "₹ per quintal": "₹ ਪ੍ਰਤੀ ਕੁਇੰਟਲ",
+  "Unloading is checked against the gate, loading against the bags dispatched that day": "ਉਤਰਾਈ ਗੇਟ ਨਾਲ, ਲਦਾਈ ਉਸ ਦਿਨ ਭੇਜੀਆਂ ਬੋਰੀਆਂ ਨਾਲ ਮਿਲਾਈ ਜਾਂਦੀ ਹੈ",
+  "Why are more bags claimed than were recorded?": "ਦਰਜ ਤੋਂ ਵੱਧ ਬੋਰੀਆਂ ਕਿਉਂ?"
 };
 export default pa;

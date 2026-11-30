@@ -154,10 +154,10 @@ function DispatchDrawer({ id, stock, onClose, onDone }: { id: string; stock: Sto
   const q = useQuery({ queryKey: ['order', id], queryFn: () => api.get<OrderDetail>(`/api/v1/sales/orders/${id}`) });
   const lots = useQuery({ queryKey: ['lots', plantId, ''], queryFn: () => api.get<LotRow[]>(`/api/v1/production/plants/${plantId}/lots`), enabled: !!plantId && can(me.roles, 'PRODUCTION', 'VIEW') });
   const [head, setHead] = useState({ vehicleNo: '', transporter: '', distanceKm: '', ewayBillNo: '' });
-  const [picks, setPicks] = useState<Record<number, { qtyMt: string; location: string; lotId: string }>>({});
+  const [picks, setPicks] = useState<Record<number, { qtyMt: string; location: string; lotId: string; bags: string }>>({});
   const send = useMutation({
     mutationFn: () => api.post<DispatchView>('/api/v1/sales/dispatches', { orderId: id, vehicleNo: head.vehicleNo, transporter: head.transporter || null, distanceKm: head.distanceKm ? Number(head.distanceKm) : null,
-      ewayBillNo: head.ewayBillNo || null, lines: Object.entries(picks).filter(([, p]) => p.qtyMt).map(([lineId, p]) => ({ orderLineId: Number(lineId), qtyMt: Number(p.qtyMt), location: p.location, lotId: p.lotId || null })) }),
+      ewayBillNo: head.ewayBillNo || null, lines: Object.entries(picks).filter(([, p]) => p.qtyMt).map(([lineId, p]) => ({ orderLineId: Number(lineId), qtyMt: Number(p.qtyMt), location: p.location, lotId: p.lotId || null, bags: p.bags ? Number(p.bags) : null })) }),
     onSuccess: (v) => { toast(t('Invoice {no} raised', { no: v.invoiceNo })); onDone(v); }, onError: (e: Error) => toast(ts(e.message), true),
   });
   const o = q.data;
@@ -169,13 +169,14 @@ function DispatchDrawer({ id, stock, onClose, onDone }: { id: string; stock: Sto
           <div className="kv"><div><small>{t('Customer')}</small>{o.customer}</div><div><small>{t('Place of supply')}</small>{o.placeOfSupply}</div></div>
           {o.lines.map((l) => {
             const left = Number(l.qtyMt) - Number(l.dispatchedMt);
-            const p = picks[l.id] ?? { qtyMt: '', location: '', lotId: '' };
+            const p = picks[l.id] ?? { qtyMt: '', location: '', lotId: '', bags: '' };
             const set = (x: Partial<typeof p>) => setPicks({ ...picks, [l.id]: { ...p, ...x } });
             return (
               <div key={l.id} className="card" style={{ padding: 14 }}>
                 <div className="eyebrow">{l.item} · {t('{left} MT left of {qty}', { left: num(left, 3), qty: num(Number(l.qtyMt), 3) })}</div>
                 {left > 0 && <div className="formgrid">
                   <label className="f">{t('Quantity (MT)')}<input type="number" min="0" max={left} step="0.001" value={p.qtyMt} onChange={(e) => set({ qtyMt: e.target.value })} /></label>
+                  <label className="f">{t('Bags')}<input type="number" min="1" step="1" required={!!p.qtyMt} value={p.bags} onChange={(e) => set({ bags: e.target.value })} /></label>
                   <label className="f">{t('Load from')}<select value={p.location} required={!!p.qtyMt} onChange={(e) => set({ location: e.target.value })}><option value="">{t('Choose…')}</option>
                     {stock.filter((s) => s.item === l.item && Number(s.qty_mt) > 0).map((s) => <option key={s.location} value={s.location}>{s.location} · {num(Number(s.qty_mt), 3)} MT</option>)}</select></label>
                   {isRice(l.item) && <label className="f">{t('Lot (QC released)')}<select value={p.lotId} required={!!p.qtyMt} onChange={(e) => set({ lotId: e.target.value })}><option value="">{t('Choose…')}</option>
