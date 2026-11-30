@@ -1093,7 +1093,23 @@ export const MESSAGES = [
   "returned {qty} MT",
   "₹ per quintal",
   "Unloading is checked against the gate, loading against the bags dispatched that day",
-  "Why are more bags claimed than were recorded?"
+  "Why are more bags claimed than were recorded?",
+  "All activity",
+  "All",
+  "Audit chain broken at entry {seq}: an entry was changed or removed. Report this to the platform team.",
+  "Audit chain verified: {n} entries, none changed or removed.",
+  "Audit log",
+  "Change",
+  "Download CSV",
+  "Every change, who made it and why. Entries are chained, so a changed or removed entry shows here.",
+  "Load more",
+  "Nothing matches.",
+  "Person",
+  "Search",
+  "Settings history",
+  "What",
+  "Who",
+  "record, value or reason"
 ] as const;
 
 export type MessageKey = (typeof MESSAGES)[number];

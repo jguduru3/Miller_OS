@@ -284,6 +284,13 @@ is the customer's credit and settles the next invoice. A debit note adds to its 
 at the chosen location. Notes appear in the day book, the Tally export (Credit Note / Debit Note vouchers) and GST
 returns (CDNR, CDNUR, netted into B2CS, HSN and 3B). A filed GSTR-1 month takes no notes; issued notes never change (V24).
 
+## Audit log
+
+`GET /api/v1/audit` (newest first; `from`, `to`, `actor`, `action` prefix, `text` in record/values/reason, `beforeSeq` and
+`limit` up to 500 for paging), `GET /api/v1/audit/verify` (the hash chain checked from the first entry: verified, entries,
+first broken sequence) and `GET /api/v1/audit/kinds`. Read-only, for the owner and the mill's CA. The Audit log screen
+has All activity and Settings history (`admin.setting.*`: before, after and reason), filters and a CSV download.
+
 ## Operations
 
 **Upgrading a live system:** read [docs/release-modules-1-12.md](docs/release-modules-1-12.md) first. Before merging a

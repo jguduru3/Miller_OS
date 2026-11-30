@@ -660,6 +660,21 @@ try {
   step('switching Lakshmi off takes effect on her next page; the owner cannot remove their own owner role');
   await stranger.close(); await acct.close();
 
+  // Audit log: the chain verified; the settings history shows the approval limit change with before, after and reason.
+  await page.goto(BASE + '/audit');
+  await page.getByText(/Audit chain verified: \d+ entries/).first().waitFor();
+  await page.getByRole('button', { name: 'Settings history' }).click();
+  const change = page.locator('tr', { hasText: 'Payments above this need approval' });
+  await change.getByText('250000').first().waitFor();
+  await change.getByText('Reason: Paddy season: larger farmer payments').waitFor();
+  await page.getByLabel('Search').fill('paddy season');
+  await page.locator('tr', { hasText: 'Payments above this need approval' }).first().waitFor();
+  const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download CSV' }).click()]);
+  const csvText = await (await import('node:fs/promises')).readFile(await csv.path(), 'utf8');
+  if (!csvText.includes('Paddy season: larger farmer payments')) throw new Error('audit CSV missing the change');
+  await page.screenshot({ path: `${OUT}/25-audit.png`, fullPage: false });
+  step('audit chain verified; settings history shows the approval limit 1,00,000 → 2,50,000 with its reason; CSV downloaded');
+
   if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
   console.log(`\nE2E passed. Screenshots in ${OUT}/`);
 } catch (e) {

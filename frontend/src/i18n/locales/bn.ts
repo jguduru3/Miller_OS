@@ -1093,6 +1093,22 @@ const bn: Table = {
   "returned {qty} MT": "{qty} MT ফেরত",
   "₹ per quintal": "কুইন্টাল প্রতি ₹",
   "Unloading is checked against the gate, loading against the bags dispatched that day": "খালাস গেটের সঙ্গে, বোঝাই সেদিন পাঠানো বস্তার সঙ্গে মেলানো হয়",
-  "Why are more bags claimed than were recorded?": "লেখার চেয়ে বেশি বস্তা কেন?"
+  "Why are more bags claimed than were recorded?": "লেখার চেয়ে বেশি বস্তা কেন?",
+  "All activity": "সব কার্যকলাপ",
+  "All": "সব",
+  "Audit chain broken at entry {seq}: an entry was changed or removed. Report this to the platform team.": "অডিট শৃঙ্খল এন্ট্রি {seq}-এ ভাঙা: কোনো এন্ট্রি বদলানো বা মোছা হয়েছে। প্ল্যাটফর্ম দলকে জানান।",
+  "Audit chain verified: {n} entries, none changed or removed.": "অডিট শৃঙ্খল যাচাই হয়েছে: {n} এন্ট্রি, কোনোটি বদলানো বা মোছা হয়নি।",
+  "Audit log": "অডিট লগ",
+  "Change": "পরিবর্তন",
+  "Download CSV": "CSV ডাউনলোড",
+  "Every change, who made it and why. Entries are chained, so a changed or removed entry shows here.": "প্রতিটি পরিবর্তন, কে করেছেন ও কেন। এন্ট্রিগুলো শৃঙ্খলিত, তাই বদলানো বা মোছা এন্ট্রি এখানে দেখা যায়।",
+  "Load more": "আরও দেখুন",
+  "Nothing matches.": "কিছুই মেলেনি।",
+  "Person": "ব্যক্তি",
+  "Search": "খুঁজুন",
+  "Settings history": "সেটিংস ইতিহাস",
+  "What": "কী",
+  "Who": "কে",
+  "record, value or reason": "রেকর্ড, মান বা কারণ"
 };
 export default bn;

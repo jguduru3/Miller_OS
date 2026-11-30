@@ -1093,6 +1093,22 @@ const mr: Table = {
   "returned {qty} MT": "{qty} MT परत",
   "₹ per quintal": "₹ प्रति क्विंटल",
   "Unloading is checked against the gate, loading against the bags dispatched that day": "उतरवणी गेटशी, चढवणी त्या दिवशी पाठवलेल्या पोत्यांशी जुळवली जाते",
-  "Why are more bags claimed than were recorded?": "नोंदीपेक्षा जास्त पोती का?"
+  "Why are more bags claimed than were recorded?": "नोंदीपेक्षा जास्त पोती का?",
+  "All activity": "सर्व हालचाली",
+  "All": "सर्व",
+  "Audit chain broken at entry {seq}: an entry was changed or removed. Report this to the platform team.": "लेखापरीक्षण साखळी नोंद {seq} वर तुटली: एखादी नोंद बदलली किंवा काढली. प्लॅटफॉर्म टीमला कळवा.",
+  "Audit chain verified: {n} entries, none changed or removed.": "लेखापरीक्षण साखळी पडताळली: {n} नोंदी, एकही बदलली किंवा काढली नाही.",
+  "Audit log": "लेखापरीक्षण नोंद",
+  "Change": "बदल",
+  "Download CSV": "CSV डाउनलोड",
+  "Every change, who made it and why. Entries are chained, so a changed or removed entry shows here.": "प्रत्येक बदल, कोणी केला आणि का. नोंदी साखळीत आहेत, त्यामुळे बदललेली किंवा काढलेली नोंद येथे दिसते.",
+  "Load more": "आणखी दाखवा",
+  "Nothing matches.": "काहीही जुळत नाही.",
+  "Person": "व्यक्ती",
+  "Search": "शोधा",
+  "Settings history": "सेटिंग्ज इतिहास",
+  "What": "काय",
+  "Who": "कोणी",
+  "record, value or reason": "नोंद, मूल्य किंवा कारण"
 };
 export default mr;

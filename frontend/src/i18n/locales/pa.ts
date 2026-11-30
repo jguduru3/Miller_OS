@@ -1093,6 +1093,22 @@ const pa: Table = {
   "returned {qty} MT": "{qty} MT ਵਾਪਸ",
   "₹ per quintal": "₹ ਪ੍ਰਤੀ ਕੁਇੰਟਲ",
   "Unloading is checked against the gate, loading against the bags dispatched that day": "ਉਤਰਾਈ ਗੇਟ ਨਾਲ, ਲਦਾਈ ਉਸ ਦਿਨ ਭੇਜੀਆਂ ਬੋਰੀਆਂ ਨਾਲ ਮਿਲਾਈ ਜਾਂਦੀ ਹੈ",
-  "Why are more bags claimed than were recorded?": "ਦਰਜ ਤੋਂ ਵੱਧ ਬੋਰੀਆਂ ਕਿਉਂ?"
+  "Why are more bags claimed than were recorded?": "ਦਰਜ ਤੋਂ ਵੱਧ ਬੋਰੀਆਂ ਕਿਉਂ?",
+  "All activity": "ਸਾਰੀ ਗਤੀਵਿਧੀ",
+  "All": "ਸਾਰੇ",
+  "Audit chain broken at entry {seq}: an entry was changed or removed. Report this to the platform team.": "ਆਡਿਟ ਲੜੀ ਐਂਟਰੀ {seq} 'ਤੇ ਟੁੱਟੀ: ਕੋਈ ਐਂਟਰੀ ਬਦਲੀ ਜਾਂ ਹਟਾਈ ਗਈ। ਪਲੇਟਫਾਰਮ ਟੀਮ ਨੂੰ ਦੱਸੋ।",
+  "Audit chain verified: {n} entries, none changed or removed.": "ਆਡਿਟ ਲੜੀ ਪ੍ਰਮਾਣਿਤ: {n} ਐਂਟਰੀਆਂ, ਕੋਈ ਬਦਲੀ ਜਾਂ ਹਟਾਈ ਨਹੀਂ ਗਈ।",
+  "Audit log": "ਆਡਿਟ ਲੌਗ",
+  "Change": "ਤਬਦੀਲੀ",
+  "Download CSV": "CSV ਡਾਊਨਲੋਡ",
+  "Every change, who made it and why. Entries are chained, so a changed or removed entry shows here.": "ਹਰ ਤਬਦੀਲੀ, ਕਿਸ ਨੇ ਕੀਤੀ ਅਤੇ ਕਿਉਂ। ਐਂਟਰੀਆਂ ਲੜੀਬੱਧ ਹਨ, ਇਸ ਲਈ ਬਦਲੀ ਜਾਂ ਹਟਾਈ ਐਂਟਰੀ ਇੱਥੇ ਦਿਖਦੀ ਹੈ।",
+  "Load more": "ਹੋਰ ਵੇਖੋ",
+  "Nothing matches.": "ਕੁਝ ਮੇਲ ਨਹੀਂ ਖਾਂਦਾ।",
+  "Person": "ਵਿਅਕਤੀ",
+  "Search": "ਖੋਜੋ",
+  "Settings history": "ਸੈਟਿੰਗਾਂ ਦਾ ਇਤਿਹਾਸ",
+  "What": "ਕੀ",
+  "Who": "ਕਿਸ ਨੇ",
+  "record, value or reason": "ਰਿਕਾਰਡ, ਮੁੱਲ ਜਾਂ ਕਾਰਨ"
 };
 export default pa;

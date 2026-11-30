@@ -1093,6 +1093,22 @@ const or: Table = {
   "returned {qty} MT": "{qty} MT ଫେରସ୍ତ",
   "₹ per quintal": "କ୍ୱିଣ୍ଟାଲ ପିଛା ₹",
   "Unloading is checked against the gate, loading against the bags dispatched that day": "ଖଲାସ ଗେଟ ସହ, ଲୋଡିଂ ସେଦିନ ପଠାଯାଇଥିବା ବସ୍ତା ସହ ମିଳାଯାଏ",
-  "Why are more bags claimed than were recorded?": "ଲେଖାଠାରୁ ଅଧିକ ବସ୍ତା କାହିଁକି?"
+  "Why are more bags claimed than were recorded?": "ଲେଖାଠାରୁ ଅଧିକ ବସ୍ତା କାହିଁକି?",
+  "All activity": "ସମସ୍ତ କାର୍ଯ୍ୟକଳାପ",
+  "All": "ସମସ୍ତ",
+  "Audit chain broken at entry {seq}: an entry was changed or removed. Report this to the platform team.": "ଅଡିଟ ଶୃଙ୍ଖଳା ପ୍ରବିଷ୍ଟି {seq} ରେ ଭାଙ୍ଗିଛି: କୌଣସି ପ୍ରବିଷ୍ଟି ବଦଳାଯାଇଛି ବା ହଟାଯାଇଛି। ପ୍ଲାଟଫର୍ମ ଦଳକୁ ଜଣାନ୍ତୁ।",
+  "Audit chain verified: {n} entries, none changed or removed.": "ଅଡିଟ ଶୃଙ୍ଖଳା ଯାଞ୍ଚ ହେଲା: {n} ପ୍ରବିଷ୍ଟି, କୌଣସିଟି ବଦଳାଯାଇ ନାହିଁ ବା ହଟାଯାଇ ନାହିଁ।",
+  "Audit log": "ଅଡିଟ ଲଗ",
+  "Change": "ପରିବର୍ତ୍ତନ",
+  "Download CSV": "CSV ଡାଉନଲୋଡ",
+  "Every change, who made it and why. Entries are chained, so a changed or removed entry shows here.": "ପ୍ରତ୍ୟେକ ପରିବର୍ତ୍ତନ, କିଏ କଲେ ଓ କାହିଁକି। ପ୍ରବିଷ୍ଟି ଶୃଙ୍ଖଳିତ, ତେଣୁ ବଦଳାଯାଇଥିବା ବା ହଟାଯାଇଥିବା ପ୍ରବିଷ୍ଟି ଏଠାରେ ଦେଖାଯାଏ।",
+  "Load more": "ଅଧିକ ଦେଖାନ୍ତୁ",
+  "Nothing matches.": "କିଛି ମେଳ ଖାଉନାହିଁ।",
+  "Person": "ବ୍ୟକ୍ତି",
+  "Search": "ଖୋଜନ୍ତୁ",
+  "Settings history": "ସେଟିଂସ ଇତିହାସ",
+  "What": "କ'ଣ",
+  "Who": "କିଏ",
+  "record, value or reason": "ରେକର୍ଡ, ମୂଲ୍ୟ ବା କାରଣ"
 };
 export default or;

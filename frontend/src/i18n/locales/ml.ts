@@ -1093,6 +1093,22 @@ const ml: Table = {
   "returned {qty} MT": "{qty} MT തിരികെ",
   "₹ per quintal": "ക്വിന്റലിന് ₹",
   "Unloading is checked against the gate, loading against the bags dispatched that day": "ഇറക്കൽ ഗേറ്റുമായും കയറ്റൽ അന്ന് അയച്ച ചാക്കുകളുമായും ഒത്തുനോക്കും",
-  "Why are more bags claimed than were recorded?": "രേഖപ്പെടുത്തിയതിനെക്കാൾ കൂടുതൽ ചാക്കുകൾ എന്തുകൊണ്ട്?"
+  "Why are more bags claimed than were recorded?": "രേഖപ്പെടുത്തിയതിനെക്കാൾ കൂടുതൽ ചാക്കുകൾ എന്തുകൊണ്ട്?",
+  "All activity": "എല്ലാ പ്രവർത്തനങ്ങളും",
+  "All": "എല്ലാം",
+  "Audit chain broken at entry {seq}: an entry was changed or removed. Report this to the platform team.": "ഓഡിറ്റ് ശൃംഖല എൻട്രി {seq}-ൽ മുറിഞ്ഞു: ഒരു എൻട്രി മാറ്റുകയോ നീക്കുകയോ ചെയ്തു. പ്ലാറ്റ്‌ഫോം ടീമിനെ അറിയിക്കുക.",
+  "Audit chain verified: {n} entries, none changed or removed.": "ഓഡിറ്റ് ശൃംഖല പരിശോധിച്ചു: {n} എൻട്രികൾ, ഒന്നും മാറ്റുകയോ നീക്കുകയോ ചെയ്തിട്ടില്ല.",
+  "Audit log": "ഓഡിറ്റ് ലോഗ്",
+  "Change": "മാറ്റം",
+  "Download CSV": "CSV ഡൗൺലോഡ്",
+  "Every change, who made it and why. Entries are chained, so a changed or removed entry shows here.": "ഓരോ മാറ്റവും, ആര് ചെയ്തു, എന്തിന്. എൻട്രികൾ ശൃംഖലയാണ്; മാറ്റിയതോ നീക്കിയതോ ആയ എൻട്രി ഇവിടെ കാണും.",
+  "Load more": "കൂടുതൽ കാണിക്കുക",
+  "Nothing matches.": "ഒന്നും പൊരുത്തപ്പെടുന്നില്ല.",
+  "Person": "വ്യക്തി",
+  "Search": "തിരയുക",
+  "Settings history": "ക്രമീകരണ ചരിത്രം",
+  "What": "എന്ത്",
+  "Who": "ആര്",
+  "record, value or reason": "റെക്കോർഡ്, മൂല്യം അല്ലെങ്കിൽ കാരണം"
 };
 export default ml;

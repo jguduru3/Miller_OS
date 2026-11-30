@@ -1093,6 +1093,22 @@ const ta: Table = {
   "returned {qty} MT": "{qty} MT திரும்பியது",
   "₹ per quintal": "குவிண்டாலுக்கு ₹",
   "Unloading is checked against the gate, loading against the bags dispatched that day": "இறக்குதல் வாயிலுடனும், ஏற்றுதல் அன்று அனுப்பிய மூட்டைகளுடனும் சரிபார்க்கப்படும்",
-  "Why are more bags claimed than were recorded?": "பதிவானதை விட அதிக மூட்டைகள் ஏன்?"
+  "Why are more bags claimed than were recorded?": "பதிவானதை விட அதிக மூட்டைகள் ஏன்?",
+  "All activity": "அனைத்து செயல்பாடுகள்",
+  "All": "அனைத்தும்",
+  "Audit chain broken at entry {seq}: an entry was changed or removed. Report this to the platform team.": "தணிக்கைச் சங்கிலி பதிவு {seq} இல் உடைந்தது: ஒரு பதிவு மாற்றப்பட்டது அல்லது நீக்கப்பட்டது. தளக் குழுவிடம் தெரிவிக்கவும்.",
+  "Audit chain verified: {n} entries, none changed or removed.": "தணிக்கைச் சங்கிலி சரிபார்க்கப்பட்டது: {n} பதிவுகள், எதுவும் மாற்றப்படவோ நீக்கப்படவோ இல்லை.",
+  "Audit log": "தணிக்கைப் பதிவு",
+  "Change": "மாற்றம்",
+  "Download CSV": "CSV பதிவிறக்கம்",
+  "Every change, who made it and why. Entries are chained, so a changed or removed entry shows here.": "ஒவ்வொரு மாற்றமும், யார் செய்தார், ஏன். பதிவுகள் சங்கிலியாக உள்ளன; மாற்றப்பட்ட அல்லது நீக்கப்பட்ட பதிவு இங்கே தெரியும்.",
+  "Load more": "மேலும் காட்டு",
+  "Nothing matches.": "எதுவும் பொருந்தவில்லை.",
+  "Person": "நபர்",
+  "Search": "தேடு",
+  "Settings history": "அமைப்புகள் வரலாறு",
+  "What": "என்ன",
+  "Who": "யார்",
+  "record, value or reason": "பதிவு, மதிப்பு அல்லது காரணம்"
 };
 export default ta;

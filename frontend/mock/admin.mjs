@@ -96,7 +96,9 @@ export function adminRoute({ p, m, url, body, ctx, mill, rule, need, Problem }) 
     if (s.sensitive) rule((body.reason ?? '').trim().length >= 10, `Give the reason for changing "${s.label}" (at least 10 characters)`);
     if (s.group === 'purchase') { const cur = (k, d) => (k === s.key ? value : mill.settings.purchase?.[k]?.value ?? d);
       const std = cur('moistureStandardPct', 17), rej = cur('moistureRejectPct', 21); rule(rej > std, `Moisture reject level (${rej}%) must be above the deduction standard (${std}%)`); }
+    const before = mill.settings[s.group]?.[s.key]?.value;
     (mill.settings[s.group] ??= {})[s.key] = { value, by: ctx.user, at: new Date().toISOString() };
+    mill.audit?.(ctx.user, `admin.setting.${s.group}.${s.key}`, s.label, before === undefined ? `${s.default} (default)` : String(before), String(value), body.reason?.trim() || null);
     if (s.group === 'compliance') mill.complianceMode = value;
     return { group: s.group, key: s.key, value };
   }

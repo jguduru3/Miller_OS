@@ -1093,6 +1093,22 @@ const gu: Table = {
   "returned {qty} MT": "{qty} MT પરત",
   "₹ per quintal": "ક્વિન્ટલ દીઠ ₹",
   "Unloading is checked against the gate, loading against the bags dispatched that day": "ઉતારાઈ ગેટ સાથે, ચડાવવું તે દિવસે મોકલેલી ગૂણો સાથે મેળવાય છે",
-  "Why are more bags claimed than were recorded?": "નોંધ કરતાં વધુ ગૂણો કેમ?"
+  "Why are more bags claimed than were recorded?": "નોંધ કરતાં વધુ ગૂણો કેમ?",
+  "All activity": "બધી પ્રવૃત્તિ",
+  "All": "બધા",
+  "Audit chain broken at entry {seq}: an entry was changed or removed. Report this to the platform team.": "ઓડિટ સાંકળ એન્ટ્રી {seq} પર તૂટી: કોઈ એન્ટ્રી બદલાઈ અથવા દૂર થઈ. પ્લેટફોર્મ ટીમને જણાવો.",
+  "Audit chain verified: {n} entries, none changed or removed.": "ઓડિટ સાંકળ ચકાસી: {n} એન્ટ્રી, કોઈ બદલાઈ કે દૂર થઈ નથી.",
+  "Audit log": "ઓડિટ લૉગ",
+  "Change": "ફેરફાર",
+  "Download CSV": "CSV ડાઉનલોડ",
+  "Every change, who made it and why. Entries are chained, so a changed or removed entry shows here.": "દરેક ફેરફાર, કોણે કર્યો અને શા માટે. એન્ટ્રી સાંકળમાં છે, તેથી બદલાયેલી કે દૂર કરેલી એન્ટ્રી અહીં દેખાય છે.",
+  "Load more": "વધુ બતાવો",
+  "Nothing matches.": "કંઈ મેળ ખાતું નથી.",
+  "Person": "વ્યક્તિ",
+  "Search": "શોધો",
+  "Settings history": "સેટિંગ્સ ઇતિહાસ",
+  "What": "શું",
+  "Who": "કોણે",
+  "record, value or reason": "રેકોર્ડ, મૂલ્ય કે કારણ"
 };
 export default gu;

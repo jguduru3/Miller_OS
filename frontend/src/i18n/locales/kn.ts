@@ -1093,6 +1093,22 @@ const kn: Table = {
   "returned {qty} MT": "{qty} MT ಹಿಂತಿರುಗಿದೆ",
   "₹ per quintal": "ಕ್ವಿಂಟಾಲ್‌ಗೆ ₹",
   "Unloading is checked against the gate, loading against the bags dispatched that day": "ಇಳಿಸುವಿಕೆಯನ್ನು ಗೇಟ್‌ನೊಂದಿಗೆ, ಲೋಡಿಂಗ್ ಅನ್ನು ಆ ದಿನ ಕಳುಹಿಸಿದ ಚೀಲಗಳೊಂದಿಗೆ ತಾಳೆ ಮಾಡಲಾಗುತ್ತದೆ",
-  "Why are more bags claimed than were recorded?": "ದಾಖಲಾದದ್ದಕ್ಕಿಂತ ಹೆಚ್ಚು ಚೀಲಗಳು ಏಕೆ?"
+  "Why are more bags claimed than were recorded?": "ದಾಖಲಾದದ್ದಕ್ಕಿಂತ ಹೆಚ್ಚು ಚೀಲಗಳು ಏಕೆ?",
+  "All activity": "ಎಲ್ಲಾ ಚಟುವಟಿಕೆ",
+  "All": "ಎಲ್ಲಾ",
+  "Audit chain broken at entry {seq}: an entry was changed or removed. Report this to the platform team.": "ಲೆಕ್ಕಪರಿಶೋಧನಾ ಸರಪಳಿ ನಮೂದು {seq} ರಲ್ಲಿ ಮುರಿದಿದೆ: ಒಂದು ನಮೂದನ್ನು ಬದಲಿಸಲಾಗಿದೆ ಅಥವಾ ತೆಗೆದುಹಾಕಲಾಗಿದೆ. ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ತಂಡಕ್ಕೆ ತಿಳಿಸಿ.",
+  "Audit chain verified: {n} entries, none changed or removed.": "ಲೆಕ್ಕಪರಿಶೋಧನಾ ಸರಪಳಿ ಪರಿಶೀಲಿಸಲಾಗಿದೆ: {n} ನಮೂದುಗಳು, ಯಾವುದೂ ಬದಲಾಗಿಲ್ಲ ಅಥವಾ ತೆಗೆದುಹಾಕಲಾಗಿಲ್ಲ.",
+  "Audit log": "ಲೆಕ್ಕಪರಿಶೋಧನಾ ದಾಖಲೆ",
+  "Change": "ಬದಲಾವಣೆ",
+  "Download CSV": "CSV ಡೌನ್‌ಲೋಡ್",
+  "Every change, who made it and why. Entries are chained, so a changed or removed entry shows here.": "ಪ್ರತಿ ಬದಲಾವಣೆ, ಯಾರು ಮಾಡಿದರು ಮತ್ತು ಏಕೆ. ನಮೂದುಗಳು ಸರಪಳಿಯಾಗಿವೆ; ಬದಲಿಸಿದ ಅಥವಾ ತೆಗೆದ ನಮೂದು ಇಲ್ಲಿ ಕಾಣುತ್ತದೆ.",
+  "Load more": "ಇನ್ನಷ್ಟು ತೋರಿಸಿ",
+  "Nothing matches.": "ಯಾವುದೂ ಹೊಂದುತ್ತಿಲ್ಲ.",
+  "Person": "ವ್ಯಕ್ತಿ",
+  "Search": "ಹುಡುಕಿ",
+  "Settings history": "ಸೆಟ್ಟಿಂಗ್‌ಗಳ ಇತಿಹಾಸ",
+  "What": "ಏನು",
+  "Who": "ಯಾರು",
+  "record, value or reason": "ದಾಖಲೆ, ಮೌಲ್ಯ ಅಥವಾ ಕಾರಣ"
 };
 export default kn;

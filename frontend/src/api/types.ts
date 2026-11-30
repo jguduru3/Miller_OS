@@ -133,3 +133,6 @@ export interface NoteInvoiceLine { lineId: number; item: string; qtyMt: number; 
 export interface NoteInvoice { dispatchId: string; invoiceNo: string; invoiceDate: string; customer: string; total: number; creditNoteDeadline: string; lines: NoteInvoiceLine[] }
 export interface SalesNote { id: string; kind: 'CREDIT' | 'DEBIT'; reasonCode: string; reason: string; status: 'REQUESTED' | 'ISSUED' | 'REJECTED'; noteNo: string | null; noteDate: string | null;
   invoiceNo: string; customer: string; taxable: number; total: number; returnLocation: string | null; requestedBy: string; decidedBy: string | null; decisionReason: string | null; applied: number }
+export interface AuditEntry { seq: number; at: string; actor: string; action: string; reference: string | null; before: string | null; after: string | null; reason: string | null }
+export interface AuditPage { entries: AuditEntry[]; nextBeforeSeq: number | null }
+export interface AuditVerify { verified: boolean; entries: number; brokenAt: number | null }

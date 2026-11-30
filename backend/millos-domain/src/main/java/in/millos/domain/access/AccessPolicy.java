@@ -30,7 +30,7 @@ public final class AccessPolicy {
     p.grant("WEIGHBRIDGE_OPERATOR", Module.GATE, EnumSet.of(Action.VIEW, Action.CREATE));
     p.grant("GATE_WATCHMAN", Module.GATE, EnumSet.of(Action.VIEW, Action.CREATE));
     p.grant("ACCOUNTANT", Module.ACCOUNTS, work); p.grant("ACCOUNTANT", Module.PURCHASE, read); p.grant("ACCOUNTANT", Module.SALES, read); p.grant("ACCOUNTANT", Module.REPORTS, read); p.grant("ACCOUNTANT", Module.LABOUR, work);
-    p.grant("CA", Module.ACCOUNTS, read); p.grant("CA", Module.REPORTS, read);
+    p.grant("CA", Module.ACCOUNTS, read); p.grant("CA", Module.REPORTS, read); p.grant("CA", Module.AUDIT, read);
     p.grant("MAINTENANCE", Module.MAINTENANCE, work); p.grant("MAINTENANCE", Module.ENERGY, work);
     p.grant("SALES", Module.SALES, work); p.grant("SALES", Module.INVENTORY, read);
     p.grant("PLATFORM_ADMIN", Module.PLATFORM, all);

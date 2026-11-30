@@ -1093,6 +1093,22 @@ const te: Table = {
   "returned {qty} MT": "{qty} MT వాపసు",
   "₹ per quintal": "క్వింటాల్‌కు ₹",
   "Unloading is checked against the gate, loading against the bags dispatched that day": "అన్‌లోడింగ్ గేట్‌తో, లోడింగ్ ఆ రోజు పంపిన బస్తాలతో సరిచూస్తారు",
-  "Why are more bags claimed than were recorded?": "నమోదు కంటే ఎక్కువ బస్తాలు ఎందుకు?"
+  "Why are more bags claimed than were recorded?": "నమోదు కంటే ఎక్కువ బస్తాలు ఎందుకు?",
+  "All activity": "అన్ని కార్యకలాపాలు",
+  "All": "అన్నీ",
+  "Audit chain broken at entry {seq}: an entry was changed or removed. Report this to the platform team.": "ఆడిట్ గొలుసు నమోదు {seq} వద్ద తెగింది: ఒక నమోదు మార్చబడింది లేదా తొలగించబడింది. ప్లాట్‌ఫామ్ బృందానికి తెలియజేయండి.",
+  "Audit chain verified: {n} entries, none changed or removed.": "ఆడిట్ గొలుసు ధృవీకరించబడింది: {n} నమోదులు, ఏదీ మార్చబడలేదు లేదా తొలగించబడలేదు.",
+  "Audit log": "ఆడిట్ లాగ్",
+  "Change": "మార్పు",
+  "Download CSV": "CSV డౌన్‌లోడ్",
+  "Every change, who made it and why. Entries are chained, so a changed or removed entry shows here.": "ప్రతి మార్పు, ఎవరు చేశారు, ఎందుకు. నమోదులు గొలుసుగా ఉంటాయి, కాబట్టి మార్చిన లేదా తొలగించిన నమోదు ఇక్కడ కనిపిస్తుంది.",
+  "Load more": "మరిన్ని చూపు",
+  "Nothing matches.": "ఏదీ సరిపోలలేదు.",
+  "Person": "వ్యక్తి",
+  "Search": "వెతకండి",
+  "Settings history": "సెట్టింగ్‌ల చరిత్ర",
+  "What": "ఏమిటి",
+  "Who": "ఎవరు",
+  "record, value or reason": "రికార్డు, విలువ లేదా కారణం"
 };
 export default te;

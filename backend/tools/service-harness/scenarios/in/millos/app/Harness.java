@@ -99,6 +99,7 @@ public final class Harness {
     if (only.isEmpty() || only.contains("admin")) scenario("admin", in.millos.app.admin.AdminScenario::run);
     if (only.isEmpty() || only.contains("ops")) scenario("ops", in.millos.app.ops.OpsScenario::run);
     if (only.isEmpty() || only.contains("web")) scenario("web", in.millos.app.web.ErrorMappingScenario::run);
+    if (only.isEmpty() || only.contains("audit")) scenario("audit", in.millos.app.audit.AuditScenario::run);
     System.out.println("\nService scenarios: " + (pass + fail) + "  passed: " + pass + "  failed: " + fail);
     System.exit(fail == 0 ? 0 : 1);
   }

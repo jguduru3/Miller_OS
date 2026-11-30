@@ -1093,6 +1093,22 @@ const hi: Table = {
   "returned {qty} MT": "{qty} MT वापस",
   "₹ per quintal": "₹ प्रति क्विंटल",
   "Unloading is checked against the gate, loading against the bags dispatched that day": "उतराई गेट से, लदाई उस दिन भेजी गई बोरियों से मिलाई जाती है",
-  "Why are more bags claimed than were recorded?": "दर्ज से अधिक बोरियाँ क्यों दावा की गईं?"
+  "Why are more bags claimed than were recorded?": "दर्ज से अधिक बोरियाँ क्यों दावा की गईं?",
+  "All activity": "सारी गतिविधि",
+  "All": "सभी",
+  "Audit chain broken at entry {seq}: an entry was changed or removed. Report this to the platform team.": "ऑडिट शृंखला प्रविष्टि {seq} पर टूटी: कोई प्रविष्टि बदली या हटाई गई। प्लेटफ़ॉर्म टीम को बताएँ।",
+  "Audit chain verified: {n} entries, none changed or removed.": "ऑडिट शृंखला सत्यापित: {n} प्रविष्टियाँ, कोई बदली या हटाई नहीं गई।",
+  "Audit log": "ऑडिट लॉग",
+  "Change": "बदलाव",
+  "Download CSV": "CSV डाउनलोड",
+  "Every change, who made it and why. Entries are chained, so a changed or removed entry shows here.": "हर बदलाव, किसने किया और क्यों। प्रविष्टियाँ शृंखलाबद्ध हैं, इसलिए बदली या हटाई गई प्रविष्टि यहाँ दिखती है।",
+  "Load more": "और देखें",
+  "Nothing matches.": "कुछ मेल नहीं खाता।",
+  "Person": "व्यक्ति",
+  "Search": "खोजें",
+  "Settings history": "सेटिंग्स इतिहास",
+  "What": "क्या",
+  "Who": "किसने",
+  "record, value or reason": "रिकॉर्ड, मान या कारण"
 };
 export default hi;
