@@ -22,7 +22,8 @@ public class SecurityConfig {
   public static final String ROLES_CLAIM = "millos_roles";
 
   @Bean
-  SecurityFilterChain api(HttpSecurity http, @org.springframework.beans.factory.annotation.Qualifier("platformJdbc") org.springframework.jdbc.core.simple.JdbcClient platform) throws Exception {
+  SecurityFilterChain api(HttpSecurity http, @org.springframework.beans.factory.annotation.Qualifier("platformJdbc") org.springframework.jdbc.core.simple.JdbcClient platform,
+                         JwtAuthenticationConverter jwtConverter) throws Exception {
     TenantResolutionFilter tenants = new TenantResolutionFilter();
     http.csrf(c -> c.disable())
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -32,7 +33,7 @@ public class SecurityConfig {
             .requestMatchers("/platform/**").hasRole("PLATFORM_ADMIN")
             .requestMatchers("/actuator/prometheus").hasRole("PLATFORM_ADMIN") // metrics span all mills
             .anyRequest().authenticated())
-        .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwtConverter())))
+        .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwtConverter)))
         .addFilterAfter(tenants, BearerTokenAuthenticationFilter.class)
         .addFilterAfter(new in.millos.app.tenancy.TenantStatusFilter(platform), TenantResolutionFilter.class);
     return http.build();

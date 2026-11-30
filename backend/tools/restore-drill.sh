@@ -11,18 +11,27 @@ MODE="${1:?--from-db NAME or --dump FILE}"; SRC="${2:?name or file}"; PORT="${3:
 HERE="$(cd "$(dirname "$0")" && pwd)"; MIG="$HERE/../millos-app/src/main/resources/db/migration"
 P=(psql -h localhost -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -X)
 DRILL=millos_restore_drill; WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
-fail() { echo "RESTORE DRILL FAILED: $*"; exit 1; }
+fail() {
+  echo "RESTORE DRILL FAILED: $*"
+  # In GitHub Actions, also as an annotation: readable on the job page without signing in.
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    msg="$*"; [ -s "${WORK:-/nonexistent}/err.txt" ] && msg="$msg | $(tail -c 600 "$WORK/err.txt")"
+    echo "::error title=Restore drill::$(printf '%s' "$msg" | tr '\n' ' ' | cut -c1-900)"
+  fi
+  exit 1
+}
 start=$(date +%s)
 
 if [ "$MODE" = "--from-db" ]; then
-  pg_dump -h localhost -p "$PORT" -U postgres -Fc -f "$WORK/source.dump" "$SRC" || fail "could not dump $SRC"
+  echo "  pg_dump $(pg_dump --version | awk '{print $NF}'), server $("${P[@]}" -d postgres -Atc 'show server_version')"
+  pg_dump -h localhost -p "$PORT" -U postgres -Fc -f "$WORK/source.dump" "$SRC" 2>"$WORK/err.txt" || fail "could not dump $SRC"
   DUMP="$WORK/source.dump"; echo "  dumped $SRC ($(du -h "$DUMP" | cut -f1))"
 else DUMP="$SRC"; [ -f "$DUMP" ] || fail "no such file $DUMP"; fi
 
 "${P[@]}" -d postgres -c "drop database if exists $DRILL" -c "create database $DRILL" >/dev/null
 case "$DUMP" in
-  *.sql) "${P[@]}" -d "$DRILL" -f "$DUMP" >/dev/null || fail "restoring the SQL export failed" ;;
-  *)     pg_restore -h localhost -p "$PORT" -U postgres -d "$DRILL" --no-owner --exit-on-error "$DUMP" || fail "pg_restore failed" ;;
+  *.sql) "${P[@]}" -d "$DRILL" -f "$DUMP" >/dev/null 2>"$WORK/err.txt" || fail "restoring the SQL export failed" ;;
+  *)     pg_restore -h localhost -p "$PORT" -U postgres -d "$DRILL" --no-owner --exit-on-error "$DUMP" 2>"$WORK/err.txt" || fail "pg_restore failed" ;;
 esac
 restored=$(date +%s); echo "  restored in $((restored - start)) s"
 
