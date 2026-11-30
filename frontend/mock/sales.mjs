@@ -33,7 +33,9 @@ export function seedSales(mill) {
 
 export function salesRoute({ p, m, body, ctx, mill, rule, need, Problem }) {
   let r;
-  const owed = (cid) => mill.dispatches.filter((d) => d.customerId === cid).reduce((a, d) => a + d.total, 0);
+  // Invoiced (with debit notes) less issued credit notes; receipts are taken off where the accounts module counts them.
+  const owed = (cid) => mill.dispatches.filter((d) => d.customerId === cid).reduce((a, d) => a + d.total, 0)
+    + (mill.notes ?? []).filter((n) => n.customerId === cid && n.status === 'ISSUED').reduce((a, n) => a + (n.kind === 'DEBIT' ? n.total : -n.total), 0);
   const totals = (lines, pos) => {
     const inter = pos !== mill.stateCode; let taxable = 0, cgst = 0, sgst = 0, igst = 0;
     for (const l of lines) { const t = r2(l.qtyMt * 10 * l.ratePerQtl); taxable += t; if (inter) igst += r2(t * l.gstPct / 100); else { const h = r2(t * l.gstPct / 200); cgst += h; sgst += h; } }

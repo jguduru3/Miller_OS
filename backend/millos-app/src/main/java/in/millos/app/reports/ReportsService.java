@@ -128,6 +128,10 @@ public class ReportsService {
     out.add(new Alert("ENERGY_UNUSUAL_DAY", Alert.Severity.MEDIUM, unusual, null, "energy"));
     out.add(new Alert("ENERGY_METERS_NOT_READ", Alert.Severity.LOW, ((List<?>) en.get("metersNotRead")).size(), null, "energy"));
 
+    // Credit and debit notes asked for and waiting for the owner or mill manager.
+    Map<String, Object> notes = jdbc.sql("select count(*) as c, coalesce(sum(total) filter (where kind = 'CREDIT'), 0) as a from sales_note where plant_id = ? and status = 'REQUESTED'").param(plantId).query().singleRow();
+    out.add(new Alert("NOTES_TO_APPROVE", Alert.Severity.MEDIUM, num(notes.get("c")), dec(notes.get("a")), "notes"));
+
     // Labour: wage sheets prepared and waiting for the owner's approval (workers are waiting for their pay).
     Map<String, Object> drafts = jdbc.sql("select count(*) as c, coalesce(sum(net), 0) as a from wage_sheet where plant_id = ? and status = 'DRAFT'").param(plantId).query().singleRow();
     out.add(new Alert("WAGE_SHEETS_TO_APPROVE", Alert.Severity.MEDIUM, num(drafts.get("c")), dec(drafts.get("a")), "labour"));

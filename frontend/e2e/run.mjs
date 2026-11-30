@@ -551,6 +551,24 @@ try {
   await page.screenshot({ path: `${OUT}/23-gst.png`, fullPage: false });
   step('last month: 3B taxable ₹14,34,000 and exempt ₹1,90,000; Bengaluru walk-in in B2C large; JSON with 2 B2B buyers; GSTR-1 recorded once');
 
+  // Credit and debit notes: the owner issues a note sales asked for; raises a 2 MT return on an inter-state invoice
+  // (₹80,000 + 5% IGST = ₹84,000); and cannot issue a note the owner asked for.
+  await page.goto(BASE + '/notes');
+  await page.locator('tr', { hasText: 'Bran moisture above contract' }).getByRole('button', { name: 'Issue', exact: true }).click();
+  await page.getByText(/Issued U1\/\d{2}-\d{2}\/C00001/).first().waitFor();
+  const konkan = await page.getByLabel('Invoice', { exact: true }).locator('option', { hasText: 'Konkan Foods' }).first().getAttribute('value');
+  await page.getByLabel('Invoice', { exact: true }).selectOption(konkan);
+  await page.getByLabel('For', { exact: true }).selectOption('RETURN');
+  await page.getByLabel('Returned goods go into').selectOption({ index: 1 });
+  await page.getByLabel('Quantity on RICE-HEAD-1121').fill('2');
+  await page.getByLabel('Reason, printed on the note').fill('Two MT returned: bags torn in transit');
+  await page.getByRole('button', { name: 'Send for approval' }).click();
+  await page.getByText('Note for ₹84,000.00 sent for approval').first().waitFor();
+  await page.locator('tr', { hasText: 'bags torn in transit' }).getByRole('button', { name: 'Issue', exact: true }).click();
+  await page.getByText(/approved by someone other than who asked for it/).first().waitFor();
+  await page.screenshot({ path: `${OUT}/24-notes.png`, fullPage: false });
+  step('owner issued the quality allowance sales asked for; 2 MT return on Konkan Foods sent for approval (₹84,000); owner cannot issue their own');
+
   await page.goto(BASE + '/weighbridges');
   await page.getByLabel('Weighbridge code').fill('WB-2');
   await page.getByRole('button', { name: 'Register weighbridge' }).click();

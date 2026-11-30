@@ -79,6 +79,7 @@ public class ApiExceptionHandler {
     if (cause.contains("a decided count is final")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "This count has already been decided");
     if (cause.contains("sales_order_line_not_over")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "That is more than remains on the order");
     if (cause.contains("dispatch_eway_required")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "An e-way bill is required above ₹50,000");
+    if (cause.contains("no note can be dated in that month")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "GSTR-1 for this month is filed; no note can be dated in it");
     if (cause.contains("no invoice can be dated in that month")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "GSTR-1 for this month is filed; no invoice can be dated in it");
     if (cause.contains("breakdown_one_open_per_machine")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "This machine already has an open breakdown");
     if (cause.contains("gate_token_cmr_agreement")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "A CMR truck needs its CMR agreement, and only a CMR truck carries one");

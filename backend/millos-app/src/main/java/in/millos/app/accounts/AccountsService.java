@@ -229,7 +229,7 @@ public class AccountsService {
 
   // ---------------------------------------------------------------- day book and Tally
 
-  /** Every money document of a day: invoices, purchase bills, receipts, payments made. */
+  /** Every money document of a day: invoices, purchase bills, receipts, payments made, credit and debit notes. */
   @Transactional(readOnly = true)
   public List<Map<String, Object>> dayBook(UUID plantId, LocalDate day) {
     return jdbc.sql("""
@@ -245,10 +245,14 @@ public class AccountsService {
           union all
           select 'Payment', py.payment_no, py.payee_name, py.amount, py.decided_at, coalesce(py.decided_by, py.requested_by)
             from payment py where py.plant_id = ? and py.status = 'PAID' and py.paid_on = ?
-        ) x order by at""").params(plantId, Date.valueOf(day), plantId, Date.valueOf(day), plantId, Date.valueOf(day), plantId, Date.valueOf(day)).query().listOfRows();
+          union all
+          select case n.kind when 'CREDIT' then 'Credit note' else 'Debit note' end, n.note_no, p.name, n.total, n.decided_at, n.decided_by
+            from sales_note n join dispatch d on d.id = n.dispatch_id join sales_order o on o.id = d.order_id join party p on p.id = o.customer_id
+            where n.plant_id = ? and n.status = 'ISSUED' and n.note_date = ?
+        ) x order by at""").params(plantId, Date.valueOf(day), plantId, Date.valueOf(day), plantId, Date.valueOf(day), plantId, Date.valueOf(day), plantId, Date.valueOf(day)).query().listOfRows();
   }
 
-  /** Tally import file for a period: sales, purchases, receipts and payments as balanced vouchers. */
+  /** Tally import file for a period: sales, purchases, receipts, payments, credit and debit notes as balanced vouchers. */
   @Transactional(readOnly = true)
   public String tallyExport(UUID plantId, LocalDate from, LocalDate to) {
     if (from == null || to == null || from.isAfter(to)) throw new AccountsRuleViolation("Choose a period: from date on or before to date");
@@ -296,6 +300,28 @@ public class AccountsService {
       vs.add(new TallyVoucher("Payment", (String) py.get("payment_no"), ((Date) py.get("paid_on")).toLocalDate(), (String) py.get("payee_name"),
           py.get("mode") + (py.get("reference") == null ? "" : " " + py.get("reference")))
           .debit((String) py.get("payee_name"), (BigDecimal) py.get("amount")).credit("CASH".equals(py.get("mode")) ? "Cash" : "Bank", (BigDecimal) py.get("amount")));
+    for (Map<String, Object> n : jdbc.sql("""
+        select n.id, n.kind, n.note_no, n.note_date, n.reason, p.name as party, n.cgst, n.sgst, n.igst, n.total, d.invoice_no
+        from sales_note n join dispatch d on d.id = n.dispatch_id join sales_order o on o.id = d.order_id join party p on p.id = o.customer_id
+        where n.plant_id = ? and n.status = 'ISSUED' and n.note_date between ? and ? order by n.note_date, n.note_no""").params(plantId, Date.valueOf(from), Date.valueOf(to)).query().listOfRows()) {
+      boolean credit = "CREDIT".equals(n.get("kind"));
+      TallyVoucher v = new TallyVoucher(credit ? "Credit Note" : "Debit Note", (String) n.get("note_no"), ((Date) n.get("note_date")).toLocalDate(), (String) n.get("party"),
+          "Against " + n.get("invoice_no") + ": " + n.get("reason"));
+      Map<String, BigDecimal> byLedger = new TreeMap<>();
+      for (Map<String, Object> l : jdbc.sql("select item, gst_pct, taxable from sales_note_line where note_id = ?").param(n.get("id")).query().listOfRows())
+        byLedger.merge("Sales " + ("1006".equals(Gst.hsnFor((String) l.get("item"))) ? "Rice" : "By-products") + " @" + ((BigDecimal) l.get("gst_pct")).stripTrailingZeros().toPlainString() + "%",
+            (BigDecimal) l.get("taxable"), BigDecimal::add);
+      if (credit) {
+        v.credit((String) n.get("party"), (BigDecimal) n.get("total"));
+        byLedger.forEach(v::debit);
+        v.debit("Output CGST", (BigDecimal) n.get("cgst")).debit("Output SGST", (BigDecimal) n.get("sgst")).debit("Output IGST", (BigDecimal) n.get("igst"));
+      } else {
+        v.debit((String) n.get("party"), (BigDecimal) n.get("total"));
+        byLedger.forEach(v::credit);
+        v.credit("Output CGST", (BigDecimal) n.get("cgst")).credit("Output SGST", (BigDecimal) n.get("sgst")).credit("Output IGST", (BigDecimal) n.get("igst"));
+      }
+      vs.add(v);
+    }
     String company = jdbc.sql("select name from tenant where id = current_tenant()").query(String.class).single();
     return TallyVoucher.envelope(company, vs);
   }
@@ -311,18 +337,26 @@ public class AccountsService {
         select rc.id, rc.amount - coalesce((select sum(a.amount) from receipt_allocation a where a.receipt_id = rc.id), 0) as unapplied
         from receipt rc where rc.party_id = ? and not exists (select 1 from receipt_cancellation c where c.receipt_id = rc.id)
         order by rc.received_on, rc.receipt_no""").param(customerId).query().listOfRows();
-    for (Map<String, Object> c : credits) {
-      BigDecimal left = (BigDecimal) c.get("unapplied");
-      if (left.signum() <= 0) continue;
-      List<Map<String, Object>> open = jdbc.sql("select dispatch_id, invoice_no, total - settled as due from invoice_balance where customer_id = ? and total - settled > 0 order by invoice_date, invoice_no")
-          .param(customerId).query().listOfRows();
-      if (open.isEmpty()) return;
-      Map<String, UUID> byNo = new LinkedHashMap<>();
-      List<Allocation.Open> docs = new ArrayList<>();
-      for (Map<String, Object> o : open) { byNo.put((String) o.get("invoice_no"), (UUID) o.get("dispatch_id")); docs.add(new Allocation.Open((String) o.get("invoice_no"), (BigDecimal) o.get("due"))); }
-      for (Allocation.Applied ap : Allocation.oldestFirst(left, docs).applied())
-        jdbc.sql("insert into receipt_allocation(tenant_id, receipt_id, dispatch_id, amount) values (current_tenant(), ?, ?, ?)").params(c.get("id"), byNo.get(ap.ref()), ap.amount()).update();
-    }
+    for (Map<String, Object> c : credits) applyCredit(jdbc, customerId, (BigDecimal) c.get("unapplied"),
+        "insert into receipt_allocation(tenant_id, receipt_id, dispatch_id, amount) values (current_tenant(), ?, ?, ?)", c.get("id"));
+    // What is left of issued credit notes is the customer's credit too, applied the same way.
+    for (Map<String, Object> c : jdbc.sql("""
+        select n.id, n.total - coalesce((select sum(a.amount) from credit_note_allocation a where a.note_id = n.id), 0) as unapplied
+        from sales_note n join dispatch d on d.id = n.dispatch_id join sales_order o on o.id = d.order_id
+        where o.customer_id = ? and n.kind = 'CREDIT' and n.status = 'ISSUED' order by n.note_date, n.note_no""").param(customerId).query().listOfRows())
+      applyCredit(jdbc, customerId, (BigDecimal) c.get("unapplied"),
+          "insert into credit_note_allocation(tenant_id, note_id, dispatch_id, amount) values (current_tenant(), ?, ?, ?)", c.get("id"));
+  }
+
+  private static void applyCredit(JdbcClient jdbc, UUID customerId, BigDecimal left, String insert, Object sourceId) {
+    if (left.signum() <= 0) return;
+    List<Map<String, Object>> open = jdbc.sql("select dispatch_id, invoice_no, total - settled as due from invoice_balance where customer_id = ? and total - settled > 0 order by invoice_date, invoice_no")
+        .param(customerId).query().listOfRows();
+    if (open.isEmpty()) return;
+    Map<String, UUID> byNo = new LinkedHashMap<>();
+    List<Allocation.Open> docs = new ArrayList<>();
+    for (Map<String, Object> o : open) { byNo.put((String) o.get("invoice_no"), (UUID) o.get("dispatch_id")); docs.add(new Allocation.Open((String) o.get("invoice_no"), (BigDecimal) o.get("due"))); }
+    for (Allocation.Applied ap : Allocation.oldestFirst(left, docs).applied()) jdbc.sql(insert).params(sourceId, byNo.get(ap.ref()), ap.amount()).update();
   }
 
   // ---------------------------------------------------------------- helpers

@@ -60,7 +60,21 @@ public class GstReturnsService {
         .query().listOfRows().forEach(r -> byId.put((UUID) r.get("id"), new Invoice((String) r.get("invoice_no"), ((Date) r.get("invoice_date")).toLocalDate(),
             (String) r.get("name"), (String) r.get("gstin"), (String) r.get("place_of_supply"), (BigDecimal) r.get("taxable"), (BigDecimal) r.get("cgst"),
             (BigDecimal) r.get("sgst"), (BigDecimal) r.get("igst"), (BigDecimal) r.get("total"), lines.getOrDefault((UUID) r.get("id"), List.of()))));
-    return GstReturns.build(period, (String) mill.get("gstin"), (String) mill.get("state_code"), new ArrayList<>(byId.values()));
+    Map<UUID, List<InvoiceLine>> noteLines = new LinkedHashMap<>();
+    jdbc.sql("""
+        select n.id, l.item, l.qty_mt, l.rate_per_qtl, l.gst_pct from sales_note n join sales_note_line l on l.note_id = n.id
+        where n.status = 'ISSUED' and n.note_date between ? and ? order by n.note_no, l.id""").params(Date.valueOf(period.atDay(1)), Date.valueOf(period.atEndOfMonth()))
+        .query().listOfRows().forEach(r -> noteLines.computeIfAbsent((UUID) r.get("id"), k -> new ArrayList<>())
+            .add(new InvoiceLine((String) r.get("item"), (BigDecimal) r.get("qty_mt"), (BigDecimal) r.get("rate_per_qtl"), (BigDecimal) r.get("gst_pct"))));
+    List<Note> notes = new ArrayList<>();
+    jdbc.sql("""
+        select n.id, n.note_no, n.kind, n.note_date, n.reason_code, n.total, p.name, p.gstin, o.place_of_supply, d.invoice_no, d.invoice_date, d.total as invoice_total
+        from sales_note n join dispatch d on d.id = n.dispatch_id join sales_order o on o.id = d.order_id join party p on p.id = o.customer_id
+        where n.status = 'ISSUED' and n.note_date between ? and ? order by n.note_no""").params(Date.valueOf(period.atDay(1)), Date.valueOf(period.atEndOfMonth()))
+        .query().listOfRows().forEach(r -> notes.add(new Note((String) r.get("note_no"), "CREDIT".equals(r.get("kind")) ? "C" : "D", ((Date) r.get("note_date")).toLocalDate(),
+            (String) r.get("name"), (String) r.get("gstin"), (String) r.get("place_of_supply"), (String) r.get("invoice_no"), ((Date) r.get("invoice_date")).toLocalDate(),
+            (BigDecimal) r.get("invoice_total"), "RETURN".equals(r.get("reason_code")), (BigDecimal) r.get("total"), noteLines.getOrDefault((UUID) r.get("id"), List.of()))));
+    return GstReturns.build(period, (String) mill.get("gstin"), (String) mill.get("state_code"), new ArrayList<>(byId.values()), notes);
   }
 
   @Transactional(readOnly = true)
@@ -92,6 +106,12 @@ public class GstReturnsService {
     List<Map<String, Object>> b2cl = new ArrayList<>();
     byPos.forEach((pos, invs) -> b2cl.add(Map.of("pos", pos, "inv", invs)));
     j.put("b2cl", b2cl);
+    Map<String, List<Map<String, Object>>> notesByCtin = new LinkedHashMap<>();
+    for (NoteRows n : r.cdnr()) notesByCtin.computeIfAbsent(n.customerGstin(), k -> new ArrayList<>()).add(note(n, true));
+    List<Map<String, Object>> cdnr = new ArrayList<>();
+    notesByCtin.forEach((ctin, nts) -> cdnr.add(Map.of("ctin", ctin, "nt", nts)));
+    j.put("cdnr", cdnr);
+    j.put("cdnur", r.cdnur().stream().map(n -> { Map<String, Object> m = note(n, false); m.put("typ", "B2CL"); return m; }).toList());
     j.put("b2cs", r.b2cs().stream().map(c -> { Map<String, Object> m = new LinkedHashMap<>();
       m.put("sply_ty", c.supplyType()); m.put("pos", c.placeOfSupply()); m.put("typ", "OE"); m.put("rt", c.rate()); m.put("txval", c.taxable());
       m.put("iamt", c.igst()); m.put("camt", c.cgst()); m.put("samt", c.sgst()); m.put("csamt", BigDecimal.ZERO); return m; }).toList());
@@ -103,11 +123,34 @@ public class GstReturnsService {
       m.put("txval", h.taxable()); m.put("iamt", h.igst()); m.put("camt", h.cgst()); m.put("samt", h.sgst()); m.put("csamt", BigDecimal.ZERO);
       (h.b2b() ? hsnB2b : hsnB2c).add(m); }
     j.put("hsn", Map.of("hsn_b2b", hsnB2b, "hsn_b2c", hsnB2c));
-    List<Map<String, Object>> docs = new ArrayList<>();
-    int k = 0;
-    for (DocSeries d : r.documents()) docs.add(Map.of("num", ++k, "from", d.from(), "to", d.to(), "totnum", d.issued() + d.missingNumbers(), "cancel", d.missingNumbers(), "net_issue", d.issued()));
-    j.put("doc_issue", Map.of("doc_det", List.of(Map.of("doc_num", 1, "docs", docs))));
+    // Documents issued: 1 invoices for outward supply, 4 debit notes, 5 credit notes.
+    List<Map<String, Object>> det = new ArrayList<>();
+    for (String kind : List.of("INVOICE", "DEBIT", "CREDIT")) {
+      List<Map<String, Object>> docsOfKind = new ArrayList<>();
+      int k = 0;
+      for (DocSeries d : r.documents()) if (d.kind().equals(kind))
+        docsOfKind.add(Map.of("num", ++k, "from", d.from(), "to", d.to(), "totnum", d.issued() + d.missingNumbers(), "cancel", d.missingNumbers(), "net_issue", d.issued()));
+      if (!docsOfKind.isEmpty()) det.add(Map.of("doc_num", "INVOICE".equals(kind) ? 1 : "DEBIT".equals(kind) ? 4 : 5, "docs", docsOfKind));
+    }
+    j.put("doc_issue", Map.of("doc_det", det));
     return j;
+  }
+
+  private static Map<String, Object> note(NoteRows n, boolean registered) {
+    Map<String, Object> m = new LinkedHashMap<>();
+    m.put("ntty", n.kind()); m.put("nt_num", n.noteNo()); m.put("nt_dt", n.date().format(PORTAL_DATE)); m.put("val", n.value()); m.put("pos", n.placeOfSupply());
+    if (registered) { m.put("rchrg", "N"); m.put("inv_typ", "R"); }
+    List<Map<String, Object>> itms = new ArrayList<>();
+    int c = 0;
+    for (RateRow r : n.rows()) {
+      Map<String, Object> det = new LinkedHashMap<>();
+      det.put("rt", r.rate()); det.put("txval", r.taxable()); det.put("iamt", r.igst());
+      if (registered) { det.put("camt", r.cgst()); det.put("samt", r.sgst()); }
+      det.put("csamt", BigDecimal.ZERO);
+      itms.add(Map.of("num", ++c, "itm_det", det));
+    }
+    m.put("itms", itms);
+    return m;
   }
 
   private static Map<String, Object> inv(InvoiceRows i, boolean b2b) {

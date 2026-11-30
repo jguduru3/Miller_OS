@@ -74,7 +74,7 @@ class GstReturnsTest {
     assertTrue(r.checks().stream().anyMatch(c -> c.level().equals("ERROR") && c.message().contains("not a valid GSTIN")));
     assertTrue(r.checks().stream().anyMatch(c -> c.level().equals("WARNING") && c.message().contains("differs from the buyer's GSTIN state")));
     assertTrue(r.checks().stream().anyMatch(c -> c.invoiceNo().equals("U1/26-27/00005") && c.message().contains("differ from its lines")));
-    assertTrue(r.checks().stream().anyMatch(c -> c.message().contains("2 invoice numbers are missing")), "00002 and 00003");
+    assertTrue(r.checks().stream().anyMatch(c -> c.message().contains("2 numbers are missing")), "00002 and 00003");
     assertEquals(2, r.documents().get(0).missingNumbers());
   }
 
@@ -94,5 +94,38 @@ class GstReturnsTest {
     assertThrows(GstReturnRuleViolation.class, () -> GstReturns.requireFiling("GSTR1", YearMonth.of(2026, 12), "AA3611260123456", dec5), "month not over");
     assertThrows(GstReturnRuleViolation.class, () -> GstReturns.requireFiling("GSTR1", NOV, "12345", dec5));
     assertThrows(GstReturnRuleViolation.class, () -> GstReturns.requireFiling("GSTR9", NOV, "AA3611260123456", dec5));
+  }
+
+  @Test
+  void creditAndDebitNotes() {
+    List<Invoice> invs = List.of(
+        inv("U1/26-27/00001", 3, "Sri Venkateswara Traders", "36AABCS1234K1Z5", "36", "RICE-HEAD-1121", "10", "4200", "5", null, null, null, null),
+        inv("U1/26-27/00002", 9, "Walk-in buyer", null, "29", "RICE-HEAD-1121", "3", "4200", "5", null, null, null, null),
+        inv("U1/26-27/00003", 12, "Local shop", null, "36", "RICE-BROKEN", "2", "2600", "5", null, null, null, null));
+    LocalDate d20 = LocalDate.of(2026, 11, 20);
+    List<Note> notes = List.of(
+        // 2 MT returned by the registered buyer: credit ₹84,000 + tax.
+        new Note("U1/26-27/C00001", "C", d20, "Sri Venkateswara Traders", "36AABCS1234K1Z5", "36", "U1/26-27/00001", LocalDate.of(2026, 11, 3), d("441000"), true, d("88200"),
+            List.of(new InvoiceLine("RICE-HEAD-1121", d("2"), d("4200"), d("5")))),
+        // ₹100 a quintal off the B2CL invoice: CDNUR.
+        new Note("U1/26-27/C00002", "C", d20, "Walk-in buyer", null, "29", "U1/26-27/00002", LocalDate.of(2026, 11, 9), d("132300"), false, d("3150"),
+            List.of(new InvoiceLine("RICE-HEAD-1121", d("3"), d("100"), d("5")))),
+        // ₹100 a quintal more on the local shop: netted into B2CS.
+        new Note("U1/26-27/D00001", "D", d20, "Local shop", null, "36", "U1/26-27/00003", LocalDate.of(2026, 11, 12), d("54600"), false, d("2100"),
+            List.of(new InvoiceLine("RICE-BROKEN", d("2"), d("100"), d("5")))));
+    Report r = GstReturns.build(NOV, MILL, "36", invs, notes);
+    assertEquals(1, r.cdnr().size());
+    assertEquals(d("84000.00"), r.cdnr().get(0).rows().get(0).taxable());
+    assertEquals(1, r.cdnur().size(), "credit on a B2CL invoice");
+    assertEquals(d("54000.00"), r.b2cs().get(0).taxable(), "52,000 + 2,000 debit");
+    // 3B: 4,20,000 + 1,26,000 + 52,000 - 84,000 - 3,000 + 2,000 = 5,13,000.
+    assertEquals(d("513000.00"), r.gstr3b().taxable());
+    assertEquals(d("6150.00"), r.gstr3b().igst(), "6,300 - 150");
+    assertEquals(d("123000.00"), r.gstr3b().interStateUnregisteredByState().get("29")[0]);
+    Hsn rice = r.hsn().stream().filter(h -> h.b2b() && h.hsn().equals("1006")).findFirst().orElseThrow();
+    assertEquals(d("8"), rice.qtyMt(), "10 MT less 2 returned");
+    assertEquals(3, r.documents().size(), "invoices, credit notes, debit notes");
+    assertEquals("CREDIT", r.documents().get(1).kind());
+    assertEquals(3, r.notes());
   }
 }

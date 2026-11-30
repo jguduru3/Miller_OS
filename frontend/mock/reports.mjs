@@ -50,6 +50,7 @@ function alerts(mill) {
     a('MACHINES_STOPPED', 'HIGH', (mill.breakdowns ?? []).filter((b) => !b.endedAt && b.severity === 'STOPPED').length, null, 'maintenance'),
     ...(() => { if (!mill.meters) return []; const y = new Date(Date.now() + 5.5 * 3600e3 - 864e5).toISOString().slice(0, 10); const e = energySummary(mill, y, y);
       return [a('ENERGY_UNUSUAL_DAY', 'MEDIUM', e.days.filter((d) => d.flags.some((f) => f !== 'NO_READING')).length, null, 'energy'), a('ENERGY_METERS_NOT_READ', 'LOW', e.metersNotRead.length, null, 'energy')]; })(),
+    a('NOTES_TO_APPROVE', 'MEDIUM', (mill.notes ?? []).filter((n) => n.status === 'REQUESTED').length, (mill.notes ?? []).filter((n) => n.status === 'REQUESTED' && n.kind === 'CREDIT').reduce((x, n) => x + n.total, 0), 'notes'),
     a('WAGE_SHEETS_TO_APPROVE', 'MEDIUM', (mill.wageSheets ?? []).filter((w) => w.status === 'DRAFT').length, (mill.wageSheets ?? []).filter((w) => w.status === 'DRAFT').reduce((x, w) => x + w.net, 0), 'labour'),
     a('CMR_RESULTS_PENDING', 'MEDIUM', (mill.cmrAcks ?? []).filter((k) => k.result === 'PENDING' && daysAgo(k.deliveredOn) > 7).length, null, 'cmr'),
   ].filter((x) => x.count > 0).sort((x, y) => SEV[x.severity] - SEV[y.severity] || (y.amount ?? 0) - (x.amount ?? 0) || y.count - x.count);

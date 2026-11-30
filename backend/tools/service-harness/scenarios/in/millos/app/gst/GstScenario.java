@@ -31,11 +31,19 @@ public final class GstScenario {
     owner("update tenant set gstin = '" + state + "AABCV1234F1Z7' where id = '" + tenant + "'");
 
     Report r = (Report) tx(() -> g.view(month.toString())).get("report");
+    // The books: invoices of the month, less credit notes and plus debit notes issued in it.
     Map<String, Object> books = tx(() -> jdbc.sql("""
-        select count(*) as n, coalesce(sum(taxable), 0) as taxable, coalesce(sum(cgst + sgst + igst), 0) as tax from dispatch
-        where invoice_date between ? and ?""").params(java.sql.Date.valueOf(month.atDay(1)), java.sql.Date.valueOf(month.atEndOfMonth())).query().singleRow());
+        select (select count(*) from dispatch where invoice_date between ?1 and ?2) as n,
+               (select coalesce(sum(taxable), 0) from dispatch where invoice_date between ?1 and ?2)
+             + (select coalesce(sum(case kind when 'DEBIT' then taxable else -taxable end), 0) from sales_note where status = 'ISSUED' and note_date between ?1 and ?2) as taxable,
+               (select coalesce(sum(cgst + sgst + igst), 0) from dispatch where invoice_date between ?1 and ?2)
+             + (select coalesce(sum(case kind when 'DEBIT' then cgst + sgst + igst else -(cgst + sgst + igst) end), 0) from sales_note where status = 'ISSUED' and note_date between ?1 and ?2) as tax"""
+        .replace("?1", "cast(? as date)").replace("?2", "cast(? as date)"))
+        .params(month.atDay(1).toString(), month.atEndOfMonth().toString(), month.atDay(1).toString(), month.atEndOfMonth().toString(),
+            month.atDay(1).toString(), month.atEndOfMonth().toString(), month.atDay(1).toString(), month.atEndOfMonth().toString(),
+            month.atDay(1).toString(), month.atEndOfMonth().toString()).query().singleRow());
     BigDecimal tax = r.gstr3b().igst().add(r.gstr3b().cgst()).add(r.gstr3b().sgst());
-    ok("returns agree with the books: " + books.get("n") + " invoices, taxable ₹" + books.get("taxable") + " (taxed + exempt), tax ₹" + books.get("tax"),
+    ok("returns agree with the books: " + books.get("n") + " invoices with the month's notes, taxable ₹" + books.get("taxable") + " (taxed + exempt), tax ₹" + books.get("tax"),
         r.invoices() == ((Number) books.get("n")).intValue() && r.gstr3b().taxable().add(r.gstr3b().exempt()).compareTo((BigDecimal) books.get("taxable")) == 0
             && tax.compareTo((BigDecimal) books.get("tax")) == 0);
     long registered = tx(() -> jdbc.sql("""

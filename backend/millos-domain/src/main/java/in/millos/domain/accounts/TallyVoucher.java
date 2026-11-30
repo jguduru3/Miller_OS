@@ -18,7 +18,7 @@ public final class TallyVoucher {
   private BigDecimal debits = BigDecimal.ZERO, credits = BigDecimal.ZERO;
 
   public TallyVoucher(String type, String number, LocalDate date, String partyLedger, String narration) {
-    if (!List.of("Sales", "Purchase", "Receipt", "Payment").contains(type)) throw new AccountsRuleViolation("Unknown Tally voucher type " + type);
+    if (!List.of("Sales", "Purchase", "Receipt", "Payment", "Credit Note", "Debit Note").contains(type)) throw new AccountsRuleViolation("Unknown Tally voucher type " + type);
     this.type = type; this.number = number; this.date = date; this.partyLedger = partyLedger; this.narration = narration;
   }
 

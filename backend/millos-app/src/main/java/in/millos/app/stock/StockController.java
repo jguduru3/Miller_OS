@@ -42,7 +42,7 @@ public class StockController {
     return jdbc.sql("select location, item, qty_mt, bags, last_movement_at from stock_balance where plant_id = ? and qty_mt <> 0 order by location, item").param(plantId).query().listOfRows();
   }
 
-  @GetMapping("/plants/{plantId}/locations") @PreAuthorize("@perm.can('INVENTORY','VIEW')")
+  @GetMapping("/plants/{plantId}/locations") @PreAuthorize("@perm.can('INVENTORY','VIEW') or @perm.can('SALES','CREATE')")  // sales choose where returned goods go
   public List<Map<String, Object>> locations(@PathVariable UUID plantId) { return inventory.locations(plantId); }
 
   @PostMapping("/locations") @PreAuthorize("@perm.can('INVENTORY','APPROVE')")

@@ -20,7 +20,7 @@ export const ALERT_TITLE: Record<string, MessageKey> = {
   STATUTORY_OVERDUE: 'Statutory certificates expired or missing (boiler, weighbridge)', STATUTORY_DUE_SOON: 'Statutory certificates expiring within a week',
   MAINTENANCE_OVERDUE: 'Machine upkeep overdue', MACHINES_STOPPED: 'Machines stopped now',
   ENERGY_UNUSUAL_DAY: 'Unusual energy use yesterday', ENERGY_METERS_NOT_READ: 'Energy meters not read',
-  WAGE_SHEETS_TO_APPROVE: 'Wage sheets waiting for approval',
+  WAGE_SHEETS_TO_APPROVE: 'Wage sheets waiting for approval', NOTES_TO_APPROVE: 'Credit and debit notes waiting for approval',
 };
 const SEV_TONE = { HIGH: 'bad', MEDIUM: 'warn', LOW: 'mute' } as const;
 const SEV_LABEL: Record<string, MessageKey> = { HIGH: 'Urgent', MEDIUM: 'Attention', LOW: 'For information' };

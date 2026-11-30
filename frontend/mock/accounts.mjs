@@ -23,8 +23,12 @@ function reference(mode, ref, rule) {
   return r;
 }
 
-const settledOnInvoice = (mill, dispatchId) => mill.receipts.filter((x) => !x.cancelledBy).flatMap((x) => x.allocations).filter((a) => a.dispatchId === dispatchId).reduce((a, x) => a + x.amount, 0);
-const openInvoices = (mill, customerId) => (mill.dispatches ?? []).filter((d) => d.customerId === customerId).map((d) => ({ d, due: r2(d.total - settledOnInvoice(mill, d.id)) })).filter((x) => x.due > 0)
+// Settled: standing receipts and issued credit notes. Worth: the invoice total plus issued debit notes.
+const settledOnInvoice = (mill, dispatchId) => mill.receipts.filter((x) => !x.cancelledBy).flatMap((x) => x.allocations).filter((a) => a.dispatchId === dispatchId).reduce((a, x) => a + x.amount, 0)
+  + (mill.notes ?? []).filter((n) => n.kind === 'CREDIT' && n.status === 'ISSUED').flatMap((n) => n.allocations).filter((a) => a.dispatchId === dispatchId).reduce((a, x) => a + x.amount, 0);
+export const invoiceWorth = (mill, d) => r2(d.total + (mill.notes ?? []).filter((n) => n.dispatchId === d.id && n.kind === 'DEBIT' && n.status === 'ISSUED').reduce((a, n) => a + n.total, 0));
+export const invoiceDue = (mill, d) => r2(invoiceWorth(mill, d) - settledOnInvoice(mill, d.id));
+export const openInvoices = (mill, customerId) => (mill.dispatches ?? []).filter((d) => d.customerId === customerId).map((d) => ({ d, due: invoiceDue(mill, d) })).filter((x) => x.due > 0)
   .sort((a, b) => a.d.invoiceDate.localeCompare(b.d.invoiceDate) || a.d.invoiceNo.localeCompare(b.d.invoiceNo));
 /** Settles a receipt's unapplied money against the customer's oldest open invoices; returns what stays on account. */
 function apply(mill, rc) {
@@ -75,8 +79,8 @@ export function accountsRoute({ p, m, url, body, ctx, mill, rule, need, Problem 
   }
   if ((r = p.match(/^\/api\/v1\/accounts\/plants\/([^/]+)\/receivables$/)) && m === 'GET') {
     need(ctx, [...VIEW, 'SALES']);
-    const invoices = (mill.dispatches ?? []).map((d) => ({ d, due: r2(d.total - settledOn(d.id)) })).filter((x) => x.due > 0)
-      .map(({ d, due }) => ({ dispatchId: d.id, invoiceNo: d.invoiceNo, invoiceDate: d.invoiceDate, customer: customerName(d.customerId), total: d.total, settled: r2(d.total - due), due, ...bucket(d.invoiceDate) }));
+    const invoices = (mill.dispatches ?? []).map((d) => ({ d, due: invoiceDue(mill, d) })).filter((x) => x.due > 0)
+      .map(({ d, due }) => ({ dispatchId: d.id, invoiceNo: d.invoiceNo, invoiceDate: d.invoiceDate, customer: customerName(d.customerId), total: invoiceWorth(mill, d), settled: r2(invoiceWorth(mill, d) - due), due, ...bucket(d.invoiceDate) }));
     return { invoices, customers: [], total: totals(invoices) };
   }
   if ((r = p.match(/^\/api\/v1\/accounts\/plants\/([^/]+)\/payables$/)) && m === 'GET') {

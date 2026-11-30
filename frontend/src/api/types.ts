@@ -129,3 +129,7 @@ export interface GstReport { period: string; gstin: string; invoices: number; b2
   gstr3b: { taxable: number; igst: number; cgst: number; sgst: number; exempt: number; interStateUnregisteredByState: Record<string, [number, number]> };
   checks: { level: 'ERROR' | 'WARNING'; invoiceNo: string; message: string }[] }
 export interface GstFiling { returnType: 'GSTR1' | 'GSTR3B'; arn: string; filedOn: string; filedBy: string; invoices: number; taxable: number; tax: number }
+export interface NoteInvoiceLine { lineId: number; item: string; qtyMt: number; ratePerQtl: number; gstPct: number; creditedTaxable: number; debitedTaxable: number; returnedMt: number }
+export interface NoteInvoice { dispatchId: string; invoiceNo: string; invoiceDate: string; customer: string; total: number; creditNoteDeadline: string; lines: NoteInvoiceLine[] }
+export interface SalesNote { id: string; kind: 'CREDIT' | 'DEBIT'; reasonCode: string; reason: string; status: 'REQUESTED' | 'ISSUED' | 'REJECTED'; noteNo: string | null; noteDate: string | null;
+  invoiceNo: string; customer: string; taxable: number; total: number; returnLocation: string | null; requestedBy: string; decidedBy: string | null; decisionReason: string | null; applied: number }
