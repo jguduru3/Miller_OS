@@ -2,7 +2,7 @@ import {
   ArchiveBoxIcon, ArrowDownOnSquareStackIcon, ArrowDownTrayIcon, ArrowRightCircleIcon, ArrowRightEndOnRectangleIcon, ArrowRightStartOnRectangleIcon,
   Bars3Icon, BeakerIcon, BellIcon, BuildingOffice2Icon, ChartBarIcon, CheckCircleIcon, ClockIcon, CubeIcon, DocumentCurrencyRupeeIcon,
   ExclamationCircleIcon, ExclamationTriangleIcon, HashtagIcon, HomeIcon, InboxStackIcon, MoonIcon, PlusIcon, ScaleIcon, SignalIcon,
-  SquaresPlusIcon, SunIcon, TagIcon, TruckIcon, UserIcon, XCircleIcon, XMarkIcon, Square3Stack3DIcon, KeyIcon, ArrowUturnLeftIcon, LinkIcon, WrenchScrewdriverIcon,
+  SquaresPlusIcon, SunIcon, TagIcon, TruckIcon, UserIcon, XCircleIcon, XMarkIcon, Square3Stack3DIcon, KeyIcon, ArrowUturnLeftIcon, LinkIcon, WrenchScrewdriverIcon, BoltIcon,
 } from '@heroicons/react/24/solid';
 import type { ComponentType, SVGProps } from 'react';
 
@@ -13,7 +13,7 @@ const ICONS = {
   scale: ScaleIcon, enter: ArrowRightEndOnRectangleIcon, flask: BeakerIcon, unload: ArrowDownOnSquareStackIcon, bill: DocumentCurrencyRupeeIcon,
   exit: ArrowRightStartOnRectangleIcon, hash: HashtagIcon, user: UserIcon, grid: SquaresPlusIcon, tag: TagIcon, go: ArrowRightCircleIcon,
   check: CheckCircleIcon, plus: PlusIcon, close: XMarkIcon, menu: Bars3Icon, moon: MoonIcon, sun: SunIcon, bell: BellIcon, download: ArrowDownTrayIcon,
-  signal: SignalIcon, production: Square3Stack3DIcon, key: KeyIcon, undo: ArrowUturnLeftIcon, link: LinkIcon, wrench: WrenchScrewdriverIcon,
+  signal: SignalIcon, production: Square3Stack3DIcon, key: KeyIcon, undo: ArrowUturnLeftIcon, link: LinkIcon, wrench: WrenchScrewdriverIcon, bolt: BoltIcon,
 } satisfies Record<string, ComponentType<SVGProps<SVGSVGElement>>>;
 
 export type IconName = keyof typeof ICONS;

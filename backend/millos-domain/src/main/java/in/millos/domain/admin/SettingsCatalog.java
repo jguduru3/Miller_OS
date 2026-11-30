@@ -42,6 +42,11 @@ public final class SettingsCatalog {
     num("inventory", "countApprovalPct", "0", "10", "0.5", "Stock count variance needing approval (%)", true);
     num("accounts", "paymentApprovalInr", "0", "10000000", "100000", "Payments above this need approval (₹)", true);
     choice("compliance", "mode", List.of("MANUAL", "TEST", "LIVE"), "MANUAL", "E-way bill and e-invoice mode", true);
+    num("energy", "gridRatePerKwh", "0", "30", "7.5", "Grid energy charge (₹ per kWh)", false);
+    num("energy", "demandChargePerKvaMonth", "0", "2000", "475", "Demand charge (₹ per kVA per month)", false);
+    num("energy", "contractDemandKva", "0", "10000", "0", "Contract demand (kVA)", false);
+    num("energy", "dieselPricePerLitre", "50", "200", "92", "Diesel price (₹ per litre)", false);
+    num("energy", "targetKwhPerMt", "10", "150", "45", "Target energy use (kWh per tonne of paddy)", false);
   }
 
   private SettingsCatalog() {}

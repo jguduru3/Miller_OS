@@ -28,7 +28,7 @@ public final class MaintenanceScenario {
     JdbcClient jdbc = new JdbcClient();
     MaintenanceService m = new MaintenanceService(jdbc, new AuditService(jdbc), Clock.systemUTC());
     ReportsService reports = new ReportsService(jdbc, new InventoryService(jdbc, new AuditService(jdbc), Clock.systemUTC()),
-        new in.millos.app.cmr.CmrService(jdbc, new AuditService(jdbc), Clock.systemUTC()), m, Clock.systemUTC());
+        new in.millos.app.cmr.CmrService(jdbc, new AuditService(jdbc), Clock.systemUTC()), m, new in.millos.app.energy.EnergyService(jdbc, new AuditService(jdbc), Clock.systemUTC()), Clock.systemUTC());
     LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
     UUID plant = UUID.randomUUID();
     owner("insert into plant(id, tenant_id, code, name) values ('" + plant + "', '" + tenant + "', 'M9', 'Maintenance unit')");

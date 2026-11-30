@@ -104,3 +104,9 @@ export interface MaintTaskRow { id: string; machineId: string; machineCode: stri
 export interface BreakdownRow { id: string; machineCode: string; machineName: string; line: string | null; severity: 'STOPPED' | 'DEGRADED'; description: string; startedAt: string; endedAt: string | null;
   reportedBy: string; action: string | null; cause: string | null; costInr: number | null; closedBy: string | null; downtimeMinutes: number | null }
 export interface ReliabilityRow { machineId: string; machineCode: string; machineName: string; failures: number; downtimeHours: number; mtbfHours: number | null; mttrHours: number | null; availabilityPct: number | null }
+export interface EnergyMeterRow { id: string; code: string; kind: 'GRID' | 'SOLAR' | 'DG'; consumerNo: string | null; multiplier: number; openingKwh: number; status: 'ACTIVE' | 'REPLACED';
+  replacedReason: string | null; lastReadingDate: string | null; lastRegisterKwh: number | null }
+export interface EnergyDayRow { date: string; gridKwh: number; solarKwh: number; dgKwh: number; dieselLitres: number; kwh: number; milledMt: number; kwhPerMt: number | null; flags: string[] }
+export interface EnergySummary { days: EnergyDayRow[]; metersNotRead: { code: string; kind: string; lastReadingDate: string | null }[];
+  totals: { gridKwh: number; solarKwh: number; dgKwh: number; dieselLitres: number; kwh: number; milledMt: number; kwhPerMt: number | null; targetKwhPerMt: number; solarSharePct: number | null;
+    cost: { gridCost: number; demandCost: number; dieselCost: number; total: number; perMt: number | null } } }

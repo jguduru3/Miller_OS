@@ -5,7 +5,7 @@ describe('access (mirrors the backend AccessPolicy)', () => {
     expect(navFor(['WEIGHBRIDGE_OPERATOR'])).toEqual(['gate']);
   });
   it('owner sees every built module', () => {
-    expect(navFor(['OWNER'])).toEqual(['dashboard', 'reports', 'gate', 'production', 'qc', 'purchase', 'sales', 'accounts', 'stock', 'maintenance', 'cmr', 'parties', 'users', 'settings', 'weighbridges']);
+    expect(navFor(['OWNER'])).toEqual(['dashboard', 'reports', 'gate', 'production', 'qc', 'purchase', 'sales', 'accounts', 'stock', 'maintenance', 'energy', 'cmr', 'parties', 'users', 'settings', 'weighbridges']);
   });
   it('only the owner manages users and settings; purchase and accounts staff keep the party master', () => {
     expect(navFor(['MILL_MANAGER'])).not.toContain('users');
@@ -13,7 +13,7 @@ describe('access (mirrors the backend AccessPolicy)', () => {
     expect(navFor(['ACCOUNTANT'])).not.toContain('settings');
     expect(navFor(['PURCHASE_MANAGER'])).toContain('parties');
     expect(navFor(['GATE_WATCHMAN'])).not.toContain('parties');
-    expect(navFor(['MAINTENANCE'])).toEqual(['maintenance']);
+    expect(navFor(['MAINTENANCE'])).toEqual(['maintenance', 'energy']);
     expect(navFor(['PRODUCTION_MANAGER'])).toContain('maintenance');
     expect(navFor(['SALES'])).not.toContain('maintenance');
     expect(navFor(['QC_MANAGER'])).not.toContain('maintenance'); // views production but does not run it

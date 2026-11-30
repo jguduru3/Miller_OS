@@ -17,7 +17,7 @@ const STATUS_TONE = { ACTIVE: 'ok', INVITED: 'warn', DISABLED: 'mute' } as const
 const STATUS_LABEL: Record<string, MessageKey> = { ACTIVE: 'Active', INVITED: 'Invited', DISABLED: 'Switched off' };
 const KINDS: [string, MessageKey][] = [['FARMER', 'Farmer'], ['BROKER', 'Broker'], ['TRADER', 'Trader'], ['SUPPLIER', 'Supplier'], ['TRANSPORTER', 'Transporter'], ['AGENCY', 'Agency']];
 const KIND_LABEL = Object.fromEntries(KINDS) as Record<string, MessageKey>;
-const GROUP_LABEL: Record<string, MessageKey> = { purchase: 'Paddy purchase', weighbridge: 'Weighbridge', production: 'Production', inventory: 'Inventory', accounts: 'Accounts', compliance: 'E-way bill and e-invoice' };
+const GROUP_LABEL: Record<string, MessageKey> = { purchase: 'Paddy purchase', weighbridge: 'Weighbridge', production: 'Production', inventory: 'Inventory', accounts: 'Accounts', compliance: 'E-way bill and e-invoice', energy: 'Energy' };
 
 function usePost() {
   const { api } = useAuth();

@@ -19,6 +19,7 @@ export const ALERT_TITLE: Record<string, MessageKey> = {
   CMR_AT_RISK: 'CMR agreements at risk of missing the deadline', CMR_RESULTS_PENDING: 'CMR notes without the depot’s result after a week',
   STATUTORY_OVERDUE: 'Statutory certificates expired or missing (boiler, weighbridge)', STATUTORY_DUE_SOON: 'Statutory certificates expiring within a week',
   MAINTENANCE_OVERDUE: 'Machine upkeep overdue', MACHINES_STOPPED: 'Machines stopped now',
+  ENERGY_UNUSUAL_DAY: 'Unusual energy use yesterday', ENERGY_METERS_NOT_READ: 'Energy meters not read',
 };
 const SEV_TONE = { HIGH: 'bad', MEDIUM: 'warn', LOW: 'mute' } as const;
 const SEV_LABEL: Record<string, MessageKey> = { HIGH: 'Urgent', MEDIUM: 'Attention', LOW: 'For information' };

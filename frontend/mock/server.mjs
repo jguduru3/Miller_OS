@@ -13,6 +13,7 @@ import { adminRoute, directoryRoles, seedAdmin } from './admin.mjs';
 import { reportsRoute } from './reports.mjs';
 import { cmrRoute, seedCmr } from './cmr.mjs';
 import { maintenanceRoute, seedMaintenance } from './maintenance.mjs';
+import { energyRoute, seedEnergy } from './energy.mjs';
 
 const PORT = Number(process.env.MOCK_PORT ?? 8090);
 const SETTINGS = { moistureStandardPct: 17, moistureRejectPct: 21, foreignMatterStandardPct: 1, bagWeightKg: 0.65, hamaliPerBag: 6, hamaliBorneBy: 'MILL', brokerCommissionPct: 2.5 };
@@ -58,7 +59,7 @@ function makeMill(code, name, plantName, offset) {
   return { code, name, tenantId: randomUUID(), plant: { id: plantId, code: 'U1', name: plantName }, tokens, bills, stock, idem: new Map(), billSeq: 1200 + offset };
 }
 const MILLS = [makeMill('DEMO', 'Demo Rice Mill', 'Unit 1 · Miryalguda', 0), makeMill('OTHER', 'Second Mill (isolation check)', 'Unit 1 · Suryapet', 500)];
-MILLS.forEach((x) => { seedProduction(x); seedQc(x); seedInventory(x); seedSales(x); seedAccounts(x); seedAdmin(x); seedCmr(x); seedMaintenance(x); });
+MILLS.forEach((x) => { seedProduction(x); seedQc(x); seedInventory(x); seedSales(x); seedAccounts(x); seedAdmin(x); seedCmr(x); seedMaintenance(x); seedEnergy(x); });
 const RATES = { PADDY: 2320, RICE_RAW: 3900, RICE_PARBOILED: 4100, BROKEN: 2200, BRAN: 1800, HUSK: 450 };
 
 // ---------- edge weighbridge simulator (same contract as millos-edge :7070) ----------
@@ -177,6 +178,7 @@ async function route(req, url, body) {
   { const out = reportsRoute({ p, m, url, ctx, mill, rule, need }); if (out !== undefined) return out; }
   { const out = cmrRoute({ p, m, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
   { const out = maintenanceRoute({ p, m, url, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
+  { const out = energyRoute({ p, m, url, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
   let r;
   if ((r = p.match(/^\/api\/v1\/stock\/plants\/([^/]+)\/balance$/))) { rule(r[1] === mill.plant.id, 'Unknown plant'); return mill.stock; }
   if ((r = p.match(/^\/api\/v1\/gate\/plants\/([^/]+)\/board$/))) {

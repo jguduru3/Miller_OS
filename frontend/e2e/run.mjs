@@ -470,6 +470,29 @@ try {
   await page.locator('tr', { hasText: 'Clean destoner screens' }).getByText('Overdue').waitFor();
   step('machine DEST-1 registered (code normalised) and its upkeep scheduled; never done, so due now');
 
+  // Energy: the idle Sunday flagged; an HT reading converted through the multiplying factor; a meter going back refused;
+  // a new meter added.
+  await page.goto(BASE + '/energy');
+  await page.getByText('Power used with no milling').first().waitFor();
+  await page.screenshot({ path: `${OUT}/21a-energy-top.png`, fullPage: false });
+  const htRow = page.locator('tr', { hasText: 'HT-1' });
+  const lastText = (await htRow.locator('td').nth(2).textContent()) ?? '';
+  const lastReg = Number(lastText.split('·').pop().replace(/[^0-9.]/g, ''));
+  await htRow.getByRole('button', { name: 'Read', exact: true }).click();
+  await page.getByLabel('Register (kWh on the meter)').fill(String(lastReg + 40));
+  await page.getByRole('button', { name: 'Save reading' }).click();
+  await page.getByText('HT-1: 8,000 kWh since the last reading').first().waitFor();
+  await page.locator('tr', { hasText: 'SOL-1' }).getByRole('button', { name: 'Read', exact: true }).click();
+  await page.getByLabel('Register (kWh on the meter)').fill('0');
+  await page.getByRole('button', { name: 'Save reading' }).click();
+  await page.getByText(/The meter cannot go back/).first().waitFor();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByLabel('Meter code').fill('sub 1');
+  await page.getByRole('button', { name: 'Add meter' }).click();
+  await page.getByText('Meter SUB-1 added').first().waitFor();
+  await page.screenshot({ path: `${OUT}/21-energy.png`, fullPage: false });
+  step('idle Sunday flagged; HT-1 read (40 on the register x MF 200 = 8,000 kWh); a meter going back refused; SUB-1 added');
+
   await page.goto(BASE + '/weighbridges');
   await page.getByLabel('Weighbridge code').fill('WB-2');
   await page.getByRole('button', { name: 'Register weighbridge' }).click();

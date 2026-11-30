@@ -234,6 +234,18 @@ data as mills have it (before.sql) and checks the result (after.sql). Runs in CI
 
 The owner's report adds statutory certificates expired or expiring within a week, upkeep overdue, and machines stopped now.
 
+## Energy
+
+| Call | What it does |
+|---|---|
+| `GET/POST /api/v1/energy/…/meters` | meters: GRID (with DISCOM consumer number and multiplying factor for HT metering), SOLAR, DG; replaced with a reason, history kept |
+| `POST /api/v1/energy/meters/{id}/readings` | the cumulative register, one a day in date order, never back; diesel litres only for a generator; answers the units since the last reading |
+| `GET …/plants/{id}/summary?from&to` | day by day: grid, solar, generator and diesel, paddy milled, kWh per tonne, flags (over 20% above the previous 14 days' median, power used with no milling, generator under 2.5 kWh per litre); totals with cost at the mill's tariff (energy charge, demand charge on contract demand, diesel) and solar share |
+
+Tariff, demand charge, contract demand, diesel price and target kWh per tonne are mill settings. The dashboard's energy tile
+reads the meters (`energy_day`), falling back to the older daily totals for days without meter readings. The owner's
+report adds yesterday's unusual energy and grid or solar meters not read.
+
 ## Operations
 
 The worker publishes database events to Pub/Sub (`OutboxRelay`, oldest first, at least once with an `eventId`) and runs the

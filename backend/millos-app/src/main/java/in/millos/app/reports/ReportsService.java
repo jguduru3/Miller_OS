@@ -2,6 +2,7 @@ package in.millos.app.reports;
 
 import in.millos.app.cmr.CmrService;
 import in.millos.app.maintenance.MaintenanceService;
+import in.millos.app.energy.EnergyService;
 import in.millos.app.stock.InventoryService;
 import in.millos.domain.yield.Fraction;
 import in.millos.domain.production.OutputItems;
@@ -42,10 +43,11 @@ public class ReportsService {
   private final InventoryService inventory;
   private final CmrService cmr;
   private final MaintenanceService maintenance;
+  private final EnergyService energy;
   private final Clock clock;
 
-  public ReportsService(JdbcClient jdbc, InventoryService inventory, CmrService cmr, MaintenanceService maintenance, Clock clock) {
-    this.jdbc = jdbc; this.inventory = inventory; this.cmr = cmr; this.maintenance = maintenance; this.clock = clock;
+  public ReportsService(JdbcClient jdbc, InventoryService inventory, CmrService cmr, MaintenanceService maintenance, EnergyService energy, Clock clock) {
+    this.jdbc = jdbc; this.inventory = inventory; this.cmr = cmr; this.maintenance = maintenance; this.energy = energy; this.clock = clock;
   }
 
   private LocalDate today() { return LocalDate.now(clock.withZone(INDIA)); }
@@ -117,6 +119,14 @@ public class ReportsService {
     out.add(new Alert("MAINTENANCE_OVERDUE", Alert.Severity.MEDIUM, tasks.stream().filter(t -> !Boolean.TRUE.equals(t.get("statutory")) && "OVERDUE".equals(t.get("status"))).count(), null, "maintenance"));
     long stopped = jdbc.sql("select count(*) from breakdown b join machine m on m.id = b.machine_id where m.plant_id = ? and b.ended_at is null and b.severity = 'STOPPED'").param(plantId).query(Long.class).single();
     out.add(new Alert("MACHINES_STOPPED", Alert.Severity.HIGH, stopped, null, "maintenance"));
+
+    // Energy: yesterday unusual against the mill's recent normal, and meters not read since before yesterday.
+    @SuppressWarnings("unchecked")
+    Map<String, Object> en = energy.summary(plantId, today.minusDays(1), today.minusDays(1));
+    List<Map<String, Object>> enDays = (List<Map<String, Object>>) en.get("days");
+    long unusual = enDays.stream().filter(d -> ((List<String>) d.get("flags")).stream().anyMatch(f -> !"NO_READING".equals(f))).count();
+    out.add(new Alert("ENERGY_UNUSUAL_DAY", Alert.Severity.MEDIUM, unusual, null, "energy"));
+    out.add(new Alert("ENERGY_METERS_NOT_READ", Alert.Severity.LOW, ((List<?>) en.get("metersNotRead")).size(), null, "energy"));
 
     List<Map<String, Object>> ageing = inventory.ageing(plantId);
     BigDecimal oldMt = ageing.stream().map(a -> dec(a.get("over180"))).reduce(BigDecimal.ZERO, BigDecimal::add);

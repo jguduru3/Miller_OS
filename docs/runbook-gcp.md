@@ -170,6 +170,7 @@ stay in the default partition; that is expected.
 - [ ] Mill settings reviewed with the owner (moisture, bag weight, hamali, approval limits, compliance mode).
 - [ ] Weighbridges registered; keys installed on the edge gateways; first signed reading seen on the Weighbridges screen.
 - [ ] Machines registered, with upkeep schedules; the boiler's IBR certificate and the weighbridge's Legal Metrology stamping recorded with their validity.
+- [ ] Energy meters registered with the multiplying factor from the DISCOM bill and an opening register; tariff, demand charge and contract demand entered in Mill settings.
 - [ ] Parties (farmers, brokers, customers with GSTIN) entered; opening stock entered per location.
 - [ ] CMR agreements for the current season entered, with paddy already received, before the first CMR truck.
 - [ ] Translations for the mill's language reviewed by a native speaker.

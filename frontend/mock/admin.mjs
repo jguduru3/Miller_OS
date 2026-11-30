@@ -18,6 +18,11 @@ const SETTINGS = [
   ['inventory', 'countApprovalPct', 'NUMBER', 0, 10, 0.5, 'Stock count variance needing approval (%)', true],
   ['accounts', 'paymentApprovalInr', 'NUMBER', 0, 10000000, 100000, 'Payments above this need approval (₹)', true],
   ['compliance', 'mode', 'CHOICE', ['MANUAL', 'TEST', 'LIVE'], null, 'MANUAL', 'E-way bill and e-invoice mode', true],
+  ['energy', 'gridRatePerKwh', 'NUMBER', 0, 30, 7.5, 'Grid energy charge (₹ per kWh)', false],
+  ['energy', 'demandChargePerKvaMonth', 'NUMBER', 0, 2000, 475, 'Demand charge (₹ per kVA per month)', false],
+  ['energy', 'contractDemandKva', 'NUMBER', 0, 10000, 0, 'Contract demand (kVA)', false],
+  ['energy', 'dieselPricePerLitre', 'NUMBER', 50, 200, 92, 'Diesel price (₹ per litre)', false],
+  ['energy', 'targetKwhPerMt', 'NUMBER', 10, 150, 45, 'Target energy use (kWh per tonne of paddy)', false],
 ].map((a) => a[2] === 'CHOICE' ? { group: a[0], key: a[1], type: a[2], choices: a[3], min: null, max: null, default: a[5], label: a[6], sensitive: a[7] }
   : { group: a[0], key: a[1], type: a[2], choices: [], min: a[3], max: a[4], default: a[5], label: a[6], sensitive: a[7] });
 
