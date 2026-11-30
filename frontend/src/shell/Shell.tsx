@@ -23,13 +23,14 @@ const NAV: Record<Page, { label: MessageKey; icon: IconName; section: MessageKey
   purchase: { label: 'Paddy purchase', icon: 'purchase', section: 'Commercial' },
   sales: { label: 'Sales & dispatch', icon: 'truck', section: 'Commercial' },
   accounts: { label: 'Accounts', icon: 'bill', section: 'Commercial' },
+  gst: { label: 'GST returns', icon: 'bill', section: 'Commercial' },
   cmr: { label: 'CMR & government', icon: 'cmr', section: 'Commercial' },
   parties: { label: 'Parties', icon: 'link', section: 'Commercial' },
   users: { label: 'Users & roles', icon: 'key', section: 'Settings' },
   settings: { label: 'Mill settings', icon: 'grid', section: 'Settings' },
   weighbridges: { label: 'Weighbridges', icon: 'key', section: 'Settings' },
 };
-const ORDER: Page[] = ['dashboard', 'reports', 'gate', 'production', 'qc', 'stock', 'maintenance', 'energy', 'labour', 'purchase', 'sales', 'accounts', 'cmr', 'parties', 'users', 'settings', 'weighbridges'];
+const ORDER: Page[] = ['dashboard', 'reports', 'gate', 'production', 'qc', 'stock', 'maintenance', 'energy', 'labour', 'purchase', 'sales', 'accounts', 'gst', 'cmr', 'parties', 'users', 'settings', 'weighbridges'];
 
 const PlantCtx = createContext<{ plantId: string; me: Me }>({ plantId: '', me: {} as Me });
 export const usePlant = () => useContext(PlantCtx);

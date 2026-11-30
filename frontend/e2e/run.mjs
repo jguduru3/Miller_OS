@@ -532,6 +532,25 @@ try {
   await page.keyboard.press('Escape');
   step('accountant’s wage sheet approved and Ramulu paid; the owner cannot approve a sheet the owner prepared');
 
+  // GST returns for last month: 3B figures, B2C large, offline-tool JSON downloaded and read, filing recorded once.
+  await page.goto(BASE + '/gst');
+  await page.getByText('₹14,34,000.00').first().waitFor();
+  await page.getByText('₹1,90,000.00').first().waitFor();
+  await page.getByRole('button', { name: 'B2C large' }).click();
+  await page.getByText('Walk-in buyer (Bengaluru)').first().waitFor();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'GSTR-1 JSON (offline tool)' }).click()]);
+  const gj = JSON.parse(await (await import('node:fs/promises')).readFile(await dl.path(), 'utf8'));
+  if (gj.b2b.length !== 2 || gj.b2cl.length !== 1 || !gj.hsn.hsn_b2b.length || !/^\d{6}$/.test(gj.fp)) throw new Error('GSTR-1 JSON content: ' + JSON.stringify(gj).slice(0, 200));
+  await page.getByLabel('ARN').fill('AA3610260123456');
+  await page.getByRole('button', { name: 'Record as filed' }).click();
+  await page.getByText('Filing recorded').first().waitFor();
+  await page.getByText('ARN AA3610260123456').first().waitFor();
+  await page.getByLabel('ARN').fill('AA3610260999999');
+  await page.getByRole('button', { name: 'Record as filed' }).click();
+  await page.getByText(/already recorded as filed/).first().waitFor();
+  await page.screenshot({ path: `${OUT}/23-gst.png`, fullPage: false });
+  step('last month: 3B taxable ₹14,34,000 and exempt ₹1,90,000; Bengaluru walk-in in B2C large; JSON with 2 B2B buyers; GSTR-1 recorded once');
+
   await page.goto(BASE + '/weighbridges');
   await page.getByLabel('Weighbridge code').fill('WB-2');
   await page.getByRole('button', { name: 'Register weighbridge' }).click();

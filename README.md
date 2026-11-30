@@ -260,6 +260,17 @@ PF, ESI and the minimum wage are mill settings (off or unset by default): confir
 wage with the mill's accountant before relying on them. Loading claims are not yet checked against a record (dispatch
 does not record bags).
 
+## GST returns
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/gst/returns?period=YYYY-MM` | GSTR-1 sections (B2B by invoice and rate, B2CL inter-state to unregistered above ₹1,00,000, B2CS by state and rate, exempt, HSN summary split B2B/B2C, documents issued) and the GSTR-3B outward summary, computed from the tax invoices with the invoices' own rules; checks for the accountant (invalid buyer GSTIN, place of supply differing from GSTIN state, totals not matching lines, missing invoice numbers) |
+| `GET /api/v1/gst/returns/portal-json?period=` | GSTR-1 in the GST offline tool's JSON layout: import into the offline tool and check before uploading |
+| `POST /api/v1/gst/filings` | record a return filed on the portal with its ARN (once per month and return); GSTR-1 refused while the report has errors; a filed GSTR-1 closes its month to new invoices (database rule) |
+
+MillOS does not file with the GST portal and does not record input tax credit (3B table 4 is the accountant's). The
+B2CL limit and the treatment of zero-rated rice as exempt should be confirmed with the mill's accountant.
+
 ## Operations
 
 **Upgrading a live system:** read [docs/release-modules-1-12.md](docs/release-modules-1-12.md) first. Before merging a

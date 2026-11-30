@@ -18,6 +18,7 @@ import in.millos.domain.cmr.CmrRuleViolation;
 import in.millos.domain.maintenance.MaintenanceRuleViolation;
 import in.millos.domain.energy.EnergyRuleViolation;
 import in.millos.domain.labour.LabourRuleViolation;
+import in.millos.domain.gst.GstReturnRuleViolation;
 import in.millos.app.labour.LabourService;
 import in.millos.app.energy.EnergyService;
 import in.millos.app.maintenance.MaintenanceService;
@@ -34,7 +35,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /** RFC 9457 problem responses. Business-rule refusals are 422 with the rule's own wording so desks can show it as-is. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
-  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class, ProductionRuleViolation.class, QcRuleViolation.class, StockRuleViolation.class, SalesRuleViolation.class, AccountsRuleViolation.class, AdminRuleViolation.class, ReportRuleViolation.class, CmrRuleViolation.class, MaintenanceRuleViolation.class, EnergyRuleViolation.class, LabourRuleViolation.class})
+  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class, ProductionRuleViolation.class, QcRuleViolation.class, StockRuleViolation.class, SalesRuleViolation.class, AccountsRuleViolation.class, AdminRuleViolation.class, ReportRuleViolation.class, CmrRuleViolation.class, MaintenanceRuleViolation.class, EnergyRuleViolation.class, LabourRuleViolation.class, GstReturnRuleViolation.class})
   ProblemDetail rule(RuntimeException e) { return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", e.getMessage()); }
 
   @ExceptionHandler(OptimisticLockingFailureException.class)
@@ -78,6 +79,7 @@ public class ApiExceptionHandler {
     if (cause.contains("a decided count is final")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "This count has already been decided");
     if (cause.contains("sales_order_line_not_over")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "That is more than remains on the order");
     if (cause.contains("dispatch_eway_required")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "An e-way bill is required above ₹50,000");
+    if (cause.contains("no invoice can be dated in that month")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "GSTR-1 for this month is filed; no invoice can be dated in it");
     if (cause.contains("breakdown_one_open_per_machine")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "This machine already has an open breakdown");
     if (cause.contains("gate_token_cmr_agreement")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "A CMR truck needs its CMR agreement, and only a CMR truck carries one");
     if (cause.contains("app_user_email_once")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "That email is already a user of this mill");

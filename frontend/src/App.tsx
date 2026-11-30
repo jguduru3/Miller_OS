@@ -19,6 +19,7 @@ import { Reports } from './pages/Reports';
 import { Maintenance } from './pages/Maintenance';
 import { Energy } from './pages/Energy';
 import { Labour } from './pages/Labour';
+import { Gst } from './pages/Gst';
 import { Stock } from './pages/Stock';
 import { Weighbridges } from './pages/Weighbridges';
 import { Shell } from './shell/Shell';
@@ -46,6 +47,7 @@ export function App() {
     <Shell me={me.data}>
       <Routes>
         {pages.includes('dashboard') && <Route path="/dashboard" element={<Dashboard />} />}
+        {pages.includes('gst') && <Route path="/gst" element={<Gst />} />}
         {pages.includes('labour') && <Route path="/labour" element={<Labour />} />}
         {pages.includes('energy') && <Route path="/energy" element={<Energy />} />}
         {pages.includes('maintenance') && <Route path="/maintenance" element={<Maintenance />} />}

@@ -94,6 +94,7 @@ public final class Harness {
     if (only.isEmpty() || only.contains("energy")) scenario("energy", in.millos.app.energy.EnergyScenario::run);
     if (only.isEmpty() || only.contains("labour")) scenario("labour", in.millos.app.labour.LabourScenario::run);
     if (only.isEmpty() || only.contains("reports")) scenario("reports", () -> in.millos.app.reports.ReportsScenario.run(plant));
+    if (only.isEmpty() || only.contains("gst")) scenario("gst", in.millos.app.gst.GstScenario::run);
     if (only.isEmpty() || only.contains("admin")) scenario("admin", in.millos.app.admin.AdminScenario::run);
     if (only.isEmpty() || only.contains("ops")) scenario("ops", in.millos.app.ops.OpsScenario::run);
     if (only.isEmpty() || only.contains("web")) scenario("web", in.millos.app.web.ErrorMappingScenario::run);

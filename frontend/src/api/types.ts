@@ -119,3 +119,13 @@ export interface WageSheetRow { id: string; fromDate: string; toDate: string; st
 export interface WageLine { workerId: string; code: string; name: string; kind: string; days: number; timeWages: number; pieceWages: number; gross: number; pfEmployee: number; esiEmployee: number;
   advanceRecovered: number; net: number; belowMinimum: boolean; notes: string; paidMode: 'CASH' | 'BANK' | null; paidReference: string | null; paidOn: string | null }
 export interface WageSheet extends Omit<WageSheetRow, 'workers' | 'belowMinimum'> { approvalNote: string | null; lines: WageLine[] }
+export interface GstRateRow { rate: number; taxable: number; igst: number; cgst: number; sgst: number }
+export interface GstInvoiceRows { invoiceNo: string; date: string; customerName: string; customerGstin: string | null; placeOfSupply: string; value: number; rows: GstRateRow[] }
+export interface GstReport { period: string; gstin: string; invoices: number; b2b: GstInvoiceRows[]; b2cl: GstInvoiceRows[];
+  b2cs: { supplyType: string; placeOfSupply: string; rate: number; taxable: number; igst: number; cgst: number; sgst: number }[];
+  exempt: { supplyType: string; value: number }[];
+  hsn: { b2b: boolean; hsn: string; description: string; rate: number; qtyMt: number; value: number; taxable: number; igst: number; cgst: number; sgst: number }[];
+  documents: { prefix: string; from: string; to: string; issued: number; missingNumbers: number }[];
+  gstr3b: { taxable: number; igst: number; cgst: number; sgst: number; exempt: number; interStateUnregisteredByState: Record<string, [number, number]> };
+  checks: { level: 'ERROR' | 'WARNING'; invoiceNo: string; message: string }[] }
+export interface GstFiling { returnType: 'GSTR1' | 'GSTR3B'; arn: string; filedOn: string; filedBy: string; invoices: number; taxable: number; tax: number }

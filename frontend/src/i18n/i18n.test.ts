@@ -34,7 +34,7 @@ describe('interface languages', () => {
     });
   }
 
-  const STATUTORY = ['GSTIN', 'HSN', 'IGST', 'CGST', 'SGST', 'IRN', 'PAN', 'MTBF', 'MTTR'];
+  const STATUTORY = ['GSTIN', 'HSN', 'IGST', 'CGST', 'SGST', 'IRN', 'PAN', 'MTBF', 'MTTR', 'ARN'];
   it('every visible string in the pages goes through the catalogue', () => {
     // JSX text that starts with a letter and is not inside {…}: an untranslated label.
     const offenders: string[] = [];
