@@ -221,6 +221,15 @@ weighbridge. CMR trucks already in the yard when V17 arrives are marked legacy a
 Upgrade tests: `bash backend/db-tests/upgrade.sh [port]` applies each migration that has a `db-tests/upgrade/V<n>/` folder to
 data as mills have it (before.sql) and checks the result (after.sql). Runs in CI.
 
+## Operations
+
+The worker publishes database events to Pub/Sub (`OutboxRelay`, oldest first, at least once with an `eventId`) and runs the
+nightly job at 02:30 IST (`NightlyOps`: next months' partitions, `ops_integrity_report()` across all mills, retention of
+working data only). Backups: Cloud SQL (30 days, 7 days point-in-time) plus a nightly export to another region
+(`infra/terraform/backup.tf`). `backend/tools/restore-drill.sh` proves a backup restores and is sound; CI runs it.
+Recovery targets, alert actions, retention and the go-live checklist: [docs/runbook-gcp.md](docs/runbook-gcp.md).
+The API refuses to start on Cloud Run with the `local` profile; `/actuator/prometheus` is for platform admins only.
+
 ## Weighbridge security
 
 - Every weighbridge has its own key. The owner registers it once: `POST /api/v1/devices/weighbridges {"plantId": …, "code": "WB-1"}`

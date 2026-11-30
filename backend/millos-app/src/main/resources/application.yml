@@ -31,6 +31,9 @@ millos:
   outbox.relay:
     enabled: ${OUTBOX_RELAY:false}
     delay-ms: 500
+  ops.nightly:
+    enabled: ${OPS_NIGHTLY:false}
+    cron: ${OPS_NIGHTLY_CRON:0 30 2 * * *}
   ai:
     provider: ${AI_PROVIDER:rules}
     vertex:
@@ -40,6 +43,7 @@ millos:
 management:
   endpoints.web.exposure.include: health,info,prometheus
   endpoint.health.probes.enabled: true
+  endpoint.health.group.readiness.include: readinessState,db  # not ready when the database is unreachable
   tracing.sampling.probability: ${TRACE_SAMPLING:0.1}
 server:
   shutdown: graceful

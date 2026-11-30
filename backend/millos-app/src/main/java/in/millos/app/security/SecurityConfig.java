@@ -30,6 +30,7 @@ public class SecurityConfig {
             .requestMatchers("/actuator/health/**", "/actuator/info", "/dev/**").permitAll()
             .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
             .requestMatchers("/platform/**").hasRole("PLATFORM_ADMIN")
+            .requestMatchers("/actuator/prometheus").hasRole("PLATFORM_ADMIN") // metrics span all mills
             .anyRequest().authenticated())
         .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwtConverter())))
         .addFilterAfter(tenants, BearerTokenAuthenticationFilter.class)

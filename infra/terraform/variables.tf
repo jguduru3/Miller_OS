@@ -24,3 +24,8 @@ variable "api_max_instances" {
   default = 40
 }
 variable "alert_email" { type = string }
+variable "backup_region" {
+  type        = string
+  default     = "asia-south2" # Delhi: a different region from the database (Mumbai), still in India for data residency
+  description = "Region of the bucket that holds nightly database exports, away from the database region"
+}

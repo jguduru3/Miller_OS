@@ -72,6 +72,8 @@ jobs:
         with: { distribution: temurin, java-version: '21' }
       - name: Service scenarios (real gate and production services against PostgreSQL, Spring replaced by stand-ins)
         run: bash backend/tools/service-harness/run.sh 5432
+      - name: Restore drill (back up the scenario database, restore it, check integrity and row counts)
+        run: bash backend/tools/restore-drill.sh --from-db millos_harness 5432
 
   full-stack:
     name: Full stack · API features, stress, browser e2e

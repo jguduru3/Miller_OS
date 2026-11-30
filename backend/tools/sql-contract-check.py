@@ -15,7 +15,7 @@ MIG = os.path.join(ROOT, "millos-app", "src", "main", "resources", "db", "migrat
 ENV = dict(os.environ, PGPASSWORD=os.environ.get("PGPASSWORD", "postgres"))
 PSQL = ["psql", "-h", "localhost", "-p", PORT, "-U", "postgres", "-X", "-q", "-v", "ON_ERROR_STOP=1"]
 # Statements that need the platform role (cross-tenant reads, tenant table) run as millos_platform.
-PLATFORM_FILES = ("PlatformTenantController", "TenantStatusFilter", "DevAuthController", "MeController", "UserDirectory")
+PLATFORM_FILES = ("PlatformTenantController", "TenantStatusFilter", "DevAuthController", "MeController", "UserDirectory", "OutboxRelay", "NightlyOps")
 
 
 def psql(db, sql, check=True):

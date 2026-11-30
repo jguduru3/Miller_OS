@@ -81,7 +81,7 @@ resource "google_cloud_run_v2_service" "worker" {
         startup_cpu_boost = true
       }
       dynamic "env" {
-        for_each = merge(local.common_env, { DB_PLATFORM_USER = google_sql_user.worker.name, DB_APP_USER = google_sql_user.worker.name, OUTBOX_RELAY = "true" })
+        for_each = merge(local.common_env, { DB_PLATFORM_USER = google_sql_user.worker.name, DB_APP_USER = google_sql_user.worker.name, OUTBOX_RELAY = "true", OPS_NIGHTLY = "true" })
         content {
           name  = env.key
           value = env.value
