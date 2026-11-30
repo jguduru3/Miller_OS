@@ -21,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.*;
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {"millos.outbox.relay.enabled=true", "millos.outbox.relay.delay-ms=3600000", "millos.ops.nightly.enabled=true",
     "millos.ops.nightly.cron=-", "millos.events.sink=log"})
+// Spring Boot turns metrics export off in tests; the prometheus endpoint exists only with it on.
+@org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability
 class OpsIT extends AbstractIntegrationTest {
   @Autowired MockMvc mvc;
   @Autowired OutboxRelay relay;

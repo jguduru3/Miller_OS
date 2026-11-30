@@ -22,6 +22,12 @@ fail() {
 }
 start=$(date +%s)
 
+# Use the client tools of the server's major version when installed (runners carry several); a newer pg_dump writes
+# settings an older server does not know (e.g. transaction_timeout from 17), which pg_restore would then refuse.
+SERVER_MAJOR=$("${P[@]}" -d postgres -Atc "show server_version_num" | cut -c1-2)
+[ -x "/usr/lib/postgresql/$SERVER_MAJOR/bin/pg_dump" ] && export PATH="/usr/lib/postgresql/$SERVER_MAJOR/bin:$PATH"
+CLIENT_MAJOR=$(pg_dump --version | grep -oE '[0-9]+' | head -1)
+
 if [ "$MODE" = "--from-db" ]; then
   echo "  pg_dump $(pg_dump --version | awk '{print $NF}'), server $("${P[@]}" -d postgres -Atc 'show server_version')"
   pg_dump -h localhost -p "$PORT" -U postgres -Fc -f "$WORK/source.dump" "$SRC" 2>"$WORK/err.txt" || fail "could not dump $SRC"
@@ -31,7 +37,17 @@ else DUMP="$SRC"; [ -f "$DUMP" ] || fail "no such file $DUMP"; fi
 "${P[@]}" -d postgres -c "drop database if exists $DRILL" -c "create database $DRILL" >/dev/null
 case "$DUMP" in
   *.sql) "${P[@]}" -d "$DRILL" -f "$DUMP" >/dev/null 2>"$WORK/err.txt" || fail "restoring the SQL export failed" ;;
-  *)     pg_restore -h localhost -p "$PORT" -U postgres -d "$DRILL" --no-owner --exit-on-error "$DUMP" 2>"$WORK/err.txt" || fail "pg_restore failed" ;;
+  *) if [ "$CLIENT_MAJOR" -gt "$SERVER_MAJOR" ]; then
+       # Client newer than the server and no matching one installed: restore as SQL without the settings this server lacks.
+       echo "  pg_restore $CLIENT_MAJOR is newer than the server ($SERVER_MAJOR): restoring as SQL"
+       pg_restore --no-owner -f - "$DUMP" 2>"$WORK/err.txt" | while IFS= read -r line; do
+         case "$line" in "SET "*) setting=${line#SET }; setting=${setting%% *}
+           if [ "$("${P[@]}" -d postgres -Atc "select count(*) from pg_settings where name = '$setting'")" = "0" ]; then echo "  skipped: $line" >&2; continue; fi;; esac
+         printf '%s\n' "$line"
+       done | "${P[@]}" -d "$DRILL" >/dev/null 2>>"$WORK/err.txt" || fail "restoring (as SQL) failed"
+     else
+       pg_restore -h localhost -p "$PORT" -U postgres -d "$DRILL" --no-owner --exit-on-error "$DUMP" 2>"$WORK/err.txt" || fail "pg_restore failed"
+     fi ;;
 esac
 restored=$(date +%s); echo "  restored in $((restored - start)) s"
 

@@ -48,7 +48,8 @@ class QcFlowIT extends AbstractIntegrationTest {
         .andExpect(status().isCreated()).andExpect(jsonPath("$.verdict").value("FAIL")).andExpect(jsonPath("$.lotState").value("HELD")).andReturn().getResponse().getContentAsString();
     String testId = JsonPath.read(body, "$.id");
     mvc.perform(as(get("/api/v1/qc/tests/" + testId + "/certificate"), millA, "QC_MANAGER")).andExpect(status().isUnprocessableEntity());
-    mvc.perform(as(post("/api/v1/qc/lots/" + lot + "/release"), millA, "QC_MANAGER").content("{\"reason\":\"Buyer accepted by email\"}")).andExpect(status().isForbidden());
+    // The QC manager may approve QC work, but not a concession on a test they ran: refused as a business rule.
+    mvc.perform(as(post("/api/v1/qc/lots/" + lot + "/release"), millA, "QC_MANAGER").content("{\"reason\":\"Buyer accepted by email\"}")).andExpect(status().isUnprocessableEntity());
     mvc.perform(as(post("/api/v1/qc/lots/" + lot + "/release"), millA, "OWNER").content("{\"reason\":\"Buyer accepted 5.6% broken by email\"}"))
         .andExpect(jsonPath("$.state").value("RELEASED_UNDER_CONCESSION"));
     mvc.perform(as(get("/api/v1/qc/tests/" + testId + "/certificate"), millA, "OWNER")).andExpect(jsonPath("$.concession").value("Buyer accepted 5.6% broken by email"));
