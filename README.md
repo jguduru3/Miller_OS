@@ -271,6 +271,19 @@ does not record bags).
 MillOS does not file with the GST portal and does not record input tax credit (3B table 4 is the accountant's). The
 B2CL limit and the treatment of zero-rated rice as exempt should be confirmed with the mill's accountant.
 
+## Credit and debit notes
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/sales/invoices/{id}/for-note` | an invoice's lines with what issued notes already credited, debited or returned, and the credit-note deadline |
+| `POST /api/v1/sales/notes` | sales asks for a note: credit (RETURN, RATE_REDUCTION, QUALITY_ALLOWANCE, OTHER) or debit (RATE_INCREASE, OTHER), with a reason printed on it; tax at the invoice's rates and split; credits never above what was invoiced, returns never above what was dispatched; credit notes until 30 November after the invoice's financial year (s.34(2)) |
+| `POST /api/v1/sales/notes/{id}/decision` | owner or mill manager, never the requester, issues (numbered `<plant>/<FY>/C00001` or `D00001`) or rejects with a reason |
+
+An issued credit note settles its own invoice first, then the customer's other open invoices oldest first; what is left
+is the customer's credit and settles the next invoice. A debit note adds to its invoice. Returned goods go back into stock
+at the chosen location. Notes appear in the day book, the Tally export (Credit Note / Debit Note vouchers) and GST
+returns (CDNR, CDNUR, netted into B2CS, HSN and 3B). A filed GSTR-1 month takes no notes; issued notes never change (V24).
+
 ## Operations
 
 **Upgrading a live system:** read [docs/release-modules-1-12.md](docs/release-modules-1-12.md) first. Before merging a

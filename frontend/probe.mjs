@@ -1,0 +1,10 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+p.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+await p.goto('http://localhost:5175/'); await p.getByRole('button', { name: 'Continue' }).click(); await p.getByText('Head rice yield').first().waitFor();
+await p.goto('http://localhost:5175/notes'); await p.waitForTimeout(1500);
+const v = await p.getByLabel(/^Invoice/).locator('option', { hasText: 'Konkan Foods' }).first().getAttribute('value');
+await p.getByLabel(/^Invoice/).selectOption(v); await p.waitForTimeout(1500);
+const snap = await p.locator('main').ariaSnapshot().catch(() => 'n/a');
+console.log(snap.split('\n').filter((l) => /combobox|spinbutton|textbox/.test(l)).join('\n'));
+await b.close();

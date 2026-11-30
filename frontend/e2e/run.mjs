@@ -556,9 +556,9 @@ try {
   await page.goto(BASE + '/notes');
   await page.locator('tr', { hasText: 'Bran moisture above contract' }).getByRole('button', { name: 'Issue', exact: true }).click();
   await page.getByText(/Issued U1\/\d{2}-\d{2}\/C00001/).first().waitFor();
-  const konkan = await page.getByLabel('Invoice', { exact: true }).locator('option', { hasText: 'Konkan Foods' }).first().getAttribute('value');
-  await page.getByLabel('Invoice', { exact: true }).selectOption(konkan);
-  await page.getByLabel('For', { exact: true }).selectOption('RETURN');
+  const konkan = await page.getByRole('combobox', { name: 'Invoice', exact: true }).locator('option', { hasText: 'Konkan Foods' }).first().getAttribute('value');
+  await page.getByRole('combobox', { name: 'Invoice', exact: true }).selectOption(konkan);
+  await page.getByRole('combobox', { name: 'For', exact: true }).selectOption('RETURN');
   await page.getByLabel('Returned goods go into').selectOption({ index: 1 });
   await page.getByLabel('Quantity on RICE-HEAD-1121').fill('2');
   await page.getByLabel('Reason, printed on the note').fill('Two MT returned: bags torn in transit');

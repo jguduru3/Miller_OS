@@ -143,7 +143,7 @@ export function salesRoute({ p, m, body, ctx, mill, rule, need, Problem }) {
   }
   if ((r = p.match(/^\/api\/v1\/sales\/plants\/([^/]+)\/dispatches$/)) && m === 'GET') {
     need(ctx, VIEW); return mill.dispatches.slice().reverse().map((d) => ({ id: d.id, invoiceNo: d.invoiceNo, invoiceDate: d.invoiceDate, customer: cust(d.customerId).name, vehicleNo: d.vehicleNo,
-      ewayBillNo: d.ewayBillNo, total: d.total, complianceMode: d.complianceMode, orderNo: find(d.orderId).orderNo }));
+      ewayBillNo: d.ewayBillNo, total: d.total, complianceMode: d.complianceMode, orderNo: mill.orders.find((o) => o.id === d.orderId)?.orderNo ?? null }));  // demo GST invoices carry no order
   }
   if ((r = p.match(/^\/api\/v1\/sales\/dispatches\/([^/]+)\/invoice$/)) && m === 'GET') {
     need(ctx, VIEW); const d = mill.dispatches.find((x) => x.id === r[1]); if (!d) throw new Problem(404, `Invoice ${r[1]} not found`);
