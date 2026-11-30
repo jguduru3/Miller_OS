@@ -10,6 +10,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = 'e2e/screens';
 mkdirSync(OUT, { recursive: true });
 const procs = [];
+class RealStackDone extends Error {}
 let BASE = process.env.E2E_BASE;
 if (!BASE) {
   procs.push(spawn('node', ['mock/server.mjs'], { env: { ...process.env, MOCK_PORT: '8091' }, stdio: 'ignore' }));
@@ -29,10 +30,10 @@ const stopAll = () => procs.forEach((p) => p.kill());
 const step = (s) => console.log('  ✓ ' + s);
 
 let failed = false;
+const errors = []; // page errors; shared with the catch below, which decides pass or fail
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
 
   await page.goto(BASE);
@@ -92,6 +93,12 @@ try {
   await page.goto(BASE + '/purchase');
   await page.getByText('E2E Farmer').first().waitFor();
   step('bill appears in the purchase register');
+
+  if (process.env.E2E_BASE) {
+    // Against a real stack the gate flow above runs on that stack's own demo data. The module screens below use the mock
+    // API's demo data (machines, meters, CMR agreements, wage sheets...) and run in the mock pass.
+    throw new RealStackDone();
+  }
 
   // Maker-checker and cancellation: a manual gross weight waits for approval; its author cannot approve it.
   await page.goto(BASE + '/gate');
@@ -583,8 +590,14 @@ try {
   if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
   console.log(`\nE2E passed. Screenshots in ${OUT}/`);
 } catch (e) {
-  failed = true;
-  console.error('\nE2E FAILED:', e.message);
+  if (e instanceof RealStackDone && !errors.length) {
+    console.log('\nE2E passed against the real stack (gate flow); module screens run in the mock pass.');
+  } else {
+    failed = true;
+    const msg = e instanceof RealStackDone ? 'page errors: ' + errors.join(' | ') : e.message;
+    console.error('\nE2E FAILED:', msg);
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=Browser e2e${process.env.E2E_BASE ? ' (real stack)' : ' (mock)'}::${String(msg).replace(/\s+/g, ' ').slice(0, 900)}`);
+  }
 } finally {
   await browser.close();
   stopAll();

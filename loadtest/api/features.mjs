@@ -134,7 +134,7 @@ const cnt = await call('POST', '/api/v1/stock/counts', store, { plantId: plant, 
 ok('physical count reconciles', cnt.status === 200, JSON.stringify(cnt.body));
 ok('count with negative qty -> 400', (await call('POST', '/api/v1/stock/counts', store, { plantId: plant, location: 'Silo 1', item: 'X', physicalMt: -1, ratePerQuintal: 1 })).status === 400);
 const bills = await call('GET', '/api/v1/purchase/bills?limit=5', pm);
-ok('purchase register lists bill', bills.status === 200 && bills.body.some(b => b.billNo === 'PB-' + det.body.tokenNo), JSON.stringify(bills.body).slice(0, 200));
+ok('purchase register lists bill (plant-scoped number PB-<plant>-<token>)', bills.status === 200 && bills.body.some(b => new RegExp('^PB-[A-Z0-9]+-' + det.body.tokenNo + '$').test(b.billNo)), JSON.stringify(bills.body).slice(0, 200));
 ok('bills limit=-5 clamps (200)', (await call('GET', '/api/v1/purchase/bills?limit=-5', pm)).status === 200);
 const cmr = await call('GET', '/api/v1/cmr/control-tower', owner);
 ok('CMR control tower 200', cmr.status === 200 && Array.isArray(cmr.body), String(cmr.status) + JSON.stringify(cmr.body).slice(0, 200));
@@ -204,3 +204,5 @@ try {
 } catch (e) { ok('edge reachable', false, e.message); }
 
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) { console.log('FAILURES:\n - ' + failures.join('\n - ')); process.exitCode = 1; }
+// In GitHub Actions each failure is also an annotation, readable on the job page without signing in.
+if (process.env.GITHUB_ACTIONS) for (const f of failures.slice(0, 10)) console.log(`::error title=API feature check::${f.replace(/\s+/g, ' ').slice(0, 600)}`);
