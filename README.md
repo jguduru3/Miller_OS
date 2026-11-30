@@ -291,6 +291,16 @@ returns (CDNR, CDNUR, netted into B2CS, HSN and 3B). A filed GSTR-1 month takes 
 first broken sequence) and `GET /api/v1/audit/kinds`. Read-only, for the owner and the mill's CA. The Audit log screen
 has All activity and Settings history (`admin.setting.*`: before, after and reason), filters and a CSV download.
 
+## Import from Excel
+
+`POST /api/v1/import/{parties|customers|workers|opening-stock}?commit=false|true` with `{plantId, fileName, rows}`.
+Every row is checked with the screens' rules and for duplicates (in the database and within the file); problems are
+reported by spreadsheet row (header = row 1). `commit=false` previews; `commit=true` writes nothing unless every row is
+clean, then all rows in one transaction, recorded in `import_batch` (V26) and the audit trail. At most 2,000 rows.
+Who: parties (settings or purchase approvers), customers (sales approvers), workers (labour approvers), opening stock
+(inventory approvers). The Import from Excel screen reads .xlsx (first sheet; no third-party library) and .csv, offers a
+template per kind, and shows each row's problem before anything is imported.
+
 ## Operations
 
 **Upgrading a live system:** read [docs/release-modules-1-12.md](docs/release-modules-1-12.md) first. Before merging a

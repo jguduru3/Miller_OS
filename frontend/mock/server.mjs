@@ -18,6 +18,7 @@ import { labourRoute, seedLabour } from './labour.mjs';
 import { gstRoute, seedGst } from './gst.mjs';
 import { notesRoute, seedNotes } from './notes.mjs';
 import { auditRoute, seedAudit } from './audit.mjs';
+import { importRoute } from './import.mjs';
 
 const PORT = Number(process.env.MOCK_PORT ?? 8090);
 const SETTINGS = { moistureStandardPct: 17, moistureRejectPct: 21, foreignMatterStandardPct: 1, bagWeightKg: 0.65, hamaliPerBag: 6, hamaliBorneBy: 'MILL', brokerCommissionPct: 2.5 };
@@ -187,6 +188,7 @@ async function route(req, url, body) {
   { const out = gstRoute({ p, m, url, body, ctx, mill, rule, need }); if (out !== undefined) return out; }
   { const out = notesRoute({ p, m, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
   { const out = auditRoute({ p, m, url, ctx, mill, need }); if (out !== undefined) return out; }
+  { const out = importRoute({ p, m, url, body, ctx, mill, need, Problem }); if (out !== undefined) return out; }
   let r;
   if ((r = p.match(/^\/api\/v1\/stock\/plants\/([^/]+)\/balance$/))) { rule(r[1] === mill.plant.id, 'Unknown plant'); return mill.stock; }
   if ((r = p.match(/^\/api\/v1\/gate\/plants\/([^/]+)\/board$/))) {

@@ -1109,7 +1109,31 @@ export const MESSAGES = [
   "Settings history",
   "What",
   "Who",
-  "record, value or reason"
+  "record, value or reason",
+  "1. Fill the template",
+  "2. Choose the file",
+  "3. Check and import",
+  "All {n} rows are correct.",
+  "An Excel workbook (.xlsx; the first sheet is read) or a CSV file. Row 1 is the header.",
+  "Columns",
+  "Download template",
+  "Import from Excel",
+  "Import {n} rows",
+  "Imported {n} rows",
+  "Kind is FARMER, BROKER, TRADER, SUPPLIER, TRANSPORTER or AGENCY.",
+  "Kind is PERMANENT, CASUAL or HAMALI. Hamali workers need a gang; new gangs are created. One leader per gang.",
+  "Locations must already exist (Inventory). One opening balance per location and item.",
+  "Missing columns: {cols}",
+  "Opening stock",
+  "Problem",
+  "Row",
+  "Set a mill up from a spreadsheet. Every row is checked first; nothing is written unless all rows are correct.",
+  "Spreadsheet",
+  "State code is taken from the GSTIN when left empty; without a GSTIN give it (36 for Telangana).",
+  "What to import",
+  "You cannot import any kind of record.",
+  "{file}: {n} rows read",
+  "{n} rows need correcting in the file; nothing has been imported."
 ] as const;
 
 export type MessageKey = (typeof MESSAGES)[number];

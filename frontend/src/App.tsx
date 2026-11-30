@@ -22,6 +22,7 @@ import { Labour } from './pages/Labour';
 import { Gst } from './pages/Gst';
 import { Notes } from './pages/Notes';
 import { Audit } from './pages/Audit';
+import { Import } from './pages/Import';
 import { Stock } from './pages/Stock';
 import { Weighbridges } from './pages/Weighbridges';
 import { Shell } from './shell/Shell';
@@ -49,6 +50,7 @@ export function App() {
     <Shell me={me.data}>
       <Routes>
         {pages.includes('dashboard') && <Route path="/dashboard" element={<Dashboard />} />}
+        {pages.includes('import') && <Route path="/import" element={<Import />} />}
         {pages.includes('audit') && <Route path="/audit" element={<Audit />} />}
         {pages.includes('notes') && <Route path="/notes" element={<Notes />} />}
         {pages.includes('gst') && <Route path="/gst" element={<Gst />} />}

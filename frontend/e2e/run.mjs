@@ -675,6 +675,23 @@ try {
   await page.screenshot({ path: `${OUT}/25-audit.png`, fullPage: false });
   step('audit chain verified; settings history shows the approval limit 1,00,000 → 2,50,000 with its reason; CSV downloaded');
 
+  // Import from Excel: a file with a bad mobile is shown row by row and nothing is imported; a real .xlsx (shared strings,
+  // sparse cells) imports its three parties, which then appear under Parties.
+  await page.goto(BASE + '/import');
+  const fileInput = page.getByLabel('Spreadsheet');
+  await fileInput.setInputFiles({ name: 'parties-bad.csv', mimeType: 'text/csv', buffer: Buffer.from('Kind,Name,Mobile\r\nFARMER,Bad Phone Farmer,12345\r\n') });
+  await page.getByText(/1 rows need correcting in the file; nothing has been imported/).first().waitFor();
+  await page.getByText(/'12345' is not a 10-digit Indian mobile number/).first().waitFor();
+  if (await page.getByRole('button', { name: /^Import \d+ rows$/ }).isEnabled()) throw new Error('import allowed with problems');
+  await fileInput.setInputFiles('src/lib/__fixtures__/parties-excel-style.xlsx');
+  await page.getByText('All 3 rows are correct.').first().waitFor();
+  await page.screenshot({ path: `${OUT}/26-import.png`, fullPage: false });
+  await page.getByRole('button', { name: 'Import 3 rows' }).click();
+  await page.getByText('Imported 3 rows').first().waitFor();
+  await page.goto(BASE + '/parties');
+  await page.getByText('Laxmi Traders').first().waitFor();
+  step('a CSV with a bad mobile is shown by row and not imported; an Excel workbook imports 3 parties, now listed under Parties');
+
   if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
   console.log(`\nE2E passed. Screenshots in ${OUT}/`);
 } catch (e) {

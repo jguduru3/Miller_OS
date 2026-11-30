@@ -31,8 +31,9 @@ const NAV: Record<Page, { label: MessageKey; icon: IconName; section: MessageKey
   settings: { label: 'Mill settings', icon: 'grid', section: 'Settings' },
   weighbridges: { label: 'Weighbridges', icon: 'key', section: 'Settings' },
   audit: { label: 'Audit log', icon: 'key', section: 'Settings' },
+  import: { label: 'Import from Excel', icon: 'unload', section: 'Settings' },
 };
-const ORDER: Page[] = ['dashboard', 'reports', 'gate', 'production', 'qc', 'stock', 'maintenance', 'energy', 'labour', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit'];
+const ORDER: Page[] = ['dashboard', 'reports', 'gate', 'production', 'qc', 'stock', 'maintenance', 'energy', 'labour', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import'];
 
 const PlantCtx = createContext<{ plantId: string; me: Me }>({ plantId: '', me: {} as Me });
 export const usePlant = () => useContext(PlantCtx);

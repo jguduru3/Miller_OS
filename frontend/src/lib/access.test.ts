@@ -1,11 +1,11 @@
-import { can, navFor } from './access';
+import { can, canImport, navFor } from './access';
 
 describe('access (mirrors the backend AccessPolicy)', () => {
   it('weighbridge operator sees only the gate desk', () => {
     expect(navFor(['WEIGHBRIDGE_OPERATOR'])).toEqual(['gate']);
   });
   it('owner sees every built module', () => {
-    expect(navFor(['OWNER'])).toEqual(['dashboard', 'reports', 'gate', 'production', 'qc', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'stock', 'maintenance', 'energy', 'labour', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit']);
+    expect(navFor(['OWNER'])).toEqual(['dashboard', 'reports', 'gate', 'production', 'qc', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'stock', 'maintenance', 'energy', 'labour', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import']);
   });
   it('only the owner manages users and settings; purchase and accounts staff keep the party master', () => {
     expect(navFor(['MILL_MANAGER'])).not.toContain('users');
@@ -28,6 +28,12 @@ describe('access (mirrors the backend AccessPolicy)', () => {
     expect(navFor(['CA'])).toEqual(['dashboard', 'reports', 'accounts', 'gst', 'parties', 'audit']);
     expect(navFor(['ACCOUNTANT'])).toContain('labour');
     expect(navFor(['CA'])).not.toContain('labour');
+    // Import: whoever approves that kind of record; the page offers only what they may import.
+    expect(navFor(['ACCOUNTANT'])).not.toContain('import');
+    expect(navFor(['STORE_MANAGER'])).toContain('import');
+    expect(canImport(['STORE_MANAGER'], 'opening-stock')).toBe(true);
+    expect(canImport(['STORE_MANAGER'], 'parties')).toBe(false);
+    expect(canImport(['SALES'], 'customers')).toBe(false);
     expect(can(['CA'], 'GATE', 'CREATE')).toBe(false);
     expect(can(['CA'], 'ACCOUNTS', 'CREATE')).toBe(false);
     expect(can(['ACCOUNTANT'], 'ACCOUNTS', 'CREATE')).toBe(true);
@@ -39,7 +45,7 @@ describe('access (mirrors the backend AccessPolicy)', () => {
     expect(can(['QC_MANAGER'], 'GATE', 'CREATE')).toBe(false);
   });
   it('roles combine', () => {
-    expect(navFor(['STORE_MANAGER', 'PURCHASE_MANAGER'])).toEqual(['dashboard', 'reports', 'gate', 'purchase', 'stock', 'labour', 'parties']);
+    expect(navFor(['STORE_MANAGER', 'PURCHASE_MANAGER'])).toEqual(['dashboard', 'reports', 'gate', 'purchase', 'stock', 'labour', 'parties', 'import']);
   });
   it('production manager runs lots and approves corrections; only the owner manages weighbridge keys', () => {
     expect(navFor(['PRODUCTION_MANAGER'])).toEqual(['production', 'qc', 'stock', 'maintenance']);

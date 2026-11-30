@@ -19,6 +19,7 @@ import in.millos.domain.maintenance.MaintenanceRuleViolation;
 import in.millos.domain.energy.EnergyRuleViolation;
 import in.millos.domain.labour.LabourRuleViolation;
 import in.millos.domain.gst.GstReturnRuleViolation;
+import in.millos.app.importer.ImportService;
 import in.millos.app.labour.LabourService;
 import in.millos.app.energy.EnergyService;
 import in.millos.app.maintenance.MaintenanceService;
@@ -35,7 +36,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /** RFC 9457 problem responses. Business-rule refusals are 422 with the rule's own wording so desks can show it as-is. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
-  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class, ProductionRuleViolation.class, QcRuleViolation.class, StockRuleViolation.class, SalesRuleViolation.class, AccountsRuleViolation.class, AdminRuleViolation.class, ReportRuleViolation.class, CmrRuleViolation.class, MaintenanceRuleViolation.class, EnergyRuleViolation.class, LabourRuleViolation.class, GstReturnRuleViolation.class})
+  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class, ProductionRuleViolation.class, QcRuleViolation.class, StockRuleViolation.class, SalesRuleViolation.class, AccountsRuleViolation.class, AdminRuleViolation.class, ReportRuleViolation.class, CmrRuleViolation.class, MaintenanceRuleViolation.class, EnergyRuleViolation.class, LabourRuleViolation.class, GstReturnRuleViolation.class, ImportService.ImportRefused.class})
   ProblemDetail rule(RuntimeException e) { return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", e.getMessage()); }
 
   @ExceptionHandler(OptimisticLockingFailureException.class)
