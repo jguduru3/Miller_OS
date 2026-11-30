@@ -1,6 +1,7 @@
 package in.millos.app.reports;
 
 import in.millos.app.cmr.CmrService;
+import in.millos.app.maintenance.MaintenanceService;
 import in.millos.app.stock.InventoryService;
 import in.millos.domain.yield.Fraction;
 import in.millos.domain.production.OutputItems;
@@ -40,9 +41,12 @@ public class ReportsService {
   private final JdbcClient jdbc;
   private final InventoryService inventory;
   private final CmrService cmr;
+  private final MaintenanceService maintenance;
   private final Clock clock;
 
-  public ReportsService(JdbcClient jdbc, InventoryService inventory, CmrService cmr, Clock clock) { this.jdbc = jdbc; this.inventory = inventory; this.cmr = cmr; this.clock = clock; }
+  public ReportsService(JdbcClient jdbc, InventoryService inventory, CmrService cmr, MaintenanceService maintenance, Clock clock) {
+    this.jdbc = jdbc; this.inventory = inventory; this.cmr = cmr; this.maintenance = maintenance; this.clock = clock;
+  }
 
   private LocalDate today() { return LocalDate.now(clock.withZone(INDIA)); }
   private double hoursSince(Object ts) { return ts == null ? 0 : Duration.between(((Timestamp) ts).toInstant(), Instant.now(clock)).toMinutes() / 60.0; }
@@ -105,6 +109,14 @@ public class ReportsService {
         atRisk.stream().map(x -> x.position().balanceMt()).reduce(BigDecimal.ZERO, BigDecimal::add), "cmr"));
     long unrecorded = jdbc.sql("select count(*) from cmr_ack where result = 'PENDING' and delivered_on < ?").param(Date.valueOf(today.minusDays(7))).query(Long.class).single();
     out.add(new Alert("CMR_RESULTS_PENDING", Alert.Severity.MEDIUM, unrecorded, null, "cmr"));
+
+    // Maintenance: statutory certificates (boiler, weighbridge stamping) first, then other upkeep, and machines stopped now.
+    List<Map<String, Object>> tasks = maintenance.tasks(plantId);
+    out.add(new Alert("STATUTORY_OVERDUE", Alert.Severity.HIGH, tasks.stream().filter(t -> Boolean.TRUE.equals(t.get("statutory")) && "OVERDUE".equals(t.get("status"))).count(), null, "maintenance"));
+    out.add(new Alert("STATUTORY_DUE_SOON", Alert.Severity.MEDIUM, tasks.stream().filter(t -> Boolean.TRUE.equals(t.get("statutory")) && "DUE_SOON".equals(t.get("status"))).count(), null, "maintenance"));
+    out.add(new Alert("MAINTENANCE_OVERDUE", Alert.Severity.MEDIUM, tasks.stream().filter(t -> !Boolean.TRUE.equals(t.get("statutory")) && "OVERDUE".equals(t.get("status"))).count(), null, "maintenance"));
+    long stopped = jdbc.sql("select count(*) from breakdown b join machine m on m.id = b.machine_id where m.plant_id = ? and b.ended_at is null and b.severity = 'STOPPED'").param(plantId).query(Long.class).single();
+    out.add(new Alert("MACHINES_STOPPED", Alert.Severity.HIGH, stopped, null, "maintenance"));
 
     List<Map<String, Object>> ageing = inventory.ageing(plantId);
     BigDecimal oldMt = ageing.stream().map(a -> dec(a.get("over180"))).reduce(BigDecimal.ZERO, BigDecimal::add);

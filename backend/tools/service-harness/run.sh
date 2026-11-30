@@ -15,5 +15,5 @@ APP="$ROOT/millos-app/src/main/java/in/millos/app"
 rm -rf "$OUT/classes"; mkdir -p "$OUT/classes"
 javac -nowarn -d "$OUT/classes" -cp "$JAR" $(find "$HERE/stubs" "$HERE/scenarios" "$ROOT/millos-domain/src/main/java" -name '*.java') \
   "$APP/tenancy/TenantContext.java" "$APP/audit/AuditService.java" "$APP"/gate/*.java "$APP"/device/*.java "$APP"/production/*.java "$APP"/qc/*.java \
-  "$APP"/stock/*.java "$APP"/sales/*.java "$APP"/accounts/*.java "$APP"/admin/*.java "$APP"/reports/*.java "$APP"/cmr/*.java "$APP"/ops/EventSink.java "$APP"/ops/LogEventSink.java "$APP"/ops/OutboxRelay.java "$APP"/ops/NightlyOps.java "$APP"/ops/StartupGuard.java "$APP/security/UserDirectory.java" "$APP/web/ApiExceptionHandler.java" 2>&1 | grep -v '^Note' || true
+  "$APP"/stock/*.java "$APP"/sales/*.java "$APP"/accounts/*.java "$APP"/admin/*.java "$APP"/reports/*.java "$APP"/cmr/*.java "$APP"/maintenance/*.java "$APP"/ops/EventSink.java "$APP"/ops/LogEventSink.java "$APP"/ops/OutboxRelay.java "$APP"/ops/NightlyOps.java "$APP"/ops/StartupGuard.java "$APP/security/UserDirectory.java" "$APP/web/ApiExceptionHandler.java" 2>&1 | grep -v '^Note' || true
 java -Dstdout.encoding=UTF-8 -cp "$OUT/classes:$JAR" in.millos.app.Harness "jdbc:postgresql://localhost:$PORT/millos_harness" "${MILLOS_ROLE_PASSWORD:-millos}" "${PGPASSWORD:-postgres}" "$@"

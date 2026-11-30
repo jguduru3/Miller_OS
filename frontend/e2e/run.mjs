@@ -421,6 +421,55 @@ try {
   await page.keyboard.press('Escape');
   await page.screenshot({ path: `${OUT}/19b-cmr.png`, fullPage: false });
 
+  // Maintenance: the statutory boiler certificate due soon is renewed; a breakdown is reported and closed; a meter going
+  // back is refused; a machine is registered and its upkeep scheduled.
+  await page.goto(BASE + '/maintenance');
+  const boiler = page.locator('tr', { hasText: 'Boiler inspection (IBR)' });
+  await boiler.getByText('Due soon').waitFor();
+  await boiler.getByText('Statutory').waitFor();
+  await boiler.getByRole('button', { name: 'Done' }).click();
+  await page.getByLabel('Certificate number').fill('IBR/TS/2026/1187');
+  await page.getByLabel('Certificate valid to').fill(new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 10));
+  await page.getByRole('button', { name: 'Record work' }).click();
+  await page.getByText('Boiler inspection (IBR) recorded').first().waitFor();
+  await page.locator('tr', { hasText: 'Boiler inspection (IBR)' }).getByText('On schedule').waitFor();
+  step('statutory boiler certificate due in 4 days renewed with its certificate number; now on schedule');
+
+  await page.getByRole('button', { name: 'Machines', exact: true }).click();
+  await page.locator('tr', { hasText: 'HUSK-1' }).getByRole('button', { name: 'Report breakdown' }).click();
+  await page.getByLabel(/What is wrong with HUSK-1/).fill('Elevator belt slipping, no feed to husker');
+  await page.locator('form').getByRole('button', { name: 'Report breakdown' }).click();
+  await page.getByText('Breakdown reported on HUSK-1').first().waitFor();
+  await page.locator('tr', { hasText: 'HUSK-1' }).getByText('Stopped', { exact: true }).waitFor();
+  await page.locator('tr', { hasText: 'HUSK-2' }).getByRole('button', { name: 'Meter' }).click();
+  await page.getByLabel(/Hour meter for HUSK-2/).fill('900');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByText(/The hour meter cannot go back/).first().waitFor();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Breakdowns', exact: true }).click();
+  await page.locator('tr', { hasText: 'Elevator belt slipping' }).getByRole('button', { name: 'Running again' }).click();
+  await page.getByLabel(/What was done to fix HUSK-1/).fill('Tightened and re-aligned the elevator belt');
+  await page.getByRole('button', { name: 'Close breakdown' }).click();
+  await page.getByText(/HUSK-1 running again after/).first().waitFor();
+  await page.screenshot({ path: `${OUT}/20-maintenance.png`, fullPage: false });
+  step('breakdown reported on HUSK-1 and closed with the fix; an hour meter going back refused');
+
+  await page.getByRole('button', { name: 'Register', exact: true }).click();
+  await page.getByLabel('Code').fill('dest 1');
+  await page.getByLabel('Name').fill('Destoner 1');
+  await page.getByLabel('Kind').selectOption('DESTONER');
+  await page.getByRole('button', { name: 'Add machine' }).click();
+  await page.getByText('Machine DEST-1 added').first().waitFor();
+  const sched = page.locator('.card', { hasText: 'Schedule upkeep' });
+  await sched.locator('select').first().selectOption({ label: 'DEST-1 · Destoner 1' });
+  await sched.getByLabel('Task', { exact: true }).fill('Clean destoner screens');
+  await sched.getByLabel('Days', { exact: true }).fill('30');
+  await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await page.getByText('Upkeep scheduled').first().waitFor();
+  await page.getByRole('button', { name: 'Due work' }).click();
+  await page.locator('tr', { hasText: 'Clean destoner screens' }).getByText('Overdue').waitFor();
+  step('machine DEST-1 registered (code normalised) and its upkeep scheduled; never done, so due now');
+
   await page.goto(BASE + '/weighbridges');
   await page.getByLabel('Weighbridge code').fill('WB-2');
   await page.getByRole('button', { name: 'Register weighbridge' }).click();

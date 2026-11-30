@@ -1,6 +1,7 @@
 // Owner's report for the mock API: alerts, the daily summary and message, gross margin per milling lot. Same shapes,
 // rules and wording as the Spring API (ReportsService, Alert, DailySummary, LotMargin).
 import { cmrRows } from './cmr.mjs';
+import { maintTasks } from './maintenance.mjs';
 
 const VIEW = ['OWNER', 'MILL_MANAGER', 'PURCHASE_MANAGER', 'PRODUCTION_MANAGER', 'STORE_MANAGER', 'QC_MANAGER', 'ACCOUNTANT', 'CA', 'SALES'];
 const ACCOUNTS = ['OWNER', 'MILL_MANAGER', 'ACCOUNTANT', 'CA'];
@@ -42,6 +43,10 @@ function alerts(mill) {
     a('WEIGHBRIDGE_SILENT', 'MEDIUM', silent.length, null, 'weighbridges'),
     a('BELOW_MINIMUM', 'MEDIUM', below.length, null, 'stock'),
     a('CMR_AT_RISK', 'HIGH', cmrRows(mill).filter((x) => x.status === 'OPEN' && x.risk === 'HIGH').length, null, 'cmr', r2(cmrRows(mill).filter((x) => x.status === 'OPEN' && x.risk === 'HIGH').reduce((s, x) => s + x.balanceMt, 0))),
+    a('STATUTORY_OVERDUE', 'HIGH', (mill.maintTasks ? maintTasks(mill) : []).filter((t) => t.statutory && t.status === 'OVERDUE').length, null, 'maintenance'),
+    a('STATUTORY_DUE_SOON', 'MEDIUM', (mill.maintTasks ? maintTasks(mill) : []).filter((t) => t.statutory && t.status === 'DUE_SOON').length, null, 'maintenance'),
+    a('MAINTENANCE_OVERDUE', 'MEDIUM', (mill.maintTasks ? maintTasks(mill) : []).filter((t) => !t.statutory && t.status === 'OVERDUE').length, null, 'maintenance'),
+    a('MACHINES_STOPPED', 'HIGH', (mill.breakdowns ?? []).filter((b) => !b.endedAt && b.severity === 'STOPPED').length, null, 'maintenance'),
     a('CMR_RESULTS_PENDING', 'MEDIUM', (mill.cmrAcks ?? []).filter((k) => k.result === 'PENDING' && daysAgo(k.deliveredOn) > 7).length, null, 'cmr'),
   ].filter((x) => x.count > 0).sort((x, y) => SEV[x.severity] - SEV[y.severity] || (y.amount ?? 0) - (x.amount ?? 0) || y.count - x.count);
 }

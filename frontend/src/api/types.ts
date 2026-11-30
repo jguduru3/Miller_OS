@@ -97,3 +97,10 @@ export interface CmrAgreementRow { id: string; season: string; agency: string; r
 export interface CmrDeliveryRow { id: string; ackNo: string; depot: string; lorryNo: string; bags: number; riceMt: number; frkKg: number | null; deliveredOn: string;
   result: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'REDELIVERED'; resultReason: string | null; resultBy: string | null; item: string | null; location: string | null; lotNo: string | null;
   createdBy: string | null; redeliveredAs: string | null; redeliveryOfAck: string | null }
+export interface MachineRow { id: string; code: string; name: string; kind: string; line: string | null; installedOn: string | null; status: 'ACTIVE' | 'RETIRED';
+  meterHours: number | null; meterReadAt: string | null; openBreakdownId: string | null; openSeverity: 'STOPPED' | 'DEGRADED' | null; openSince: string | null; openDescription: string | null; overdue: number; dueSoon: number }
+export interface MaintTaskRow { id: string; machineId: string; machineCode: string; machineName: string; title: string; intervalDays: number | null; intervalHours: number | null; statutory: boolean;
+  lastDoneOn: string | null; lastDoneBy: string | null; certificateNo: string | null; dueOn: string | null; dueAtHours: number | null; meterHours: number | null; status: 'OK' | 'DUE_SOON' | 'OVERDUE' }
+export interface BreakdownRow { id: string; machineCode: string; machineName: string; line: string | null; severity: 'STOPPED' | 'DEGRADED'; description: string; startedAt: string; endedAt: string | null;
+  reportedBy: string; action: string | null; cause: string | null; costInr: number | null; closedBy: string | null; downtimeMinutes: number | null }
+export interface ReliabilityRow { machineId: string; machineCode: string; machineName: string; failures: number; downtimeHours: number; mtbfHours: number | null; mttrHours: number | null; availabilityPct: number | null }

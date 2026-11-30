@@ -221,6 +221,19 @@ weighbridge. CMR trucks already in the yard when V17 arrives are marked legacy a
 Upgrade tests: `bash backend/db-tests/upgrade.sh [port]` applies each migration that has a `db-tests/upgrade/V<n>/` folder to
 data as mills have it (before.sql) and checks the result (after.sql). Runs in CI.
 
+## Maintenance
+
+| Call | What it does |
+|---|---|
+| `GET/POST /api/v1/maintenance/…/machines` | the machine register (code, kind, line); owner or mill manager registers and retires (with a reason) |
+| `POST /api/v1/maintenance/machines/{id}/readings` | hour meter reading; never backwards |
+| `POST …/machines/{id}/tasks`, `GET …/plants/{id}/tasks` | upkeep due by days, by running hours, or (statutory: boiler IBR inspection, weighbridge Legal Metrology stamping) by certificate expiry; overdue and statutory first |
+| `POST /api/v1/maintenance/tasks/{id}/done` | work done; running-hours work needs the meter, statutory work its certificate number and new validity |
+| `POST /api/v1/maintenance/breakdowns`, `…/{id}/close` | production or maintenance staff report a stop; closed once with what was done; one open per machine |
+| `GET …/plants/{id}/breakdowns?from&to` | breakdowns and per-machine MTBF, MTTR and availability (stoppages only) |
+
+The owner's report adds statutory certificates expired or expiring within a week, upkeep overdue, and machines stopped now.
+
 ## Operations
 
 The worker publishes database events to Pub/Sub (`OutboxRelay`, oldest first, at least once with an `eventId`) and runs the

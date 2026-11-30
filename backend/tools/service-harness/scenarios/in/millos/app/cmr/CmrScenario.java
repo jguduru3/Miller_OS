@@ -78,7 +78,7 @@ public final class CmrScenario {
     ok("the delivery register links the rejected note to its re-delivery", tx(() -> c.deliveries(ag)).stream().anyMatch(k -> "ACK-H-1".equals(k.get("ackNo")) && "ACK-H-2".equals(k.get("redeliveredAs"))));
 
     UUID n3 = (UUID) tx(() -> c.deliver(new DeliveryRequest(ag, plant, "ACK-H-4", "Depot 1 · Nalgonda", "TS 05 UB 8813", 40, d("2"), "Godown CMR-H", "CUSTODY-RICE-HEAD-1121", lot, d("20"), "FRK Store H", today.minusDays(10), null), STORE)).get("id");
-    ReportsService r = new ReportsService(jdbc, new InventoryService(jdbc, new AuditService(jdbc), Clock.systemUTC()), c, Clock.systemUTC());
+    ReportsService r = new ReportsService(jdbc, new InventoryService(jdbc, new AuditService(jdbc), Clock.systemUTC()), c, new in.millos.app.maintenance.MaintenanceService(jdbc, new AuditService(jdbc), Clock.systemUTC()), Clock.systemUTC());
     ok("a note without the depot's result after 10 days shows on the owner's report", tx(() -> r.alerts(plant)).stream().anyMatch(a -> a.code().equals("CMR_RESULTS_PENDING")));
     refused("closing needs every depot result first", CmrRuleViolation.class, "every note", () -> c.closeAgreement(ag, "Allotment cut by agency", OWNER));
     tx(() -> c.recordResult(n3, new ResultRequest("ACCEPTED", null), STORE));

@@ -15,6 +15,8 @@ import in.millos.domain.admin.AdminRuleViolation;
 import in.millos.domain.reports.ReportRuleViolation;
 import in.millos.app.cmr.CmrService;
 import in.millos.domain.cmr.CmrRuleViolation;
+import in.millos.domain.maintenance.MaintenanceRuleViolation;
+import in.millos.app.maintenance.MaintenanceService;
 import in.millos.domain.gate.GateRuleViolation;
 import in.millos.domain.production.ProductionRuleViolation;
 import in.millos.domain.purchase.PurchaseRuleViolation;
@@ -28,13 +30,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /** RFC 9457 problem responses. Business-rule refusals are 422 with the rule's own wording so desks can show it as-is. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
-  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class, ProductionRuleViolation.class, QcRuleViolation.class, StockRuleViolation.class, SalesRuleViolation.class, AccountsRuleViolation.class, AdminRuleViolation.class, ReportRuleViolation.class, CmrRuleViolation.class})
+  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class, ProductionRuleViolation.class, QcRuleViolation.class, StockRuleViolation.class, SalesRuleViolation.class, AccountsRuleViolation.class, AdminRuleViolation.class, ReportRuleViolation.class, CmrRuleViolation.class, MaintenanceRuleViolation.class})
   ProblemDetail rule(RuntimeException e) { return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", e.getMessage()); }
 
   @ExceptionHandler(OptimisticLockingFailureException.class)
   ProblemDetail conflict(RuntimeException e) { return problem(HttpStatus.CONFLICT, "Changed by someone else", e.getMessage()); }
 
-  @ExceptionHandler({GateRepository.TokenNotFound.class, ProductionService.LotNotFound.class, QcService.QcNotFound.class, InventoryService.StockNotFound.class, SalesService.SalesNotFound.class, AccountsService.AccountsNotFound.class, AdminService.AdminNotFound.class, CmrService.CmrNotFound.class})
+  @ExceptionHandler({GateRepository.TokenNotFound.class, ProductionService.LotNotFound.class, QcService.QcNotFound.class, InventoryService.StockNotFound.class, SalesService.SalesNotFound.class, AccountsService.AccountsNotFound.class, AdminService.AdminNotFound.class, CmrService.CmrNotFound.class, MaintenanceService.MaintenanceNotFound.class})
   ProblemDetail notFound(RuntimeException e) { return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage()); }
 
   /** Rules the database enforces itself (triggers), translated to the wording a desk can show. */
@@ -72,6 +74,7 @@ public class ApiExceptionHandler {
     if (cause.contains("a decided count is final")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "This count has already been decided");
     if (cause.contains("sales_order_line_not_over")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "That is more than remains on the order");
     if (cause.contains("dispatch_eway_required")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "An e-way bill is required above ₹50,000");
+    if (cause.contains("breakdown_one_open_per_machine")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "This machine already has an open breakdown");
     if (cause.contains("gate_token_cmr_agreement")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "A CMR truck needs its CMR agreement, and only a CMR truck carries one");
     if (cause.contains("app_user_email_once")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "That email is already a user of this mill");
     if (cause.contains("receipt_cash_269st")) return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", "Cash of ₹2,00,000 or more from one person in a day is not allowed (Income Tax Sec 269ST)");
