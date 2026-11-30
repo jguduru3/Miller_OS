@@ -149,6 +149,9 @@ stay in the default partition; that is expected.
 
 ## 7. Releases and rollback
 
+For a release with migrations: preflight against production first, then the steps in docs/release-modules-1-12.md
+(protected environment, staging, canary, then promotion with canary_percent 100, which also publishes the frontend).
+
 - Migrations only move forward. Redeploying the previous image after a migration works only where the previous code still
   fits the new schema. Most migrations only add, so it does; where one does not, it is listed here:
   - **V17 (CMR):** the previous release cannot open CMR trucks (they now need an agreement). Everything else works.

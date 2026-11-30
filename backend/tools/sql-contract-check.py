@@ -10,8 +10,8 @@ import os, re, subprocess, sys, glob
 
 PORT = sys.argv[1] if len(sys.argv) > 1 else "5432"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP = os.path.join(ROOT, "millos-app", "src", "main", "java")
-MIG = os.path.join(ROOT, "millos-app", "src", "main", "resources", "db", "migration")
+APP = os.environ.get("CONTRACT_APP_DIR") or os.path.join(ROOT, "millos-app", "src", "main", "java")  # another release's code, to check it against this schema
+MIG = os.environ.get("CONTRACT_MIGRATIONS_DIR") or os.path.join(ROOT, "millos-app", "src", "main", "resources", "db", "migration")
 ENV = dict(os.environ, PGPASSWORD=os.environ.get("PGPASSWORD", "postgres"))
 PSQL = ["psql", "-h", "localhost", "-p", PORT, "-U", "postgres", "-X", "-q", "-v", "ON_ERROR_STOP=1"]
 # Statements that need the platform role (cross-tenant reads, tenant table) run as millos_platform.

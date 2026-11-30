@@ -248,6 +248,11 @@ report adds yesterday's unusual energy and grid or solar meters not read.
 
 ## Operations
 
+**Upgrading a live system:** read [docs/release-modules-1-12.md](docs/release-modules-1-12.md) first. Before merging a
+release with migrations, run `backend/tools/preflight-live-upgrade.sh` against production (read-only: blockers that
+would halt the deploy, and the changes mills will notice). CI rehearses the upgrade from the 6c43b12 database
+(`tools/live-upgrade-rehearsal.sh`) and checks the previous API still runs on the new schema (`tools/previous-api-compat.sh`).
+
 The worker publishes database events to Pub/Sub (`OutboxRelay`, oldest first, at least once with an `eventId`) and runs the
 nightly job at 02:30 IST (`NightlyOps`: next months' partitions, `ops_integrity_report()` across all mills, retention of
 working data only). Backups: Cloud SQL (30 days, 7 days point-in-time) plus a nightly export to another region
