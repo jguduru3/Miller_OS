@@ -110,3 +110,12 @@ export interface EnergyDayRow { date: string; gridKwh: number; solarKwh: number;
 export interface EnergySummary { days: EnergyDayRow[]; metersNotRead: { code: string; kind: string; lastReadingDate: string | null }[];
   totals: { gridKwh: number; solarKwh: number; dgKwh: number; dieselLitres: number; kwh: number; milledMt: number; kwhPerMt: number | null; targetKwhPerMt: number; solarSharePct: number | null;
     cost: { gridCost: number; demandCost: number; dieselCost: number; total: number; perMt: number | null } } }
+export interface LabourWorker { id: string; code: string; name: string; kind: 'PERMANENT' | 'CASUAL' | 'HAMALI'; dailyRate: number | null; gangId: string | null; gangName: string | null; leader: boolean;
+  uan: string | null; esiNo: string | null; mobile: string | null; active: boolean; advanceOutstanding: number }
+export interface LabourRoster { gangs: { id: string; name: string; active: boolean }[]; workers: LabourWorker[] }
+export interface AttendanceRow { workerId: string; code: string; name: string; kind: string; gangName: string | null; status: 'P' | 'H' | 'A' | null; locked: boolean }
+export interface PieceRow { id: string; date: string; gangName: string; activity: string; bags: number; ratePerBag: number; amount: number; recordedBags: number | null; overrideReason: string | null; recordedBy: string }
+export interface WageSheetRow { id: string; fromDate: string; toDate: string; status: 'DRAFT' | 'APPROVED' | 'PAID'; preparedBy: string; approvedBy: string | null; gross: number; net: number; pfTotal: number; esiTotal: number; workers: number; belowMinimum: number }
+export interface WageLine { workerId: string; code: string; name: string; kind: string; days: number; timeWages: number; pieceWages: number; gross: number; pfEmployee: number; esiEmployee: number;
+  advanceRecovered: number; net: number; belowMinimum: boolean; notes: string; paidMode: 'CASH' | 'BANK' | null; paidReference: string | null; paidOn: string | null }
+export interface WageSheet extends Omit<WageSheetRow, 'workers' | 'belowMinimum'> { approvalNote: string | null; lines: WageLine[] }

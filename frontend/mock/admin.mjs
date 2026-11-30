@@ -23,6 +23,15 @@ const SETTINGS = [
   ['energy', 'contractDemandKva', 'NUMBER', 0, 10000, 0, 'Contract demand (kVA)', false],
   ['energy', 'dieselPricePerLitre', 'NUMBER', 50, 200, 92, 'Diesel price (₹ per litre)', false],
   ['energy', 'targetKwhPerMt', 'NUMBER', 10, 150, 45, 'Target energy use (kWh per tonne of paddy)', false],
+  ['labour', 'minimumWagePerDay', 'NUMBER', 0, 5000, 0, 'Minimum wage per day (₹; 0 = not set)', true],
+  ['labour', 'pfApplies', 'BOOLEAN', null, null, false, 'Deduct Provident Fund (PF)', true],
+  ['labour', 'pfEmployeePct', 'NUMBER', 0, 12, 12, 'PF: employee share (%)', true],
+  ['labour', 'pfEmployerPct', 'NUMBER', 0, 13, 12, 'PF: employer share (%)', true],
+  ['labour', 'pfWageCeilingMonthly', 'NUMBER', 0, 100000, 15000, 'PF: wage ceiling per month (₹)', true],
+  ['labour', 'esiApplies', 'BOOLEAN', null, null, false, "Deduct Employees' State Insurance (ESI)", true],
+  ['labour', 'esiEmployeePct', 'NUMBER', 0, 5, 0.75, 'ESI: employee share (%)', true],
+  ['labour', 'esiEmployerPct', 'NUMBER', 0, 10, 3.25, 'ESI: employer share (%)', true],
+  ['labour', 'esiWageLimitMonthly', 'NUMBER', 0, 100000, 21000, 'ESI: covers wages up to (₹ per month)', true],
 ].map((a) => a[2] === 'CHOICE' ? { group: a[0], key: a[1], type: a[2], choices: a[3], min: null, max: null, default: a[5], label: a[6], sensitive: a[7] }
   : { group: a[0], key: a[1], type: a[2], choices: [], min: a[3], max: a[4], default: a[5], label: a[6], sensitive: a[7] });
 

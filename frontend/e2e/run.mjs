@@ -500,6 +500,38 @@ try {
   await page.screenshot({ path: `${OUT}/21-energy.png`, fullPage: false });
   step('idle Sunday flagged; HT-1 read (40 on the register x MF 200 = 8,000 kWh); a meter going back refused; SUB-1 added');
 
+  // Labour: attendance marked; hamali bags beyond the gate's record refused, then accepted with a reason; last week's sheet
+  // (prepared by the accountant) approved and a worker paid; a sheet the owner prepares cannot be approved by the owner.
+  await page.goto(BASE + '/labour');
+  for (const name of ['Mallesh', 'Raju', 'Venkat']) await page.getByRole('group', { name: `Attendance for ${name}` }).getByRole('button', { name: 'P', exact: true }).click();
+  await page.getByRole('button', { name: 'Save attendance' }).click();
+  await page.getByText('Attendance saved: 3').first().waitFor();
+  await page.getByRole('button', { name: 'Hamali work', exact: true }).click();
+  await page.getByLabel('Gang').selectOption({ label: 'Mallesh gang' });
+  await page.getByLabel('Bags', { exact: true }).fill('5000');
+  await page.getByRole('button', { name: 'Record work' }).click();
+  await page.getByText(/The gate recorded \d+ bags unloaded/).first().waitFor();
+  await page.getByLabel('Why are more bags claimed than the gate recorded?').fill('Second shift unloaded a lorry entered under yesterday');
+  await page.getByRole('button', { name: 'Record work' }).click();
+  await page.getByText('5000 bags recorded: ₹30,000.00').first().waitFor();
+  step('attendance marked; 5,000 hamali bags beyond the gate record refused, then recorded with a reason');
+
+  await page.getByRole('button', { name: 'Wage sheets', exact: true }).click();
+  await page.locator('tr', { hasText: 'prepared by lakshmi' }).getByRole('button', { name: 'Open' }).click();
+  await page.locator('.drawer').getByRole('button', { name: 'Approve' }).click();
+  await page.getByText('Wage sheet approved').first().waitFor();
+  await page.locator('.drawer tr', { hasText: 'Ramulu' }).getByRole('button', { name: 'Pay' }).click();
+  await page.locator('.drawer').getByRole('button', { name: 'Record payment' }).click();
+  await page.getByText(/Ramulu paid/).first().waitFor();
+  await page.screenshot({ path: `${OUT}/22-wage-sheet.png`, fullPage: false });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Prepare', exact: true }).click();
+  await page.getByText(/Wage sheet prepared: workers \d+/).first().waitFor();
+  await page.locator('.drawer').getByRole('button', { name: 'Approve' }).click();
+  await page.getByText(/approved by someone other than who prepared it/).first().waitFor();
+  await page.keyboard.press('Escape');
+  step('accountant’s wage sheet approved and Ramulu paid; the owner cannot approve a sheet the owner prepared');
+
   await page.goto(BASE + '/weighbridges');
   await page.getByLabel('Weighbridge code').fill('WB-2');
   await page.getByRole('button', { name: 'Register weighbridge' }).click();

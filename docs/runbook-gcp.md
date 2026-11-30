@@ -174,6 +174,7 @@ For a release with migrations: preflight against production first, then the step
 - [ ] Weighbridges registered; keys installed on the edge gateways; first signed reading seen on the Weighbridges screen.
 - [ ] Machines registered, with upkeep schedules; the boiler's IBR certificate and the weighbridge's Legal Metrology stamping recorded with their validity.
 - [ ] Energy meters registered with the multiplying factor from the DISCOM bill and an opening register; tariff, demand charge and contract demand entered in Mill settings.
+- [ ] Labour: workers and gangs entered; the state's minimum wage, PF and ESI settings confirmed with the accountant and entered in Mill settings.
 - [ ] Parties (farmers, brokers, customers with GSTIN) entered; opening stock entered per location.
 - [ ] CMR agreements for the current season entered, with paddy already received, before the first CMR truck.
 - [ ] Translations for the mill's language reviewed by a native speaker.

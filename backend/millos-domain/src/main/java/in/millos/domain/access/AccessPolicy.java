@@ -26,10 +26,10 @@ public final class AccessPolicy {
     p.grant("PURCHASE_MANAGER", Module.PURCHASE, all); p.grant("PURCHASE_MANAGER", Module.GATE, read); p.grant("PURCHASE_MANAGER", Module.REPORTS, read);
     p.grant("PRODUCTION_MANAGER", Module.PRODUCTION, all); p.grant("PRODUCTION_MANAGER", Module.INVENTORY, work); p.grant("PRODUCTION_MANAGER", Module.QC, read);
     p.grant("QC_MANAGER", Module.QC, all); p.grant("QC_MANAGER", Module.PRODUCTION, read); p.grant("QC_MANAGER", Module.GATE, EnumSet.of(Action.VIEW));
-    p.grant("STORE_MANAGER", Module.INVENTORY, all); p.grant("STORE_MANAGER", Module.GATE, read);
+    p.grant("STORE_MANAGER", Module.INVENTORY, all); p.grant("STORE_MANAGER", Module.GATE, read); p.grant("STORE_MANAGER", Module.LABOUR, work);
     p.grant("WEIGHBRIDGE_OPERATOR", Module.GATE, EnumSet.of(Action.VIEW, Action.CREATE));
     p.grant("GATE_WATCHMAN", Module.GATE, EnumSet.of(Action.VIEW, Action.CREATE));
-    p.grant("ACCOUNTANT", Module.ACCOUNTS, work); p.grant("ACCOUNTANT", Module.PURCHASE, read); p.grant("ACCOUNTANT", Module.SALES, read); p.grant("ACCOUNTANT", Module.REPORTS, read);
+    p.grant("ACCOUNTANT", Module.ACCOUNTS, work); p.grant("ACCOUNTANT", Module.PURCHASE, read); p.grant("ACCOUNTANT", Module.SALES, read); p.grant("ACCOUNTANT", Module.REPORTS, read); p.grant("ACCOUNTANT", Module.LABOUR, work);
     p.grant("CA", Module.ACCOUNTS, read); p.grant("CA", Module.REPORTS, read);
     p.grant("MAINTENANCE", Module.MAINTENANCE, work); p.grant("MAINTENANCE", Module.ENERGY, work);
     p.grant("SALES", Module.SALES, work); p.grant("SALES", Module.INVENTORY, read);

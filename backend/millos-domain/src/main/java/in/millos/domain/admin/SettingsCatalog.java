@@ -47,6 +47,15 @@ public final class SettingsCatalog {
     num("energy", "contractDemandKva", "0", "10000", "0", "Contract demand (kVA)", false);
     num("energy", "dieselPricePerLitre", "50", "200", "92", "Diesel price (₹ per litre)", false);
     num("energy", "targetKwhPerMt", "10", "150", "45", "Target energy use (kWh per tonne of paddy)", false);
+    num("labour", "minimumWagePerDay", "0", "5000", "0", "Minimum wage per day (₹; 0 = not set)", true);
+    bool("labour", "pfApplies", false, "Deduct Provident Fund (PF)", true);
+    num("labour", "pfEmployeePct", "0", "12", "12", "PF: employee share (%)", true);
+    num("labour", "pfEmployerPct", "0", "13", "12", "PF: employer share (%)", true);
+    num("labour", "pfWageCeilingMonthly", "0", "100000", "15000", "PF: wage ceiling per month (₹)", true);
+    bool("labour", "esiApplies", false, "Deduct Employees' State Insurance (ESI)", true);
+    num("labour", "esiEmployeePct", "0", "5", "0.75", "ESI: employee share (%)", true);
+    num("labour", "esiEmployerPct", "0", "10", "3.25", "ESI: employer share (%)", true);
+    num("labour", "esiWageLimitMonthly", "0", "100000", "21000", "ESI: covers wages up to (₹ per month)", true);
   }
 
   private SettingsCatalog() {}

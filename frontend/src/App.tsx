@@ -18,6 +18,7 @@ import { Parties, Settings, Users } from './pages/Admin';
 import { Reports } from './pages/Reports';
 import { Maintenance } from './pages/Maintenance';
 import { Energy } from './pages/Energy';
+import { Labour } from './pages/Labour';
 import { Stock } from './pages/Stock';
 import { Weighbridges } from './pages/Weighbridges';
 import { Shell } from './shell/Shell';
@@ -45,6 +46,7 @@ export function App() {
     <Shell me={me.data}>
       <Routes>
         {pages.includes('dashboard') && <Route path="/dashboard" element={<Dashboard />} />}
+        {pages.includes('labour') && <Route path="/labour" element={<Labour />} />}
         {pages.includes('energy') && <Route path="/energy" element={<Energy />} />}
         {pages.includes('maintenance') && <Route path="/maintenance" element={<Maintenance />} />}
         {pages.includes('reports') && <Route path="/reports" element={<Reports />} />}

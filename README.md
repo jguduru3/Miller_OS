@@ -246,6 +246,20 @@ Tariff, demand charge, contract demand, diesel price and target kWh per tonne ar
 reads the meters (`energy_day`), falling back to the older daily totals for days without meter readings. The owner's
 report adds yesterday's unusual energy and grid or solar meters not read.
 
+## Labour
+
+| Call | What it does |
+|---|---|
+| `GET …/plants/{id}/roster`, `POST /api/v1/labour/workers`, `…/gangs` | permanent and casual workers (daily rate) and hamali gangs (one leader); UAN and ESI numbers checked; hiring by owner or mill manager |
+| `POST /api/v1/labour/attendance` | P, H or A per worker per day; not for future days; locked once the period's wage sheet is approved |
+| `POST /api/v1/labour/piece-work` | a gang's bags (unload, load, stack, other) x rate; unloading above the bags the gate recorded that day (5% leeway) needs a reason; someone in the gang must be present |
+| `POST /api/v1/labour/advances` | advances, recovered from wages without taking pay below zero; cash over ₹10,000 refused (s.40A(3)) |
+| `POST /api/v1/labour/wage-sheets`, `…/{id}/approve`, `…/{id}/pay` | a period's sheet: days x rate plus piece shares (by attendance; paise left over to the leader), PF and ESI when switched on, advance recovery, minimum-wage flag; approved by someone other than the preparer (a reason when anyone is below the minimum wage); paid line by line, bank needs a UTR |
+
+PF, ESI and the minimum wage are mill settings (off or unset by default): confirm rates, ceilings and the state's minimum
+wage with the mill's accountant before relying on them. Loading claims are not yet checked against a record (dispatch
+does not record bags).
+
 ## Operations
 
 **Upgrading a live system:** read [docs/release-modules-1-12.md](docs/release-modules-1-12.md) first. Before merging a

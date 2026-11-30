@@ -21,7 +21,7 @@ class AdminRulesTest {
     assertEquals("TEST", SettingsCatalog.validate(s("compliance", "mode"), "test"));
     assertThrows(AdminRuleViolation.class, () -> SettingsCatalog.validate(s("compliance", "mode"), "OFF"));
     assertTrue(SettingsCatalog.find("purchase", "nonsense").isEmpty());
-    assertEquals(18, SettingsCatalog.all().size());
+    assertEquals(27, SettingsCatalog.all().size());
   }
 
   @Test

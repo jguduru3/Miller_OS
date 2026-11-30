@@ -128,6 +128,10 @@ public class ReportsService {
     out.add(new Alert("ENERGY_UNUSUAL_DAY", Alert.Severity.MEDIUM, unusual, null, "energy"));
     out.add(new Alert("ENERGY_METERS_NOT_READ", Alert.Severity.LOW, ((List<?>) en.get("metersNotRead")).size(), null, "energy"));
 
+    // Labour: wage sheets prepared and waiting for the owner's approval (workers are waiting for their pay).
+    Map<String, Object> drafts = jdbc.sql("select count(*) as c, coalesce(sum(net), 0) as a from wage_sheet where plant_id = ? and status = 'DRAFT'").param(plantId).query().singleRow();
+    out.add(new Alert("WAGE_SHEETS_TO_APPROVE", Alert.Severity.MEDIUM, num(drafts.get("c")), dec(drafts.get("a")), "labour"));
+
     List<Map<String, Object>> ageing = inventory.ageing(plantId);
     BigDecimal oldMt = ageing.stream().map(a -> dec(a.get("over180"))).reduce(BigDecimal.ZERO, BigDecimal::add);
     out.add(new Alert("STOCK_OVER_180", Alert.Severity.MEDIUM, ageing.stream().filter(a -> dec(a.get("over180")).signum() > 0).count(), null, oldMt, "stock"));
