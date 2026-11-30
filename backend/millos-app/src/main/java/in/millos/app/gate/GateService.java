@@ -39,6 +39,21 @@ public class GateService {
     this.repo = repo; this.audit = audit; this.settings = settings; this.weighbridge = weighbridge; this.jdbc = jdbc; this.clock = clock;
   }
 
+  /** A CMR truck brings paddy for one agreement, which must be open with allotment left; other trucks carry none. */
+  private void requireCmrAgreement(OpenTokenRequest r) {
+    boolean cmr = "CMR".equals(r.purchaseType());
+    if (!cmr) {
+      if (r.cmrAgreementId() != null) throw new GateRuleViolation("Only a CMR truck carries a CMR agreement");
+      return;
+    }
+    if (r.cmrAgreementId() == null) throw new GateRuleViolation("Choose the CMR agreement this paddy is for");
+    java.util.Map<String, Object> ag = jdbc.sql("""
+        select a.status, a.paddy_allotted_mt, r.received_mt from cmr_agreement a join cmr_received r on r.agreement_id = a.id where a.id = ? for update of a""")
+        .param(r.cmrAgreementId()).query().listOfRows().stream().findFirst()
+        .orElseThrow(() -> new GateRuleViolation("Unknown CMR agreement " + r.cmrAgreementId()));
+    in.millos.domain.cmr.CmrRules.requireCanReceive((String) ag.get("status"), (java.math.BigDecimal) ag.get("paddy_allotted_mt"), (java.math.BigDecimal) ag.get("received_mt"));
+  }
+
   @Transactional
   public TokenView open(OpenTokenRequest r, Authentication who) {
     Actor a = actor(who);
@@ -52,6 +67,7 @@ public class GateService {
           and regexp_replace(upper(vehicle_no), '\\s', '', 'g') = ? limit 1""")
         .params(r.plantId(), vehicle.replace(" ", "")).query(Integer.class).optional()
         .ifPresent(open -> { throw new GateRuleViolation("Vehicle " + vehicle + " already has an open token #" + open); });
+    requireCmrAgreement(r);
     GateToken t = GateToken.open(number, vehicle, r.partyName(), a, now());
     UUID id = repo.insert(r.plantId(), t, r);
     repo.appendEvents(id, t.events());

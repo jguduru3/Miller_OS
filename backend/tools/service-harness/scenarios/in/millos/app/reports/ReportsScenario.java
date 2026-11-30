@@ -26,7 +26,7 @@ public final class ReportsScenario {
   public static void run(UUID mainPlant) {
     System.out.println("\n## Reports (real ReportsService)");
     JdbcClient jdbc = new JdbcClient();
-    ReportsService r = new ReportsService(jdbc, new InventoryService(jdbc, new AuditService(jdbc), Clock.systemUTC()), Clock.systemUTC());
+    ReportsService r = new ReportsService(jdbc, new InventoryService(jdbc, new AuditService(jdbc), Clock.systemUTC()), new in.millos.app.cmr.CmrService(jdbc, new AuditService(jdbc), Clock.systemUTC()), Clock.systemUTC());
     LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
     plant = UUID.randomUUID(); customer = UUID.randomUUID();
     owner("insert into plant(id, tenant_id, code, name) values ('" + plant + "', '" + tenant + "', 'R9', 'Reports unit')");

@@ -1,5 +1,7 @@
 // Owner's report for the mock API: alerts, the daily summary and message, gross margin per milling lot. Same shapes,
 // rules and wording as the Spring API (ReportsService, Alert, DailySummary, LotMargin).
+import { cmrRows } from './cmr.mjs';
+
 const VIEW = ['OWNER', 'MILL_MANAGER', 'PURCHASE_MANAGER', 'PRODUCTION_MANAGER', 'STORE_MANAGER', 'QC_MANAGER', 'ACCOUNTANT', 'CA', 'SALES'];
 const ACCOUNTS = ['OWNER', 'MILL_MANAGER', 'ACCOUNTANT', 'CA'];
 const SEV = { HIGH: 0, MEDIUM: 1, LOW: 2 };
@@ -39,6 +41,8 @@ function alerts(mill) {
     a('MASS_BALANCE_EXCEPTIONS', 'MEDIUM', exceptions.length, null, 'production'),
     a('WEIGHBRIDGE_SILENT', 'MEDIUM', silent.length, null, 'weighbridges'),
     a('BELOW_MINIMUM', 'MEDIUM', below.length, null, 'stock'),
+    a('CMR_AT_RISK', 'HIGH', cmrRows(mill).filter((x) => x.status === 'OPEN' && x.risk === 'HIGH').length, null, 'cmr', r2(cmrRows(mill).filter((x) => x.status === 'OPEN' && x.risk === 'HIGH').reduce((s, x) => s + x.balanceMt, 0))),
+    a('CMR_RESULTS_PENDING', 'MEDIUM', (mill.cmrAcks ?? []).filter((k) => k.result === 'PENDING' && daysAgo(k.deliveredOn) > 7).length, null, 'cmr'),
   ].filter((x) => x.count > 0).sort((x, y) => SEV[x.severity] - SEV[y.severity] || (y.amount ?? 0) - (x.amount ?? 0) || y.count - x.count);
 }
 

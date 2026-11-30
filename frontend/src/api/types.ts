@@ -91,3 +91,9 @@ export interface DailySummaryView { day: string; mill: string; trucksIn: number;
   headRiceYieldPct: number | null; dispatchedMt: number; invoiced: number; received: number; paid: number; cashIn: number; cashOut: number; alerts: AlertRow[] }
 export interface LotMarginRow { lotId: string; lotNo: string; variety: string | null; closedAt: string; custody: boolean; inputQtl: number; paddyCostPerQtl?: number | null; paddyCost?: number | null;
   outputValue?: number; margin?: number | null; marginPct?: number | null; marginPerQtlPaddy?: number | null; missingPrices?: string[]; paddyCostKnown?: boolean; complete?: boolean }
+export interface CmrAgreementRow { id: string; season: string; agency: string; riceType: 'RAW' | 'BOILED'; allottedMt: number; outturnPct: number; frkRatio: number | null; frkTolerancePct: number;
+  deadline: string; status: 'OPEN' | 'CLOSED'; closeReason: string | null; receivedMt: number; acceptedMt: number; pendingMt: number; rejectedToRedeliver: number; riceDueMt: number; balanceMt: number;
+  risk?: 'LOW' | 'MEDIUM' | 'HIGH'; daysLeft?: number; requiredPaceMtPerDay?: number; projectedShortfallMt?: number }
+export interface CmrDeliveryRow { id: string; ackNo: string; depot: string; lorryNo: string; bags: number; riceMt: number; frkKg: number | null; deliveredOn: string;
+  result: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'REDELIVERED'; resultReason: string | null; resultBy: string | null; item: string | null; location: string | null; lotNo: string | null;
+  createdBy: string | null; redeliveredAs: string | null; redeliveryOfAck: string | null }

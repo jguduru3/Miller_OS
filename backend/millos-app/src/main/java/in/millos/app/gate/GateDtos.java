@@ -11,7 +11,8 @@ import java.util.UUID;
 
 record OpenTokenRequest(@NotNull UUID plantId, @NotBlank String vehicleNo, boolean tempVehicle, @NotBlank String driverName,
                         @Pattern(regexp = "^\\d{10}$") String driverPhone, @NotBlank String partyName,
-                        @Pattern(regexp = "DIRECT|BROKER|CMR|JOB_WORK") String purchaseType, String variety, @Positive int bags) {}
+                        @Pattern(regexp = "DIRECT|BROKER|CMR|JOB_WORK") String purchaseType, String variety, @Positive int bags,
+                        UUID cmrAgreementId) {}
 
 record QualityRequest(@NotNull @DecimalMin("0") @DecimalMax("40") BigDecimal moisturePct, @NotNull @DecimalMin("0") @DecimalMax("20") BigDecimal foreignMatterPct, String variety) {}
 

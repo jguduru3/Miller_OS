@@ -354,6 +354,73 @@ try {
   await page.screenshot({ path: `${OUT}/18b-lot-margins.png`, fullPage: false });
   step('dashboard banner leads to the owner’s report: waiting payment listed, daily message copied and ready for WhatsApp, missing price named');
 
+  // CMR: a truck tied to its agreement at the gate; a delivery refused for wrong FRK, recorded with the suggested FRK,
+  // rejected by the depot (rice back in stock), re-delivered once and accepted; closing refused while rice is owed.
+  await page.goto(BASE + '/gate');
+  await page.getByRole('button', { name: 'New gate entry' }).click();
+  await page.getByLabel('Vehicle number').fill(`TS 09 CM ${1000 + Math.floor(Math.random() * 8999)}`);
+  await page.getByLabel('Driver name').fill('Raju');
+  await page.getByLabel('Driver mobile').fill('9876543210');
+  await page.getByLabel('Party (farmer / supplier)').fill('State Civil Supplies Corporation');
+  await page.getByLabel('Purchase type').selectOption('CMR');
+  await page.getByLabel('CMR agreement').selectOption({ index: 1 });
+  if (!(await page.getByLabel('CMR agreement').locator('option:checked').textContent())?.includes('MT left to receive')) throw new Error('agreement picker does not show what is left to receive');
+  await page.getByLabel('Bags (declared)').fill('500');
+  await page.getByRole('button', { name: 'Create token' }).click();
+  await page.getByText(/Token #\d+ opened/).first().waitFor();
+  step('CMR truck opened at the gate against its agreement');
+
+  await page.goto(BASE + '/cmr');
+  await page.locator('.card', { hasText: 'Boiled rice · Kharif 2026-27' }).getByText('High risk').waitFor();
+  const rawCard = page.locator('.card', { hasText: 'Raw rice · Kharif 2026-27' }).first();
+  await rawCard.getByRole('button', { name: 'Deliveries' }).click();
+  const dr = page.locator('.drawer');
+  await dr.getByText('Record a delivery').waitFor();
+  const pick = async (select, re) => {
+    const texts = await select.locator('option').allTextContents();
+    const i = texts.findIndex((x) => re.test(x));
+    if (i < 0) throw new Error(`no option matching ${re} in ${texts.join(' | ')}`);
+    await select.selectOption({ index: i });
+  };
+  const deliver = async (ack, opts = {}) => {
+    await dr.getByLabel('ACK number').fill(ack);
+    await dr.getByLabel('Depot', { exact: true }).fill('Depot 2 · Miryalguda');
+    await dr.getByLabel('Lorry number').fill('ts05ub8812');
+    await dr.getByLabel('Bags', { exact: true }).fill('200');
+    await pick(dr.getByLabel('Load from'), /Godown C · CUSTODY-RICE-HEAD-BPT5204/);
+    await pick(dr.getByLabel('Lot (QC released)'), /MILL-U1-0900/);
+    await dr.getByLabel('Rice (MT)').fill('10');
+    if (opts.expectSuggested && await dr.getByLabel('FRK kernels (kg)').inputValue() !== '100') throw new Error('FRK not suggested from the 1:100 ratio');
+    if (opts.frk) await dr.getByLabel('FRK kernels (kg)').fill(opts.frk);
+    await pick(dr.getByLabel('FRK taken from'), /FRK Store/);
+    if (opts.redelivery) await pick(dr.getByLabel('Re-delivery of'), new RegExp(opts.redelivery));
+    await dr.getByRole('button', { name: 'Record delivery' }).click();
+  };
+  await deliver('ACK-E2E-1', { expectSuggested: true, frk: '80' });
+  await page.getByText(/FRK for 10 MT rice should be 100 kg/).first().waitFor();
+  await deliver('ACK-E2E-1', { frk: '100' });
+  await page.getByText('ACK-E2E-1 recorded; waiting for the depot').first().waitFor();
+  if (await dr.getByLabel('FRK kernels (kg)').inputValue() !== '') throw new Error('delivery form not cleared after saving');
+  step('wrong FRK (80 kg for 10 MT) refused; delivery recorded with the suggested 100 kg');
+
+  await dr.locator('tr', { hasText: 'ACK-E2E-1' }).getByRole('button', { name: 'Rejected' }).click();
+  await dr.getByLabel(/Depot’s reason for rejecting ACK-E2E-1/).fill('Broken 27%, above the 25% limit');
+  await dr.getByRole('button', { name: 'Record rejection' }).click();
+  await page.getByText('ACK-E2E-1 rejected; the rice is back in stock').first().waitFor();
+  await deliver('ACK-E2E-2', { redelivery: 'ACK-E2E-1' });
+  await page.getByText('ACK-E2E-2 recorded; waiting for the depot').first().waitFor();
+  await dr.locator('tr', { hasText: 'ACK-E2E-2' }).getByRole('button', { name: 'Accepted' }).click();
+  await page.getByText('ACK-E2E-2 accepted').first().waitFor();
+  await dr.locator('tr', { hasText: 'ACK-E2E-1' }).getByText('Re-delivered as ACK-E2E-2').waitFor();
+  await dr.getByRole('button', { name: 'Close agreement' }).click();
+  await dr.getByRole('button', { name: 'Close agreement' }).click();
+  await page.getByText(/MT is still owed; give the reason for closing/).first().waitFor();
+  await page.screenshot({ path: `${OUT}/19-cmr-deliveries.png`, fullPage: false });
+  step('depot rejection returns the rice; the re-delivery is accepted and linked; closing refused while rice is owed');
+  await dr.getByRole('button', { name: 'Cancel' }).click();
+  await page.keyboard.press('Escape');
+  await page.screenshot({ path: `${OUT}/19b-cmr.png`, fullPage: false });
+
   await page.goto(BASE + '/weighbridges');
   await page.getByLabel('Weighbridge code').fill('WB-2');
   await page.getByRole('button', { name: 'Register weighbridge' }).click();

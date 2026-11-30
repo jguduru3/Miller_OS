@@ -1,5 +1,6 @@
 package in.millos.app.reports;
 
+import in.millos.app.cmr.CmrService;
 import in.millos.app.stock.InventoryService;
 import in.millos.domain.yield.Fraction;
 import in.millos.domain.production.OutputItems;
@@ -38,9 +39,10 @@ public class ReportsService {
   static final BigDecimal TEN = BigDecimal.TEN, THOUSAND = BigDecimal.valueOf(1000);
   private final JdbcClient jdbc;
   private final InventoryService inventory;
+  private final CmrService cmr;
   private final Clock clock;
 
-  public ReportsService(JdbcClient jdbc, InventoryService inventory, Clock clock) { this.jdbc = jdbc; this.inventory = inventory; this.clock = clock; }
+  public ReportsService(JdbcClient jdbc, InventoryService inventory, CmrService cmr, Clock clock) { this.jdbc = jdbc; this.inventory = inventory; this.cmr = cmr; this.clock = clock; }
 
   private LocalDate today() { return LocalDate.now(clock.withZone(INDIA)); }
   private double hoursSince(Object ts) { return ts == null ? 0 : Duration.between(((Timestamp) ts).toInstant(), Instant.now(clock)).toMinutes() / 60.0; }
@@ -96,6 +98,13 @@ public class ReportsService {
           and device_is_active(d.code)
           and (d.last_seen_at is null or d.last_seen_at < now() - interval '24 hours')""").param(plantId).query(Long.class).single();
     out.add(new Alert("WEIGHBRIDGE_SILENT", Alert.Severity.MEDIUM, silent, null, "weighbridges"));
+
+    // CMR is per mill, not per plant: agreements at high risk of missing their deadline, and depot results not recorded after a week.
+    List<CmrService.AgreementRisk> atRisk = cmr.controlTower().stream().filter(x -> x.position().risk() == in.millos.domain.cmr.CmrRisk.HIGH).toList();
+    out.add(new Alert("CMR_AT_RISK", Alert.Severity.HIGH, atRisk.size(), null,
+        atRisk.stream().map(x -> x.position().balanceMt()).reduce(BigDecimal.ZERO, BigDecimal::add), "cmr"));
+    long unrecorded = jdbc.sql("select count(*) from cmr_ack where result = 'PENDING' and delivered_on < ?").param(Date.valueOf(today.minusDays(7))).query(Long.class).single();
+    out.add(new Alert("CMR_RESULTS_PENDING", Alert.Severity.MEDIUM, unrecorded, null, "cmr"));
 
     List<Map<String, Object>> ageing = inventory.ageing(plantId);
     BigDecimal oldMt = ageing.stream().map(a -> dec(a.get("over180"))).reduce(BigDecimal.ZERO, BigDecimal::add);

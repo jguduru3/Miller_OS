@@ -64,6 +64,8 @@ jobs:
       - uses: actions/checkout@v5
       - run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f backend/dev/init-roles.sql
       - run: bash backend/db-tests/run.sh 5432
+      - name: Upgrade tests (each migration applied to data as mills have it)
+        run: bash backend/db-tests/upgrade.sh 5432
       - name: SQL contract (every SQL statement in the API prepared against the real schema as millos_app)
         run: python3 backend/tools/sql-contract-check.py 5432
       - uses: actions/setup-java@v5

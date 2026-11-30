@@ -30,8 +30,15 @@ public final class GateScenario {
   }
   static WeighmentRequest live(UUID token, long kg) { return live(token, kg, Instant.now().getEpochSecond(), UUID.randomUUID().toString()); }
 
+  /** For other scenarios: open a token of the given purchase type (and CMR agreement) through the real GateService. */
+  public static UUID openToken(UUID plant, String vehicle, String purchaseType, UUID cmrAgreement) {
+    if (gate == null) gate = new GateService(new GateRepository(new JdbcClient()), new AuditService(new JdbcClient()), new PurchaseSettingsProvider(new JdbcClient(), new com.fasterxml.jackson.databind.ObjectMapper()),
+        new WeighbridgeSettingsProvider(new JdbcClient(), new com.fasterxml.jackson.databind.ObjectMapper()), new JdbcClient(), Clock.systemUTC());
+    return tx(() -> gate.open(new OpenTokenRequest(plant, vehicle, false, "Raju", "9876543210", "Civil Supplies", purchaseType, "1121", 400, cmrAgreement), WATCH)).id();
+  }
+
   static UUID open(UUID plant, String vehicle) {
-    return tx(() -> gate.open(new OpenTokenRequest(plant, vehicle, false, "Ramulu", "9876543210", "Gurpreet Singh", "DIRECT", "1121", 610), WATCH)).id();
+    return tx(() -> gate.open(new OpenTokenRequest(plant, vehicle, false, "Ramulu", "9876543210", "Gurpreet Singh", "DIRECT", "1121", 610, null), WATCH)).id();
   }
   static void toGross(UUID id) {
     tx(() -> gate.sendToQuality(id, WATCH));

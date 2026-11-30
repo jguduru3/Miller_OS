@@ -12,7 +12,9 @@ let problems = 0; const bad = (m) => { problems++; console.log('  PROBLEM', m); 
 const T = { owner: await login('OWNER'), gate: await login('GATE_WATCHMAN'), qc: await login('QC_MANAGER'), wb: await login('WEIGHBRIDGE_OPERATOR'), store: await login('STORE_MANAGER'), pm: await login('PURCHASE_MANAGER') };
 const plant = (await call('GET', '/api/v1/me', T.owner)).b.plants[0].id;
 const RUN = Date.now().toString(36).slice(-4).toUpperCase(); // one open token per vehicle: unique numbers per run
-const base = (i) => ({ plantId: plant, vehicleNo: 'TS' + RUN + i, tempVehicle: false, driverName: 'D' + i, driverPhone: '9876543210', partyName: 'Farmer ' + (i % 25), purchaseType: ['DIRECT', 'BROKER', 'CMR', 'JOB_WORK'][i % 4], variety: ['BPT5204', 'RNR15048', 'MTU1010'][i % 3], bags: 400 + i % 200 });
+// CMR trucks are left out: each needs an open agreement with allotment left, which a stress run would exhaust. The CMR
+// path is covered by the service scenarios, CmrFlowIT and the browser run.
+const base = (i) => ({ plantId: plant, vehicleNo: 'TS' + RUN + i, tempVehicle: false, driverName: 'D' + i, driverPhone: '9876543210', partyName: 'Farmer ' + (i % 25), purchaseType: ['DIRECT', 'BROKER', 'JOB_WORK'][i % 3], variety: ['BPT5204', 'RNR15048', 'MTU1010'][i % 3], bags: 400 + i % 200 });
 const open = async (i) => (await call('POST', '/api/v1/gate/tokens', T.gate, base(i))).b.id;
 const toGross = async (id) => { await call('POST', `/api/v1/gate/tokens/${id}/send-to-quality`, T.gate); await call('POST', `/api/v1/gate/tokens/${id}/quality`, T.qc, { moisturePct: 16.5, foreignMatterPct: 0.8 }); };
 

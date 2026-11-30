@@ -205,6 +205,22 @@ someone not on the list gets none. A mill that has not added users yet keeps the
 A weighbridge is "seen" whenever it delivers a verified signed reading (database trigger); `device_is_active` tells the
 screens whether its key is revoked without exposing the key.
 
+## CMR (custom milling for the state)
+
+| Call | What it does |
+|---|---|
+| `GET/POST /api/v1/cmr/agreements` | agreements (season, agency, RAW or BOILED, allotment, outturn 50–75%, FRK ratio and tolerance, deadline); one open agreement per season, agency and rice type |
+| `POST /api/v1/gate/tokens` `{…, purchaseType: "CMR", cmrAgreementId}` | a CMR truck names its open agreement (refused once the allotment is received); other trucks carry none |
+| `POST /api/v1/cmr/deliveries` | a depot acknowledgement note: custody rice from a QC-released lot, FRK at the scheme ratio within tolerance, never beyond rice owed (accepted + at the depot), stock and FRK taken out |
+| `POST /api/v1/cmr/deliveries/{id}/result` `{result, reason}` | the depot's result, once; a rejection (with reason) brings the rice back to stock for one re-delivery |
+| `POST /api/v1/cmr/agreements/{id}/close` `{reason}` | after every result is in; a reason is needed while rice is still owed |
+
+Paddy received = opening balance + net weight of the agreement's trucks (`cmr_received` view), so the obligation moves with the
+weighbridge. CMR trucks already in the yard when V17 arrives are marked legacy and can finish.
+
+Upgrade tests: `bash backend/db-tests/upgrade.sh [port]` applies each migration that has a `db-tests/upgrade/V<n>/` folder to
+data as mills have it (before.sql) and checks the result (after.sql). Runs in CI.
+
 ## Weighbridge security
 
 - Every weighbridge has its own key. The owner registers it once: `POST /api/v1/devices/weighbridges {"plantId": …, "code": "WB-1"}`

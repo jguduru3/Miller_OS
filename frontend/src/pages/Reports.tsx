@@ -16,6 +16,7 @@ export const ALERT_TITLE: Record<string, MessageKey> = {
   PAYMENTS_PENDING: 'Payments waiting for approval', COUNTS_PENDING: 'Stock counts waiting for approval', MANUAL_WEIGHTS_PENDING: 'Manual weights waiting for approval',
   QUOTATIONS_WAITING: 'Quotations waiting more than 2 days', QC_HOLDS: 'Lots on QC hold', MASS_BALANCE_EXCEPTIONS: 'Lots closed outside mass balance this week',
   WEIGHBRIDGE_SILENT: 'Weighbridges with no signed reading in 24 hours', STOCK_OVER_180: 'Stock older than 180 days', BELOW_MINIMUM: 'Items below minimum stock',
+  CMR_AT_RISK: 'CMR agreements at risk of missing the deadline', CMR_RESULTS_PENDING: 'CMR notes without the depot’s result after a week',
 };
 const SEV_TONE = { HIGH: 'bad', MEDIUM: 'warn', LOW: 'mute' } as const;
 const SEV_LABEL: Record<string, MessageKey> = { HIGH: 'Urgent', MEDIUM: 'Attention', LOW: 'For information' };

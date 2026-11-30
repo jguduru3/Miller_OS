@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { BoardCard, PurchaseBill, Stage, TokenDetail, TokenView } from '../api/types';
+import type { CmrAgreementRow, BoardCard, PurchaseBill, Stage, TokenDetail, TokenView } from '../api/types';
 import { useAuth } from '../auth/auth';
 import { Icon, type IconName } from '../components/Icon';
 import { Chip, Drawer, Kpi, Skeleton, useToast } from '../components/ui';
@@ -84,9 +84,10 @@ function NewToken({ onClose, onCreated }: { onClose: () => void; onCreated: (id:
   const { t, ts } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
-  const [f, setF] = useState({ vehicleNo: '', tempVehicle: false, driverName: '', driverPhone: '', partyName: '', purchaseType: 'DIRECT', variety: 'BPT5204', bags: '' });
+  const [f, setF] = useState({ vehicleNo: '', tempVehicle: false, driverName: '', driverPhone: '', partyName: '', purchaseType: 'DIRECT', variety: 'BPT5204', bags: '', cmrAgreementId: '' });
+  const agreements = useQuery({ queryKey: ['cmr-agreements'], queryFn: () => api.get<CmrAgreementRow[]>('/api/v1/cmr/agreements'), enabled: f.purchaseType === 'CMR' });
   const m = useMutation({
-    mutationFn: () => api.post<TokenView>('/api/v1/gate/tokens', { ...f, plantId, bags: Number(f.bags) }),
+    mutationFn: () => api.post<TokenView>('/api/v1/gate/tokens', { ...f, plantId, bags: Number(f.bags), cmrAgreementId: f.purchaseType === 'CMR' ? f.cmrAgreementId || null : null }),
     onSuccess: (tk) => { toast(t('Token #{n} opened', { n: tk.tokenNo })); qc.invalidateQueries({ queryKey: ['board'] }); onCreated(tk.id); },
     onError: (e: Error) => toast(ts(e.message), true),
   });
@@ -100,6 +101,10 @@ function NewToken({ onClose, onCreated }: { onClose: () => void; onCreated: (id:
         <label className="f">{t('Driver mobile')}<input required pattern="\d{10}" inputMode="numeric" title={t('10 digits')} value={f.driverPhone} onChange={set('driverPhone')} placeholder={t('10 digits')} /></label>
         <label className="f">{t('Party (farmer / supplier)')}<input required value={f.partyName} onChange={set('partyName')} /></label>
         <label className="f">{t('Purchase type')}<select value={f.purchaseType} onChange={set('purchaseType')}>{PURCHASE_TYPES.map((p) => <option key={p} value={p}>{purchaseType(t, p)}</option>)}</select></label>
+        {f.purchaseType === 'CMR' && (
+          <label className="f">{t('CMR agreement')}<select required value={f.cmrAgreementId} onChange={set('cmrAgreementId')}><option value="">{t('Choose…')}</option>
+            {(agreements.data ?? []).filter((a) => a.status === 'OPEN' && Number(a.receivedMt) < Number(a.allottedMt)).map((a) => (
+              <option key={a.id} value={a.id}>{a.season} · {a.agency} · {a.riceType} · {t('{mt} MT left to receive', { mt: num(Number(a.allottedMt) - Number(a.receivedMt), 1) })}</option>))}</select></label>)}
         <label className="f">{t('Variety')}<input value={f.variety} onChange={set('variety')} /></label>
         <label className="f">{t('Bags (declared)')}<input required type="number" min="1" value={f.bags} onChange={set('bags')} /></label>
         <div className="actions"><button className="btn primary" disabled={m.isPending}>{t('Create token')}</button><button type="button" className="btn" onClick={onClose}>{t('Cancel')}</button></div>

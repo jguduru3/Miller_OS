@@ -21,9 +21,9 @@ public class GateRepository {
   public UUID insert(UUID plantId, GateToken t, OpenTokenRequest r) {
     UUID id = UUID.randomUUID();
     jdbc.sql("""
-        insert into gate_token(id, tenant_id, plant_id, token_no, vehicle_no, temp_vehicle, driver_name, driver_phone, party_name, purchase_type, variety, bags, stage)
-        values (?, current_tenant(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
-        .params(id, plantId, t.number(), t.vehicle(), r.tempVehicle(), r.driverName(), r.driverPhone(), t.party(), r.purchaseType(), r.variety(), r.bags(), t.stage().name())
+        insert into gate_token(id, tenant_id, plant_id, token_no, vehicle_no, temp_vehicle, driver_name, driver_phone, party_name, purchase_type, variety, bags, stage, cmr_agreement_id)
+        values (?, current_tenant(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
+        .params(id, plantId, t.number(), t.vehicle(), r.tempVehicle(), r.driverName(), r.driverPhone(), t.party(), r.purchaseType(), r.variety(), r.bags(), t.stage().name(), r.cmrAgreementId())
         .update();
     return id;
   }
