@@ -23,20 +23,29 @@ import java.util.concurrent.atomic.AtomicReference;
  * Mill-side gateway process (a small PC at the weighbridge).
  *  - Reads the indicator over TCP (serial-to-Ethernet), or a built-in simulator when INDICATOR_MODE=sim.
  *  - Serves GET /weight to the weighbridge desk (http://localhost:7070/weight): {"kg":..,"stable":..,"connected":..}.
+ *  - GET /weight?token=<gate token id>: when the reading is stable, also returns "reading": a signed, single-use
+ *    reading for that token (DEVICE_ID + DEVICE_KEY). The API refuses live weights that are not signed this way.
  *  - Simulator controls: POST /sim/load?kg=28420, POST /sim/unload.
  *  - Drains the durable outbox to the cloud /api/v1/sync/batch with backoff when online.
- * Environment: INDICATOR_MODE (tcp|sim), INDICATOR_HOST, INDICATOR_PORT, HTTP_PORT, DEVICE_ID, OUTBOX_DIR, API_BASE, API_TOKEN.
+ * Environment: INDICATOR_MODE (tcp|sim), INDICATOR_HOST, INDICATOR_PORT, HTTP_PORT, DEVICE_ID, DEVICE_KEY, ALLOWED_ORIGIN,
+ * HTTP_BIND, OUTBOX_DIR, API_BASE, API_TOKEN.
  * IO glue only; parsing, stability, simulator and outbox rules are unit-tested.
  */
 public final class EdgeGateway {
   private final AtomicReference<WeightState> weight = new AtomicReference<>(new WeightState(null, false, false));
   private final IndicatorSimulator simulator = new IndicatorSimulator(System.nanoTime());
+  private ReadingSigner signer;
+  private boolean simMode;
 
   public static void main(String[] args) throws Exception { new EdgeGateway().run(); }
 
   void run() throws Exception {
     ScheduledExecutorService pool = Executors.newScheduledThreadPool(3);
-    if ("sim".equalsIgnoreCase(env("INDICATOR_MODE", "sim"))) pool.execute(this::readSimulator);
+    String key = env("DEVICE_KEY", "");
+    if (!key.isEmpty()) signer = new ReadingSigner(env("DEVICE_ID", "WB-1"), ReadingSigner.keyFrom(key));
+    else System.out.println("WARNING: DEVICE_KEY not set; readings are unsigned and the API will refuse live weights");
+    simMode = "sim".equalsIgnoreCase(env("INDICATOR_MODE", "sim"));
+    if (simMode) pool.execute(this::readSimulator);
     else pool.execute(() -> readIndicator(env("INDICATOR_HOST", "127.0.0.1"), Integer.parseInt(env("INDICATOR_PORT", "4001"))));
     startHttp(Integer.parseInt(env("HTTP_PORT", "7070")));
     startUploader(pool);
@@ -44,8 +53,26 @@ public final class EdgeGateway {
   }
 
   private void startHttp(int port) throws IOException {
-    HttpServer http = HttpServer.create(new InetSocketAddress(port), 0);
-    http.createContext("/weight", ex -> respond(ex, 200, weight.get().toJson()));
+    // Bound to localhost by default: only the desk PC itself can ask for (signed) readings.
+    HttpServer http = HttpServer.create(new InetSocketAddress(env("HTTP_BIND", "127.0.0.1"), port), 0);
+    http.createContext("/weight", ex -> {
+      WeightState w = weight.get();
+      String q = ex.getRequestURI().getQuery();
+      String token = q != null && q.startsWith("token=") ? q.substring(6) : null;
+      if (token == null || signer == null || !w.stable() || w.kg() == null || w.kg() <= 0) { respond(ex, 200, w.toJson()); return; }
+      try {
+        String reading = signer.sign(token, w.kg(), java.time.Instant.now().getEpochSecond()).toJson();
+        respond(ex, 200, w.toJson().replaceFirst("}$", ",\"reading\":" + reading + "}"));
+      } catch (IllegalArgumentException e) {
+        respond(ex, 400, "{\"error\":\"invalid token\"}");
+      }
+    });
+    if (!"sim".equalsIgnoreCase(env("INDICATOR_MODE", "sim"))) {
+      // Simulator controls exist only in simulator mode; on a real indicator nobody can fake the platform load.
+      http.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+      http.start();
+      return;
+    }
     http.createContext("/sim/load", ex -> {
       String q = ex.getRequestURI().getQuery();
       long kg;
@@ -62,7 +89,7 @@ public final class EdgeGateway {
   }
 
   private static void respond(HttpExchange ex, int status, String body) throws IOException {
-    ex.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
+    ex.getResponseHeaders().add("Access-Control-Allow-Origin", env("ALLOWED_ORIGIN", "http://localhost:5173"));
     ex.getResponseHeaders().add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     ex.getResponseHeaders().add("Content-Type", "application/json");
     byte[] b = body.getBytes(StandardCharsets.UTF_8);

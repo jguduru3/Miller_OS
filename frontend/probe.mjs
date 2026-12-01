@@ -1,0 +1,10 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch(); const p = await b.newPage();
+p.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+p.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 200)); });
+p.on('response', (r) => { if (r.status() >= 400) console.log('HTTP', r.status(), r.url()); });
+const tok = await (await fetch('http://localhost:8098/dev/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ millCode: 'DEMO', role: 'PLATFORM_ADMIN' }) })).json();
+await p.addInitScript((t) => localStorage.setItem('millos.token', t), tok.token);
+await p.goto('http://localhost:5175/'); await p.waitForTimeout(3000);
+console.log('URL', p.url()); console.log((await p.locator('body').innerText()).slice(0, 400).replace(/\n/g, ' | '));
+await b.close();

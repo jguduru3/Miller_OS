@@ -100,7 +100,7 @@ public class DashboardService {
         where l.plant_id = ? and q.tested_at >= now() - make_interval(days => ?) and q.tested_at < now() - make_interval(days => ?)""")
         .params(plant, fromDaysAgo, toDaysAgo).query(BigDecimal.class).optional().orElse(null);
     BigDecimal kwh = jdbc.sql("""
-        select coalesce(sum(solar_kwh + grid_kwh), 0) from energy_reading
+        select coalesce(sum(solar_kwh + grid_kwh + dg_kwh), 0) from energy_day
         where plant_id = ? and reading_date >= (now() - make_interval(days => ?))::date and reading_date < (now() - make_interval(days => ?))::date""")
         .params(plant, fromDaysAgo, toDaysAgo).query(BigDecimal.class).single();
     BigDecimal milled = (BigDecimal) t.get("milled");

@@ -1,0 +1,2 @@
+package org.springframework.http;
+public enum HttpStatus { OK, CREATED, BAD_REQUEST, FORBIDDEN, NOT_FOUND, CONFLICT, UNPROCESSABLE_ENTITY, INTERNAL_SERVER_ERROR }

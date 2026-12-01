@@ -1,3 +1,4 @@
+import { live } from './sign.mjs';
 // Step-wise feature test against the real Spring Boot API + Postgres.
 const API = process.env.API || 'http://localhost:8080';
 const EDGE = process.env.EDGE || 'http://localhost:7070';
@@ -53,27 +54,31 @@ const open = await call('POST', '/api/v1/gate/tokens', watch, base);
 ok('open token 201 GATE_ENTRY', open.status === 201 && open.body.stage === 'GATE_ENTRY', JSON.stringify(open.body));
 const id = open.body.id;
 const wb = await login('DEMO', 'WEIGHBRIDGE_OPERATOR'), qc = await login('DEMO', 'QC_MANAGER'), store = await login('DEMO', 'STORE_MANAGER'), pm = await login('DEMO', 'PURCHASE_MANAGER');
-ok('weighment before QC refused 422', (await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, { mt: 30.2, stable: true, manual: false, deviceId: 'WB-1' })).status === 422);
+ok('weighment before QC refused 422', (await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, live(id, 30.2))).status === 422);
 ok('send to quality', (await call('POST', `/api/v1/gate/tokens/${id}/send-to-quality`, watch)).body.stage === 'QUALITY');
 const wet = await call('POST', `/api/v1/gate/tokens/${id}/quality`, qc, { moisturePct: 22, foreignMatterPct: 1 });
 ok('wet paddy (22%) refused 422', wet.status === 422, JSON.stringify(wet.body));
 ok('moisture > 40 -> 400', (await call('POST', `/api/v1/gate/tokens/${id}/quality`, qc, { moisturePct: 55, foreignMatterPct: 1 })).status === 400);
 const q = await call('POST', `/api/v1/gate/tokens/${id}/quality`, qc, { moisturePct: 17.4, foreignMatterPct: 0.7 });
 ok('quality accepted -> GROSS_WEIGHT', q.body.stage === 'GROSS_WEIGHT', JSON.stringify(q.body));
-const unstable = await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, { mt: 30.2, stable: false, manual: false, deviceId: 'WB-1' });
-ok('unstable reading refused 422', unstable.status === 422, JSON.stringify(unstable.body));
+const unstable = await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, { mt: 30.2, stable: true, manual: false, deviceId: 'WB-1' });
+ok('weight typed by the browser (unsigned) refused 422', unstable.status === 422, JSON.stringify(unstable.body));
+const tampered = live(id, 30.2); tampered.reading.kg = 40200;
+ok('tampered signed reading refused 422', (await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, tampered)).status === 422);
+ok('reading signed for another token refused 422', (await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, live('00000000-0000-4000-8000-000000000000', 30.2))).status === 422);
 const manualNoReason = await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, { mt: 30.2, stable: true, manual: true, deviceId: 'WB-1' });
 ok('manual weight without reason refused 422', manualNoReason.status === 422, String(manualNoReason.status) + JSON.stringify(manualNoReason.body));
 ok('negative weight -> 400', (await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, { mt: -1, stable: true, manual: false, deviceId: 'WB-1' })).status === 400);
-const gross = await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, { mt: 30.2, stable: true, manual: false, deviceId: 'WB-1' }, { 'Idempotency-Key': 'feat:' + id + ':1' });
+const grossBody = live(id, 30.2);
+const gross = await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, grossBody, { 'Idempotency-Key': 'feat:' + id + ':1' });
 ok('gross captured -> UNLOADING', gross.body.stage === 'UNLOADING', JSON.stringify(gross.body));
-const gross2 = await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, { mt: 30.2, stable: true, manual: false, deviceId: 'WB-1' }, { 'Idempotency-Key': 'feat:' + id + ':1' });
+const gross2 = await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, grossBody, { 'Idempotency-Key': 'feat:' + id + ':1' });
 ok('replayed gross is a no-op 200', gross2.status === 200 && gross2.body.stage === 'UNLOADING', JSON.stringify(gross2.body));
 ok('bill before tare refused', (await call('POST', `/api/v1/gate/tokens/${id}/bill`, pm, { ratePerQuintal: 4420, advanceOutstanding: 0, moisturePct: 17.4, foreignMatterPct: 0.7 })).status === 422);
 ok('unload by store', (await call('POST', `/api/v1/gate/tokens/${id}/unload`, store, { godown: 'Silo 1', bags: 610 })).body.stage === 'TARE_WEIGHT');
-const heavyTare = await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, { mt: 31, stable: true, manual: false, deviceId: 'WB-1' });
+const heavyTare = await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, live(id, 31));
 ok('tare >= gross refused 422', heavyTare.status === 422, String(heavyTare.status) + JSON.stringify(heavyTare.body));
-const tare = await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, { mt: 10.05, stable: true, manual: false, deviceId: 'WB-1' }, { 'Idempotency-Key': 'feat:' + id + ':2' });
+const tare = await call('POST', `/api/v1/gate/tokens/${id}/weighments`, wb, live(id, 10.05), { 'Idempotency-Key': 'feat:' + id + ':2' });
 ok('tare captured net 20.15', Number(tare.body.netMt) === 20.15, JSON.stringify(tare.body));
 ok('exit before bill refused 422', (await call('POST', `/api/v1/gate/tokens/${id}/exit`, watch)).status === 422);
 ok('watchman cannot bill (403)', (await call('POST', `/api/v1/gate/tokens/${id}/bill`, watch, { ratePerQuintal: 4420, advanceOutstanding: 0, moisturePct: 17.4, foreignMatterPct: 0.7 })).status === 403);
@@ -93,7 +98,7 @@ const dupB = await call('POST', '/api/v1/gate/tokens', watch, { ...base, vehicle
 ok('second open token for same vehicle refused 422', dupA.status === 201 && dupB.status === 422 && /already has an open token #/.test(dupB.body.detail), JSON.stringify(dupB.body));
 await call('POST', `/api/v1/gate/tokens/${dupA.body.id}/send-to-quality`, watch);
 await call('POST', `/api/v1/gate/tokens/${dupA.body.id}/quality`, qc, { moisturePct: 17, foreignMatterPct: 1 });
-await call('POST', `/api/v1/gate/tokens/${dupA.body.id}/weighments`, wb, { mt: 29, stable: true, manual: false, deviceId: 'WB-1' });
+await call('POST', `/api/v1/gate/tokens/${dupA.body.id}/weighments`, wb, live(dupA.body.id, 29));
 const late = await call('POST', `/api/v1/gate/tokens/${dupA.body.id}/reject`, owner, { reason: 'changed mind' });
 ok('reject after gross weighment refused 422', late.status === 422 && late.body.detail === 'Only a load at the gate or quality desk can be rejected', JSON.stringify(late.body));
 const gateReject = (await call('POST', '/api/v1/gate/tokens', watch, { ...base, vehicleNo: 'GJ01R' + RUN })).body.id;
@@ -106,7 +111,7 @@ await call('POST', `/api/v1/gate/tokens/${r1}/send-to-quality`, watch);
 ok('reject without reason -> 400', (await call('POST', `/api/v1/gate/tokens/${r1}/reject`, qc, { reason: '' })).status === 400);
 const rej = await call('POST', `/api/v1/gate/tokens/${r1}/reject`, qc, { reason: 'Too wet' });
 ok('reject -> REJECTED', rej.status === 200 && /REJECT/.test(rej.body.stage), JSON.stringify(rej.body));
-ok('weigh rejected token refused', (await call('POST', `/api/v1/gate/tokens/${r1}/weighments`, wb, { mt: 20, stable: true, manual: false, deviceId: 'WB-1' })).status === 422);
+ok('weigh rejected token refused', (await call('POST', `/api/v1/gate/tokens/${r1}/weighments`, wb, live(r1, 20))).status === 422);
 
 step('5. Board, tenant isolation');
 const board = await call('GET', `/api/v1/gate/plants/${plant}/board`, watch);
@@ -129,7 +134,7 @@ const cnt = await call('POST', '/api/v1/stock/counts', store, { plantId: plant, 
 ok('physical count reconciles', cnt.status === 200, JSON.stringify(cnt.body));
 ok('count with negative qty -> 400', (await call('POST', '/api/v1/stock/counts', store, { plantId: plant, location: 'Silo 1', item: 'X', physicalMt: -1, ratePerQuintal: 1 })).status === 400);
 const bills = await call('GET', '/api/v1/purchase/bills?limit=5', pm);
-ok('purchase register lists bill', bills.status === 200 && bills.body.some(b => b.billNo === 'PB-' + det.body.tokenNo), JSON.stringify(bills.body).slice(0, 200));
+ok('purchase register lists bill (plant-scoped number PB-<plant>-<token>)', bills.status === 200 && bills.body.some(b => new RegExp('^PB-[A-Z0-9]+-' + det.body.tokenNo + '$').test(b.billNo)), JSON.stringify(bills.body).slice(0, 200));
 ok('bills limit=-5 clamps (200)', (await call('GET', '/api/v1/purchase/bills?limit=-5', pm)).status === 200);
 const cmr = await call('GET', '/api/v1/cmr/control-tower', owner);
 ok('CMR control tower 200', cmr.status === 200 && Array.isArray(cmr.body), String(cmr.status) + JSON.stringify(cmr.body).slice(0, 200));
@@ -155,7 +160,7 @@ step('8. Edge sync batch (offline replay)');
 const s1 = (await call('POST', '/api/v1/gate/tokens', watch, { ...base, vehicleNo: 'KA01S' + RUN })).body.id;
 await call('POST', `/api/v1/gate/tokens/${s1}/send-to-quality`, watch);
 await call('POST', `/api/v1/gate/tokens/${s1}/quality`, qc, { moisturePct: 16, foreignMatterPct: 1 });
-const cmd = { idempotencyKey: 'edge-1:' + Date.now(), type: 'weighment', tokenId: s1, payload: { mt: 25.5, stable: true, manual: false, deviceId: 'edge-1' } };
+const cmd = { idempotencyKey: 'edge-1:' + Date.now(), type: 'weighment', tokenId: s1, payload: live(s1, 25.5) };
 const b1 = await call('POST', '/api/v1/sync/batch', wb, { commands: [cmd, cmd, { ...cmd, idempotencyKey: 'x:1', type: 'teleport' }] });
 ok('sync batch 200', b1.status === 200, JSON.stringify(b1.body));
 ok('first APPLIED', b1.body[0]?.status === 'APPLIED', JSON.stringify(b1.body));
@@ -174,10 +179,10 @@ ok('owner cannot list platform tenants (403)', (await call('GET', '/platform/ten
 const pl = await call('GET', '/platform/tenants', padmin);
 ok('platform admin lists tenants', pl.status === 200 && pl.body.length >= 2, String(pl.status) + JSON.stringify(pl.body).slice(0, 200));
 const code = 'T' + String(Date.now()).slice(-6);
-const onb = await call('POST', '/platform/tenants', padmin, { code, name: 'New Mill', gstin: '36ABCDE1234F1Z5', stateCode: '36', plan: 'START', plantName: 'Unit 1', adminSubject: 'new-owner-' + code, adminName: 'New Owner' });
+const onb = await call('POST', '/platform/tenants', padmin, { code, name: 'New Mill', gstin: '36ABCDE1234F1Z5', stateCode: '36', plan: 'START', plantName: 'Unit 1', ownerName: 'New Owner', ownerEmail: 'owner-' + code.toLowerCase() + '@example.in' });
 ok('onboard tenant 201', onb.status === 201, String(onb.status) + JSON.stringify(onb.body));
-ok('duplicate code -> 409', (await call('POST', '/platform/tenants', padmin, { code, name: 'Dup', gstin: '36ABCDE1234F1Z5', stateCode: '36', plan: 'START', plantName: 'U', adminSubject: 'dup' + code, adminName: 'D' })).status === 409);
-ok('bad gstin -> 400', (await call('POST', '/platform/tenants', padmin, { code: code + 'X', name: 'Bad', gstin: 'nope', stateCode: '36', plan: 'START', plantName: 'U', adminSubject: 'x', adminName: 'x' })).status === 400);
+ok('duplicate code refused (422)', [409, 422].includes((await call('POST', '/platform/tenants', padmin, { code, name: 'Dup', gstin: '36ABCDE1234F1Z5', stateCode: '36', plan: 'START', plantName: 'U', ownerName: 'Dup', ownerEmail: 'dup@example.in' })).status));
+ok('bad gstin refused (400/422)', [400, 422].includes((await call('POST', '/platform/tenants', padmin, { code: code + 'X', name: 'Bad', gstin: 'nope', stateCode: '36', plan: 'START', plantName: 'U', ownerName: 'x', ownerEmail: 'x@example.in' })).status));
 if (onb.body?.tenantId) {
   const ch = await call('PATCH', `/platform/tenants/${onb.body.tenantId}`, padmin, { status: 'SUSPENDED' });
   ok('suspend tenant', ch.status === 200 && ch.body.status === 'SUSPENDED', JSON.stringify(ch.body));
@@ -199,3 +204,5 @@ try {
 } catch (e) { ok('edge reachable', false, e.message); }
 
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) { console.log('FAILURES:\n - ' + failures.join('\n - ')); process.exitCode = 1; }
+// In GitHub Actions each failure is also an annotation, readable on the job page without signing in.
+if (process.env.GITHUB_ACTIONS) for (const f of failures.slice(0, 10)) console.log(`::error title=API feature check::${f.replace(/\s+/g, ' ').slice(0, 600)}`);

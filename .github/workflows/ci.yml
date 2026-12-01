@@ -51,7 +51,7 @@ jobs:
           retention-days: 7
 
   db-tests:
-    name: Database · RLS, append-only, audit chain, sync
+    name: Database · RLS, append-only, audit chain, sync, signed weights, SQL contract
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -62,8 +62,25 @@ jobs:
     env: { PGPASSWORD: postgres }
     steps:
       - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }   # previous-api-compat reads the previous release from history
       - run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f backend/dev/init-roles.sql
       - run: bash backend/db-tests/run.sh 5432
+      - name: Upgrade tests (each migration applied to data as mills have it)
+        run: bash backend/db-tests/upgrade.sh 5432
+      - name: Live upgrade rehearsal (the released 6c43b12 database upgraded to this release; nothing lost, mills still weigh)
+        run: bash backend/tools/live-upgrade-rehearsal.sh 5432
+      - name: Preflight check catches what would halt a live deploy
+        run: bash backend/db-tests/preflight-test.sh 5432
+      - name: Previous release's API still runs on this schema (canary window and API rollback)
+        run: bash backend/tools/previous-api-compat.sh 6c43b12 5432
+      - name: SQL contract (every SQL statement in the API prepared against the real schema as millos_app)
+        run: python3 backend/tools/sql-contract-check.py 5432
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - name: Service scenarios (real gate and production services against PostgreSQL, Spring replaced by stand-ins)
+        run: bash backend/tools/service-harness/run.sh 5432
+      - name: Restore drill (back up the scenario database, restore it, check integrity and row counts)
+        run: bash backend/tools/restore-drill.sh --from-db millos_harness 5432
 
   full-stack:
     name: Full stack · API features, stress, browser e2e
@@ -90,7 +107,7 @@ jobs:
       - name: Start API (local profile) and edge gateway (simulator)
         run: |
           nohup java -jar backend/millos-app/target/millos-app-0.1.0-SNAPSHOT.jar --spring.profiles.active=local > api.log 2>&1 &
-          OUTBOX_DIR=$RUNNER_TEMP/outbox nohup java -jar backend/millos-edge/target/millos-edge-0.1.0-SNAPSHOT.jar > edge.log 2>&1 &
+          DEVICE_ID=WB-1 DEVICE_KEY=local-dev-weighbridge-key-WB-1-change-me OUTBOX_DIR=$RUNNER_TEMP/outbox nohup java -jar backend/millos-edge/target/millos-edge-0.1.0-SNAPSHOT.jar > edge.log 2>&1 &
           for i in $(seq 1 90); do curl -sf localhost:8080/actuator/health >/dev/null && curl -sf localhost:7070/weight >/dev/null && exit 0; sleep 2; done
           cat api.log edge.log; exit 1
       - name: API feature checks (every endpoint, rules, roles, isolation)

@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query';
+import { applyBranding, type Branding } from '../lib/brand';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import type { Me } from '../api/types';
@@ -12,19 +14,46 @@ import { useOffline } from '../offline/OfflineProvider';
 
 const NAV: Record<Page, { label: MessageKey; icon: IconName; section: MessageKey }> = {
   dashboard: { label: 'Dashboard', icon: 'home', section: 'Overview' },
+  reports: { label: 'Owner’s report', icon: 'bill', section: 'Overview' },
   gate: { label: 'Gate & weighbridge', icon: 'gate', section: 'Operations' },
+  production: { label: 'Production', icon: 'production', section: 'Operations' },
+  qc: { label: 'QC lab', icon: 'flask', section: 'Operations' },
   stock: { label: 'Inventory', icon: 'stock', section: 'Operations' },
+  maintenance: { label: 'Maintenance', icon: 'wrench', section: 'Operations' },
+  energy: { label: 'Energy', icon: 'bolt', section: 'Operations' },
+  labour: { label: 'Labour', icon: 'user', section: 'Operations' },
   purchase: { label: 'Paddy purchase', icon: 'purchase', section: 'Commercial' },
+  sales: { label: 'Sales & dispatch', icon: 'truck', section: 'Commercial' },
+  notes: { label: 'Credit & debit notes', icon: 'undo', section: 'Commercial' },
+  accounts: { label: 'Accounts', icon: 'bill', section: 'Commercial' },
+  gst: { label: 'GST returns', icon: 'bill', section: 'Commercial' },
   cmr: { label: 'CMR & government', icon: 'cmr', section: 'Commercial' },
+  parties: { label: 'Parties', icon: 'link', section: 'Commercial' },
+  users: { label: 'Users & roles', icon: 'key', section: 'Settings' },
+  settings: { label: 'Mill settings', icon: 'grid', section: 'Settings' },
+  weighbridges: { label: 'Weighbridges', icon: 'key', section: 'Settings' },
+  audit: { label: 'Audit log', icon: 'key', section: 'Settings' },
+  import: { label: 'Import from Excel', icon: 'unload', section: 'Settings' },
+  branding: { label: 'Branding', icon: 'grid', section: 'Settings' },
+  items: { label: 'Items and grades', icon: 'stock', section: 'Settings' },
+  plan: { label: 'Production plan', icon: 'production', section: 'Operations' },
+  bank: { label: 'Bank stock statement', icon: 'bill', section: 'Commercial' },
+  mills: { label: 'Mills on MillOS', icon: 'grid', section: 'Platform' },
 };
-const ORDER: Page[] = ['dashboard', 'gate', 'stock', 'purchase', 'cmr'];
+const ORDER: Page[] = ['dashboard', 'reports', 'gate', 'plan', 'production', 'qc', 'stock', 'maintenance', 'energy', 'labour', 'purchase', 'sales', 'notes', 'accounts', 'bank', 'gst', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'items', 'mills'];
 
 const PlantCtx = createContext<{ plantId: string; me: Me }>({ plantId: '', me: {} as Me });
 export const usePlant = () => useContext(PlantCtx);
 
 export function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const { t, lang, setLang } = useI18n();
-  const { signOut } = useAuth();
+  const { signOut, api } = useAuth();
+  // The mill's branding: its colour everywhere, its name in the header, a banner on demo mills.
+  // The platform team's console spans all mills, so it never wears one mill's brand.
+  const platformOnly = me.roles.length > 0 && me.roles.every((r) => r === 'PLATFORM_ADMIN');
+  const brand = useQuery({ queryKey: ['branding-shell'], queryFn: () => api.get<Branding>('/api/v1/branding'), staleTime: 300_000, enabled: !platformOnly });
+  useEffect(() => { applyBranding(brand.data?.primaryColor ?? null); }, [brand.data]);
+  const millName = brand.data?.displayName || me.tenantName;
   const { online, pending } = useOffline();
   const loc = useLocation();
   const [open, setOpen] = useState(false);
@@ -44,7 +73,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
       <div className="app">
         <header className="topbar">
           <button className="iconbtn only-sm" onClick={() => setOpen((o) => !o)} aria-label={t('Menu')}><Icon name="menu" /></button>
-          <div className="brand"><div className="logo">M</div><div><b>MillOS</b><small>{me.tenantName}</small></div></div>
+          <div className="brand"><div className="logo">{(brand.data?.displayName || 'M').charAt(0).toUpperCase()}</div><div><b>{brand.data?.displayName ? millName : 'MillOS'}</b><small>{platformOnly ? t('Platform') : brand.data?.displayName ? 'MillOS' : me.tenantName}</small></div></div>
           <div className="grow" />
           {me.plants.length > 0 && (
             <select aria-label={t('Plant')} className="hide-sm" value={plant?.id} onChange={(e) => setPlantId(e.target.value)}>
@@ -77,7 +106,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
             <div style={{ marginTop: 10 }}><button className="btn sm" onClick={signOut}>{t('Sign out')}</button></div>
           </div>
         </nav>
-        <main className="content">{children}</main>
+        <main className="content">{brand.data?.demo && <div className="notice" role="status" style={{ marginBottom: 12 }}>{t('Demo mill: the data here is sample data for trying MillOS.')}</div>}{children}</main>
       </div>
     </PlantCtx.Provider>
   );

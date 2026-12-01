@@ -83,7 +83,7 @@ const SERVER: [RegExp, MessageKey, string[]][] = [
 
 export const STAGE_LABEL: Record<string, MessageKey> = {
   GATE_ENTRY: 'Gate entry', QUALITY: 'Quality', GROSS_WEIGHT: 'Gross weight', UNLOADING: 'Unloading', TARE_WEIGHT: 'Tare weight',
-  BILLING: 'Billing', GATE_PASS: 'Gate pass', EXITED: 'Exited', REJECTED: 'Rejected',
+  BILLING: 'Billing', GATE_PASS: 'Gate pass', EXITED: 'Exited', REJECTED: 'Rejected', CANCELLED: 'Cancelled',
 };
 const DESK_LABEL: Record<string, MessageKey> = { GATE: 'Gate desk', QUALITY: 'Quality desk', WEIGHBRIDGE: 'Weighbridge', YARD: 'Yard', OFFICE: 'Office' };
 

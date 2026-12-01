@@ -63,19 +63,20 @@ FROM generate_series(1, 60) d;
 
 -- CMR: one agreement at high risk (the review's example), one comfortable
 INSERT INTO cmr_agreement(id, tenant_id, state_code, season, agency, rice_type, paddy_allotted_mt, outturn_pct, frk_rice_kg_per_kernel_kg, deadline, paddy_received_mt) VALUES
- ('c0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001', '36', 'Kharif 2026-27', 'State Civil Supplies Corporation', 'Parboiled', 5000, 68, 100, (now() + interval '6 days')::date, 4820),
- ('c0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000001', '36', 'Kharif 2026-27', 'State Civil Supplies Corporation', 'Raw', 6000, 67, 100, (now() + interval '75 days')::date, 5420);
-INSERT INTO cmr_ack(tenant_id, agreement_id, ack_no, depot, lorry_no, bags, rice_mt, frk_kg, result, delivered_on)
+ ('c0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001', '36', 'Kharif 2026-27', 'State Civil Supplies Corporation', 'BOILED', 5000, 68, 100, (now() + interval '6 days')::date, 4820),
+ ('c0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000001', '36', 'Kharif 2026-27', 'State Civil Supplies Corporation', 'RAW', 6000, 67, 100, (now() + interval '75 days')::date, 5420);
+INSERT INTO cmr_ack(tenant_id, agreement_id, ack_no, depot, lorry_no, bags, rice_mt, frk_kg, result, result_reason, delivered_on)
 SELECT 'd0000000-0000-4000-8000-000000000001', a, 'ACK-' || a_no || '-' || lpad(n::text, 3, '0'), CASE WHEN n % 2 = 0 THEN 'Depot 1 · Nalgonda' ELSE 'Depot 2 · Miryalguda' END,
-       'TS 05 UB ' || (1000 + n), 568, mt, mt * 10, CASE WHEN n = 7 THEN 'REJECTED' ELSE 'ACCEPTED' END, (now() - ((90 - n) || ' days')::interval)::date
+       'TS 05 UB ' || (1000 + n), 568, mt, mt * 10, CASE WHEN n = 7 THEN 'REJECTED' ELSE 'ACCEPTED' END, CASE WHEN n = 7 THEN 'Broken above 25% at depot' END, (now() - ((90 - n) || ' days')::interval)::date
 FROM (VALUES ('c0000000-0000-4000-8000-000000000001'::uuid, 'P', 40, 71.0::numeric), ('c0000000-0000-4000-8000-000000000002'::uuid, 'R', 60, 40.0::numeric)) v(a, a_no, cnt, mt),
      LATERAL generate_series(1, cnt) n;
 
 -- Today's gate: tokens at every stage, with the weighments their stage implies
-INSERT INTO gate_token(id, tenant_id, plant_id, token_no, vehicle_no, driver_name, driver_phone, party_name, purchase_type, variety, bags, stage, moisture_pct, fm_pct, godown, reject_reason, opened_at, stage_at)
+INSERT INTO gate_token(id, tenant_id, plant_id, token_no, vehicle_no, driver_name, driver_phone, party_name, purchase_type, variety, bags, stage, moisture_pct, fm_pct, godown, reject_reason, opened_at, stage_at, cmr_agreement_id)
 SELECT ('a0000000-0000-4000-8000-' || lpad(t.no::text, 12, '0'))::uuid, 'd0000000-0000-4000-8000-000000000001','e0000000-0000-4000-8000-000000000001',
        t.no, t.veh, t.drv, '98490' || lpad(t.no::text, 5, '0'), t.party, t.ptype, 'BPT5204', t.bags, t.stage, t.moist, t.fm, t.godown, t.rej,
-       now() - t.mins * interval '1 minute' - interval '40 minutes', now() - t.mins * interval '1 minute'
+       now() - t.mins * interval '1 minute' - interval '40 minutes', now() - t.mins * interval '1 minute',
+       CASE WHEN t.ptype = 'CMR' THEN 'c0000000-0000-4000-8000-000000000002'::uuid END
 FROM (VALUES
   (1101, 'TS 05 UB 2231', 'Srinu', 'Ramulu Goud', 'DIRECT', 560, 'GATE_ENTRY', NULL::numeric, NULL::numeric, NULL, NULL, 4),
   (1102, 'TS 29 T 4410', 'Mallesh', 'Sai Krishna Traders', 'BROKER', 640, 'QUALITY', NULL, NULL, NULL, NULL, 38),

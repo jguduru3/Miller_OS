@@ -1,3 +1,4 @@
+import { live } from './sign.mjs';
 // Concurrency stress against the real API. Usage: node stress.mjs [intakes] [concurrency]
 const API = 'http://localhost:8080';
 const N = +(process.argv[2] || 200), C = +(process.argv[3] || 32);
@@ -11,7 +12,9 @@ let problems = 0; const bad = (m) => { problems++; console.log('  PROBLEM', m); 
 const T = { owner: await login('OWNER'), gate: await login('GATE_WATCHMAN'), qc: await login('QC_MANAGER'), wb: await login('WEIGHBRIDGE_OPERATOR'), store: await login('STORE_MANAGER'), pm: await login('PURCHASE_MANAGER') };
 const plant = (await call('GET', '/api/v1/me', T.owner)).b.plants[0].id;
 const RUN = Date.now().toString(36).slice(-4).toUpperCase(); // one open token per vehicle: unique numbers per run
-const base = (i) => ({ plantId: plant, vehicleNo: 'TS' + RUN + i, tempVehicle: false, driverName: 'D' + i, driverPhone: '9876543210', partyName: 'Farmer ' + (i % 25), purchaseType: ['DIRECT', 'BROKER', 'CMR', 'JOB_WORK'][i % 4], variety: ['BPT5204', 'RNR15048', 'MTU1010'][i % 3], bags: 400 + i % 200 });
+// CMR trucks are left out: each needs an open agreement with allotment left, which a stress run would exhaust. The CMR
+// path is covered by the service scenarios, CmrFlowIT and the browser run.
+const base = (i) => ({ plantId: plant, vehicleNo: 'TS' + RUN + i, tempVehicle: false, driverName: 'D' + i, driverPhone: '9876543210', partyName: 'Farmer ' + (i % 25), purchaseType: ['DIRECT', 'BROKER', 'JOB_WORK'][i % 3], variety: ['BPT5204', 'RNR15048', 'MTU1010'][i % 3], bags: 400 + i % 200 });
 const open = async (i) => (await call('POST', '/api/v1/gate/tokens', T.gate, base(i))).b.id;
 const toGross = async (id) => { await call('POST', `/api/v1/gate/tokens/${id}/send-to-quality`, T.gate); await call('POST', `/api/v1/gate/tokens/${id}/quality`, T.qc, { moisturePct: 16.5, foreignMatterPct: 0.8 }); };
 
@@ -24,9 +27,9 @@ const res = await pool(N, C, async (i) => {
   rec(await call('POST', `/api/v1/gate/tokens/${id}/send-to-quality`, T.gate));
   rec(await call('POST', `/api/v1/gate/tokens/${id}/quality`, T.qc, { moisturePct: 16 + (i % 30) / 10, foreignMatterPct: 0.5 + (i % 10) / 10 }));
   const gross = 25 + (i % 100) / 10;
-  rec(await call('POST', `/api/v1/gate/tokens/${id}/weighments`, T.wb, { mt: gross, stable: true, manual: false, deviceId: 'WB-1' }, { 'Idempotency-Key': `st:${id}:g` }));
+  rec(await call('POST', `/api/v1/gate/tokens/${id}/weighments`, T.wb, live(id, gross), { 'Idempotency-Key': `st:${id}:g` }));
   rec(await call('POST', `/api/v1/gate/tokens/${id}/unload`, T.store, { godown: 'Godown ' + (i % 5), bags: 500 }));
-  rec(await call('POST', `/api/v1/gate/tokens/${id}/weighments`, T.wb, { mt: 9.5, stable: true, manual: false, deviceId: 'WB-1' }, { 'Idempotency-Key': `st:${id}:t` }));
+  rec(await call('POST', `/api/v1/gate/tokens/${id}/weighments`, T.wb, live(id, 9.5), { 'Idempotency-Key': `st:${id}:t` }));
   rec(await call('POST', `/api/v1/gate/tokens/${id}/bill`, T.pm, { ratePerQuintal: 2300, advanceOutstanding: i % 7 === 0 ? 5000 : 0, moisturePct: 16.5, foreignMatterPct: 0.8 }));
   rec(await call('POST', `/api/v1/gate/tokens/${id}/exit`, T.gate));
   rec(await call('GET', `/api/v1/gate/tokens/${id}`, T.gate));
@@ -40,7 +43,7 @@ if (okCount !== N) { bad(`${N - okCount} intakes failed`); const f = res.find(r 
 
 console.log('\n## B. 25 different gross captures racing on ONE token');
 let id = await open(9001); await toGross(id);
-let rr = await Promise.all(Array.from({ length: 25 }, (_, k) => call('POST', `/api/v1/gate/tokens/${id}/weighments`, T.wb, { mt: 30 + k / 100, stable: true, manual: false, deviceId: 'WB-1' }, { 'Idempotency-Key': `race:${id}:${k}` })));
+let rr = await Promise.all(Array.from({ length: 25 }, (_, k) => call('POST', `/api/v1/gate/tokens/${id}/weighments`, T.wb, live(id, 30 + k / 100), { 'Idempotency-Key': `race:${id}:${k}` })));
 let d = (await call('GET', `/api/v1/gate/tokens/${id}`, T.owner)).b;
 console.log('  statuses', JSON.stringify(rr.reduce((a, r) => (a[r.s] = (a[r.s] || 0) + 1, a), {})), '→ weighments stored:', d.weighments.length, 'stage', d.stage);
 if (d.weighments.length !== 1) bad('race B stored ' + d.weighments.length + ' gross weighments');
@@ -48,7 +51,8 @@ if (rr.some(r => r.s >= 500)) bad('race B produced 5xx: ' + JSON.stringify(rr.fi
 
 console.log('\n## C. same Idempotency-Key replayed 25x concurrently');
 id = await open(9002); await toGross(id);
-rr = await Promise.all(Array.from({ length: 25 }, () => call('POST', `/api/v1/gate/tokens/${id}/weighments`, T.wb, { mt: 31, stable: true, manual: false, deviceId: 'WB-1' }, { 'Idempotency-Key': `same:${id}` })));
+const same = live(id, 31);
+rr = await Promise.all(Array.from({ length: 25 }, () => call('POST', `/api/v1/gate/tokens/${id}/weighments`, T.wb, same, { 'Idempotency-Key': `same:${id}` })));
 d = (await call('GET', `/api/v1/gate/tokens/${id}`, T.owner)).b;
 console.log('  statuses', JSON.stringify(rr.reduce((a, r) => (a[r.s] = (a[r.s] || 0) + 1, a), {})), '→ weighments stored:', d.weighments.length);
 if (d.weighments.length !== 1) bad('replay C stored ' + d.weighments.length);
@@ -56,9 +60,9 @@ if (rr.some(r => r.s !== 200)) bad('replay C: some replays not 200 ' + JSON.stri
 
 console.log('\n## D. 15 concurrent bills on ONE token');
 id = await open(9003); await toGross(id);
-await call('POST', `/api/v1/gate/tokens/${id}/weighments`, T.wb, { mt: 30, stable: true, manual: false, deviceId: 'WB-1' });
+await call('POST', `/api/v1/gate/tokens/${id}/weighments`, T.wb, live(id, 30));
 await call('POST', `/api/v1/gate/tokens/${id}/unload`, T.store, { godown: 'G', bags: 500 });
-await call('POST', `/api/v1/gate/tokens/${id}/weighments`, T.wb, { mt: 10, stable: true, manual: false, deviceId: 'WB-1' });
+await call('POST', `/api/v1/gate/tokens/${id}/weighments`, T.wb, live(id, 10));
 rr = await Promise.all(Array.from({ length: 15 }, () => call('POST', `/api/v1/gate/tokens/${id}/bill`, T.pm, { ratePerQuintal: 2300, advanceOutstanding: 0, moisturePct: 16, foreignMatterPct: 1 })));
 const bills = (await call('GET', '/api/v1/purchase/bills?limit=500', T.pm)).b;
 d = (await call('GET', `/api/v1/gate/tokens/${id}`, T.owner)).b;

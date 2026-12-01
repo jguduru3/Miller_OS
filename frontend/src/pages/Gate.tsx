@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { BoardCard, PurchaseBill, Stage, TokenDetail, TokenView } from '../api/types';
+import type { CmrAgreementRow, BoardCard, PurchaseBill, Stage, TokenDetail, TokenView } from '../api/types';
 import { useAuth } from '../auth/auth';
 import { Icon, type IconName } from '../components/Icon';
 import { Chip, Drawer, Kpi, Skeleton, useToast } from '../components/ui';
@@ -11,7 +11,7 @@ import { can } from '../lib/access';
 import { num, rupees, time } from '../lib/format';
 import { useOffline } from '../offline/OfflineProvider';
 import { PageHead, usePlant } from '../shell/Shell';
-import { WeighbridgePanel } from './Weighbridge';
+import { WeighbridgePanel, type Capture } from './Weighbridge';
 
 const STAGES: { stage: Stage; icon: IconName }[] = [
   { stage: 'GATE_ENTRY', icon: 'enter' }, { stage: 'QUALITY', icon: 'flask' }, { stage: 'GROSS_WEIGHT', icon: 'scale' }, { stage: 'UNLOADING', icon: 'unload' },
@@ -24,6 +24,7 @@ const EVENT_LABEL: Record<string, MessageKey> = {
   'quality.accepted': 'Quality accepted', 'token.gross_weight': 'Quality accepted', 'token.rejected': 'Rejected', 'weighment.gross': 'Gross weight captured',
   'token.unloading': 'Gross weight captured', 'token.unloaded': 'Unloaded', 'token.tare_weight': 'Unloaded', 'weighment.tare': 'Tare weight captured',
   'token.billing': 'Tare weight captured', 'token.billed': 'Bill generated', 'token.gate_pass': 'Bill generated', 'token.exited': 'Vehicle exited',
+  'token.cancelled': 'Cancelled', 'weighment.manual_approved': 'Manual weight approved',
 };
 const waitTone = (m: number) => (m > 45 ? 'bad' : m > 20 ? 'warn' : 'ok');
 
@@ -83,9 +84,10 @@ function NewToken({ onClose, onCreated }: { onClose: () => void; onCreated: (id:
   const { t, ts } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
-  const [f, setF] = useState({ vehicleNo: '', tempVehicle: false, driverName: '', driverPhone: '', partyName: '', purchaseType: 'DIRECT', variety: 'BPT5204', bags: '' });
+  const [f, setF] = useState({ vehicleNo: '', tempVehicle: false, driverName: '', driverPhone: '', partyName: '', purchaseType: 'DIRECT', variety: 'BPT5204', bags: '', cmrAgreementId: '' });
+  const agreements = useQuery({ queryKey: ['cmr-agreements'], queryFn: () => api.get<CmrAgreementRow[]>('/api/v1/cmr/agreements'), enabled: f.purchaseType === 'CMR' });
   const m = useMutation({
-    mutationFn: () => api.post<TokenView>('/api/v1/gate/tokens', { ...f, plantId, bags: Number(f.bags) }),
+    mutationFn: () => api.post<TokenView>('/api/v1/gate/tokens', { ...f, plantId, bags: Number(f.bags), cmrAgreementId: f.purchaseType === 'CMR' ? f.cmrAgreementId || null : null }),
     onSuccess: (tk) => { toast(t('Token #{n} opened', { n: tk.tokenNo })); qc.invalidateQueries({ queryKey: ['board'] }); onCreated(tk.id); },
     onError: (e: Error) => toast(ts(e.message), true),
   });
@@ -99,6 +101,10 @@ function NewToken({ onClose, onCreated }: { onClose: () => void; onCreated: (id:
         <label className="f">{t('Driver mobile')}<input required pattern="\d{10}" inputMode="numeric" title={t('10 digits')} value={f.driverPhone} onChange={set('driverPhone')} placeholder={t('10 digits')} /></label>
         <label className="f">{t('Party (farmer / supplier)')}<input required value={f.partyName} onChange={set('partyName')} /></label>
         <label className="f">{t('Purchase type')}<select value={f.purchaseType} onChange={set('purchaseType')}>{PURCHASE_TYPES.map((p) => <option key={p} value={p}>{purchaseType(t, p)}</option>)}</select></label>
+        {f.purchaseType === 'CMR' && (
+          <label className="f">{t('CMR agreement')}<select required value={f.cmrAgreementId} onChange={set('cmrAgreementId')}><option value="">{t('Choose…')}</option>
+            {(agreements.data ?? []).filter((a) => a.status === 'OPEN' && Number(a.receivedMt) < Number(a.allottedMt)).map((a) => (
+              <option key={a.id} value={a.id}>{a.season} · {a.agency} · {a.riceType} · {t('{mt} MT left to receive', { mt: num(Number(a.allottedMt) - Number(a.receivedMt), 1) })}</option>))}</select></label>)}
         <label className="f">{t('Variety')}<input value={f.variety} onChange={set('variety')} /></label>
         <label className="f">{t('Bags (declared)')}<input required type="number" min="1" value={f.bags} onChange={set('bags')} /></label>
         <div className="actions"><button className="btn primary" disabled={m.isPending}>{t('Create token')}</button><button type="button" className="btn" onClick={onClose}>{t('Cancel')}</button></div>
@@ -126,7 +132,7 @@ function TokenDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   if (q.isError) return <Drawer title={t('Token')} onClose={onClose}><div className="notice bad">{ts((q.error as Error).message)}</div></Drawer>;
   if (!d) return <Drawer title={t('Loading…')} onClose={onClose}><Skeleton /></Drawer>;
 
-  const weigh = async (w: { mt: number; stable: boolean; manual: boolean; reason?: string }) => {
+  const weigh = async (w: Capture) => {
     const kind = d.stage === 'GROSS_WEIGHT' ? 'gross' : 'tare';
     const r = await submit({ path: `/api/v1/gate/tokens/${id}/weighments`, body: { ...w, deviceId: 'WB-1' }, label: `Token ${d.tokenNo} ${kind}` });
     if (r === 'sent') toast(t('Weight captured'));
@@ -139,10 +145,13 @@ function TokenDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <Drawer eyebrow={`${t('Token')} · ${purchaseType(t, d.purchaseType)}`} title={`#${d.tokenNo} · ${d.vehicleNo}`} onClose={onClose}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <Chip tone={d.stage === 'REJECTED' ? 'bad' : d.stage === 'EXITED' ? 'ok' : 'info'}>{t(STAGE_LABEL[d.stage])}</Chip>
+        <Chip tone={d.stage === 'REJECTED' || d.stage === 'CANCELLED' ? 'bad' : d.stage === 'EXITED' ? 'ok' : 'info'}>{t(STAGE_LABEL[d.stage])}</Chip>
         {!online && <Chip tone="warn">{t('Offline')}</Chip>}
       </div>
       {d.rejectReason && <div className="notice bad">{t('Rejected: {reason}', { reason: d.rejectReason })}</div>}
+      {d.cancelReason && <div className="notice bad">{t('Cancelled')}: {d.cancelReason}</div>}
+      {d.manualPending && !['EXITED', 'REJECTED', 'CANCELLED'].includes(d.stage) && <div className="notice">{t('Manual weight waiting for approval by the owner or mill manager')}
+        {can(me.roles, 'GATE', 'APPROVE') && <div className="actions mt"><button className="btn primary" disabled={act.isPending} onClick={() => act.mutate({ path: 'approve-manual-weight', body: {} })}>{t('Approve manual weight')}</button></div>}</div>}
       <div className="kv">
         <div><small>{t('Party')}</small>{d.party}</div><div><small>{t('Driver')}</small>{d.driverName ?? '–'} · {d.driverPhone ?? ''}</div>
         <div><small>{t('Variety')} · {t('Bags')}</small>{d.variety ?? '–'} · {d.bags ?? '–'}</div><div><small>{t('Moisture · FM')}</small>{d.moisturePct ?? '–'}% · {d.fmPct ?? '–'}%</div>
@@ -184,14 +193,36 @@ function TokenDrawer({ id, onClose }: { id: string; onClose: () => void }) {
 
 function StageAction({ d, roles, busy, act, weigh, bill }: {
   d: TokenDetail; roles: string[]; busy: boolean; act: (path: string, body?: unknown) => void;
-  weigh: (w: { mt: number; stable: boolean; manual: boolean; reason?: string }) => void; bill: (b: unknown) => void;
+  weigh: (w: Capture) => void; bill: (b: unknown) => void;
+}) {
+  const action = <StageActionInner d={d} roles={roles} busy={busy} act={act} weigh={weigh} bill={bill} />;
+  return <>{action}<CancelBox d={d} roles={roles} busy={busy} act={act} /></>;
+}
+
+/** Approvers can cancel a load that will not complete, up to the tare weight (before its paddy is in stock). */
+function CancelBox({ d, roles, busy, act }: { d: TokenDetail; roles: string[]; busy: boolean; act: (path: string, body?: unknown) => void }) {
+  const { t } = useI18n();
+  const [why, setWhy] = useState('');
+  if (!can(roles, 'GATE', 'CANCEL') || !['GATE_ENTRY', 'QUALITY', 'GROSS_WEIGHT', 'UNLOADING', 'TARE_WEIGHT'].includes(d.stage)) return null;
+  return (
+    <details><summary className="muted">{t('Cancel token')}</summary>
+      <div className="formgrid">
+        <label className="f" style={{ gridColumn: '1 / -1' }}>{t('Cancellation reason')}<input value={why} onChange={(e) => setWhy(e.target.value)} /></label>
+        <div className="actions"><button className="btn danger" disabled={busy || !why.trim()} onClick={() => act('cancel', { reason: why.trim() })}>{t('Cancel token')}</button></div>
+      </div>
+    </details>);
+}
+
+function StageActionInner({ d, roles, busy, act, weigh, bill }: {
+  d: TokenDetail; roles: string[]; busy: boolean; act: (path: string, body?: unknown) => void;
+  weigh: (w: Capture) => void; bill: (b: unknown) => void;
 }) {
   const { t } = useI18n();
   const [moist, setMoist] = useState('17.2'); const [fm, setFm] = useState('0.8'); const [reason, setReason] = useState('');
   const [godown, setGodown] = useState('Silo 1'); const [stack, setStack] = useState(''); const [bags, setBags] = useState(String(d.bags ?? ''));
   const [rate, setRate] = useState('2320'); const [advance, setAdvance] = useState('0');
   const gateWork = can(roles, 'GATE', 'CREATE');
-  if (d.stage === 'EXITED' || d.stage === 'REJECTED') return null;
+  if (d.stage === 'EXITED' || d.stage === 'REJECTED' || d.stage === 'CANCELLED') return null;
   const box = (title: string, body: React.ReactNode) => <div className="card" style={{ padding: 18 }}><div className="eyebrow">{title}</div>{body}</div>;
   const rejectBox = (
     <div className="formgrid">
@@ -216,7 +247,7 @@ function StageAction({ d, roles, busy, act, weigh, bill }: {
         </div>)) : null;
     case 'GROSS_WEIGHT':
     case 'TARE_WEIGHT':
-      return gateWork ? <WeighbridgePanel kind={d.stage === 'GROSS_WEIGHT' ? 'Gross' : 'Tare'} busy={busy} onCapture={weigh} belowKg={d.stage === 'TARE_WEIGHT' ? Number(d.weighments.find((w) => w.kind === 'GROSS')?.kg) || undefined : undefined} /> : null;
+      return gateWork ? <WeighbridgePanel kind={d.stage === 'GROSS_WEIGHT' ? 'Gross' : 'Tare'} busy={busy} onCapture={weigh} tokenId={d.id} belowKg={d.stage === 'TARE_WEIGHT' ? Number(d.weighments.find((w) => w.kind === 'GROSS')?.kg) || undefined : undefined} /> : null;
     case 'UNLOADING':
       return (gateWork || can(roles, 'INVENTORY', 'CREATE')) ? box(t('Yard'), (
         <form className="formgrid" onSubmit={(e) => { e.preventDefault(); act('unload', { godown, stack, bags: Number(bags) }); }}>
@@ -227,7 +258,7 @@ function StageAction({ d, roles, busy, act, weigh, bill }: {
         </form>)) : null;
     case 'BILLING':
       return can(roles, 'PURCHASE', 'CREATE') ? box(t('Office · purchase bill'), (
-        <form className="formgrid" onSubmit={(e) => { e.preventDefault(); bill({ ratePerQuintal: Number(rate), advanceOutstanding: Number(advance), moisturePct: Number(d.moisturePct ?? 17), foreignMatterPct: Number(d.fmPct ?? 1) }); }}>
+        <form className="formgrid" onSubmit={(e) => { e.preventDefault(); bill({ ratePerQuintal: Number(rate), advanceOutstanding: Number(advance) }); }}>
           <label className="f">{t('Rate (₹ per quintal)')}<input type="number" min="1" step="0.01" required value={rate} onChange={(e) => setRate(e.target.value)} /></label>
           <label className="f">{t('Advance outstanding (₹)')}<input type="number" min="0" step="0.01" required value={advance} onChange={(e) => setAdvance(e.target.value)} /></label>
           <div className="actions"><button className="btn primary" disabled={busy}>{t('Generate bill')}</button></div>

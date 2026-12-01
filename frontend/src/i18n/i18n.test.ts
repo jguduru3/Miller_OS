@@ -34,6 +34,7 @@ describe('interface languages', () => {
     });
   }
 
+  const STATUTORY = ['GSTIN', 'HSN', 'IGST', 'CGST', 'SGST', 'IRN', 'PAN', 'MTBF', 'MTTR', 'ARN'];
   it('every visible string in the pages goes through the catalogue', () => {
     // JSX text that starts with a letter and is not inside {…}: an untranslated label.
     const offenders: string[] = [];
@@ -42,6 +43,7 @@ describe('interface languages', () => {
       const src = readFileSync(f, 'utf8');
       for (const m of src.matchAll(/(?<![=-])>\s*([A-Za-z][A-Za-z ,.'()/&-]{2,}?)\s*<(?=\/|[a-z])/g)) {
         if (m[1] === 'MillOS' || /^\w+\.\w+$/.test(m[1])) continue; // brand name; `api.get<T>(` generics
+        if (STATUTORY.includes(m[1])) continue; // GST law's and maintenance's standard abbreviations, printed the same in every language
         offenders.push(`${f}: ${m[1]}`);
       }
     }
@@ -53,6 +55,25 @@ describe('interface languages', () => {
     const fromApi = ['Paddy milled', 'Head rice yield', 'Broken in pack', 'Packed rice', 'Dispatch value', 'Energy intensity', 'Target', 'Spec'];
     expect(fromApi.filter((s) => !(MESSAGES as readonly string[]).includes(s))).toEqual([]);
     expect(translateLoose('hi', 'Paddy milled')).not.toBe('Paddy milled');
+  });
+
+  it('has every mill-setting label the backend catalogue sends', () => {
+    // The Mill settings screen shows labels from SettingsCatalog.java; a setting added there must be translated here too.
+    const java = readFileSync(join(__dirname, '../../../backend/millos-domain/src/main/java/in/millos/domain/admin/SettingsCatalog.java'), 'utf8');
+    const labels = [...java.matchAll(/(?:num|bool|choice)\("[a-z]+", "[A-Za-z]+",.*?"([^"]+)", (?:true|false)\);/g)].map((m) => m[1]);
+    expect(labels.length).toBeGreaterThanOrEqual(13);
+    expect(labels.filter((l) => !(MESSAGES as readonly string[]).includes(l))).toEqual([]);
+    expect(translateLoose('hi', 'Payments above this need approval (₹)')).not.toBe('Payments above this need approval (₹)');
+  });
+
+  it('has a translated title for every alert the backend raises', () => {
+    const java = readFileSync(join(__dirname, '../../../backend/millos-app/src/main/java/in/millos/app/reports/ReportsService.java'), 'utf8');
+    const codes = [...new Set([...java.matchAll(/new Alert\("([A-Z0-9_]+)"/g)].map((m) => m[1]))];
+    expect(codes.length).toBeGreaterThanOrEqual(12);
+    const page = readFileSync(join(__dirname, '../pages/Reports.tsx'), 'utf8');
+    const titles = Object.fromEntries([...page.matchAll(/([A-Z0-9_]+): '([^']+)'/g)].map((m) => [m[1], m[2]]));
+    expect(codes.filter((c) => !titles[c])).toEqual([]);
+    expect(codes.map((c) => titles[c]).filter((t) => !(MESSAGES as readonly string[]).includes(t))).toEqual([]);
   });
 
   it('fills placeholders and falls back to English for unknown text', () => {

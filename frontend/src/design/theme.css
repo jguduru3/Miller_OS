@@ -135,11 +135,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 /* overlays */
 .scrim { position: fixed; inset: 0; background: rgba(10, 12, 16, .35); backdrop-filter: blur(6px); z-index: 50; }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100vw); background: var(--glass-strong); backdrop-filter: saturate(180%) blur(28px); z-index: 60; overflow-y: auto; box-shadow: 0 24px 60px -24px rgba(0, 0, 0, .35); }
-.drawer .dh { background: rgba(0, 0, 0, .88); color: #fff; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1; }
+.drawer .dh { background: #1e1e1e; color: #fff; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1; }
 .drawer .dh h2 { font: 300 24px/30px var(--font); } .drawer .dh small { font: 700 10.5px/16px var(--font); letter-spacing: .16em; text-transform: uppercase; color: #a6a6a6; }
 .drawer .db { padding: 20px 22px 40px; display: flex; flex-direction: column; gap: 18px; }
-.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .kv div { padding: 10px 12px; background: rgba(255, 255, 255, .35); border: 1px solid var(--edge); }
-[data-theme="dark"] .kv div { background: rgba(255, 255, 255, .04); }
+.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .kv > div { padding: 10px 12px; background: rgba(255, 255, 255, .35); border: 1px solid var(--edge); }
+[data-theme="dark"] .kv > div { background: rgba(255, 255, 255, .04); }
 .kv small { display: block; font: 700 10.5px/16px var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .timeline { list-style: none; border-left: 2px solid var(--line); margin-left: 6px; }
 .timeline li { padding: 0 0 12px 16px; position: relative; font-size: 13px; }
@@ -185,3 +185,15 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   .weight { font-size: 44px; }
 }
 @media (min-width: 761px) { .only-sm { display: none !important; } }
+
+/* Certificate of analysis: spaced blocks on screen; on paper only the certificate, without app chrome or buttons. */
+.cert { display: grid; gap: 14px; }
+.cert .tbl th { white-space: normal; padding: 8px; } .cert .tbl td { padding: 9px 8px; }
+@media print {
+  body * { visibility: hidden; }
+  .drawer, .drawer * { visibility: visible; }
+  .drawer { position: absolute; inset: 0; width: auto; max-width: none; box-shadow: none; border: 0; }
+  .drawer .iconbtn, .drawer .actions, .toasts { display: none !important; }
+}
+/* Example text in empty fields must not look like a value someone typed. */
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: .6; }

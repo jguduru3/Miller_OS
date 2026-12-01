@@ -4,7 +4,7 @@ import { useI18n } from '../i18n/i18n';
 import { LANGUAGES, type Lang } from '../i18n/translate';
 import { ROLE_LABEL } from '../lib/roles';
 
-const ROLES = ['OWNER', 'MILL_MANAGER', 'GATE_WATCHMAN', 'WEIGHBRIDGE_OPERATOR', 'QC_MANAGER', 'STORE_MANAGER', 'PURCHASE_MANAGER', 'ACCOUNTANT', 'CA'] as const;
+const ROLES = ['OWNER', 'MILL_MANAGER', 'GATE_WATCHMAN', 'WEIGHBRIDGE_OPERATOR', 'QC_MANAGER', 'STORE_MANAGER', 'PURCHASE_MANAGER', 'ACCOUNTANT', 'CA', 'PLATFORM_ADMIN'] as const;
 
 /** Development sign-in (backend 'local' profile or the mock). Production uses Google Identity Platform with the same token claims. */
 export function Login() {

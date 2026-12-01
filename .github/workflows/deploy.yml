@@ -9,6 +9,11 @@ name: Deploy (GCP)
 #                         iam.serviceAccountUser on millos-api/millos-worker, storage.objectAdmin on the web bucket)
 #   GCP_WEB_BUCKET        optional: bucket that serves the frontend behind the load balancer (gs:// not included)
 # Infrastructure itself (Cloud Run services, Cloud SQL, Artifact Registry "millos") comes from infra/terraform.
+#
+# Release flow: a push to main (after CI) deploys the worker, which runs the database migrations, and the API as a 10%
+# canary. Promote by running this workflow by hand with canary_percent 100: the API goes to all traffic and the frontend
+# is published. Before merging a release with migrations, run backend/tools/preflight-live-upgrade.sh against production
+# (docs/release-modules-1-12.md). Give the 'production' environment required reviewers so a person approves each deploy.
 
 on:
   workflow_run:
@@ -73,10 +78,12 @@ jobs:
           TOKEN=$(gcloud auth print-identity-token)
           curl -sf -H "Authorization: Bearer $TOKEN" "$URL/actuator/health" | tee /dev/stderr | grep -q '"UP"'
 
+  # The frontend goes out only with a full rollout (manual run with canary_percent 100). During a canary most traffic is
+  # still on the previous API, and new screens would call endpoints it does not have; old screens work with both.
   web:
-    name: Frontend → Cloud Storage
+    name: Frontend → Cloud Storage (full rollout only)
     needs: api
-    if: vars.GCP_WEB_BUCKET != ''
+    if: vars.GCP_WEB_BUCKET != '' && github.event_name == 'workflow_dispatch' && inputs.canary_percent == '100'
     runs-on: ubuntu-latest
     environment: production
     steps:

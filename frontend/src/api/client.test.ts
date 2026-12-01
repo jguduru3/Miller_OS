@@ -11,6 +11,14 @@ describe('API client', () => {
     expect(h.Authorization).toBe('Bearer abc');
     expect(h['Idempotency-Key']).toBe('dev:1');
   });
+  it('returns an export as raw text, and still reports the rule text on refusal', async () => {
+    const xml = '<?xml version="1.0"?><ENVELOPE/>';
+    const ok = createClient({ token: () => 't', fetch: async () => new Response(xml, { status: 200, headers: { 'Content-Type': 'application/xml' } }), onUnauthorized: () => {} });
+    expect(await ok.getText('/x')).toBe(xml);
+    const bad = createClient({ token: () => 't', fetch: async () => res(422, { title: 'Business rule', detail: 'Export at most one year at a time' }), onUnauthorized: () => {} });
+    await expect(bad.getText('/x')).rejects.toThrow('Export at most one year at a time');
+  });
+
   it('turns a problem response into an ApiError carrying the rule text', async () => {
     const api = createClient({ token: () => 't', fetch: async () => res(422, { title: 'Business rule', detail: 'Wait for a stable reading before capturing' }), onUnauthorized: () => {} });
     const e = (await api.post("/x", {}).catch((x: unknown) => x)) as ApiError;
