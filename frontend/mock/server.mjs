@@ -19,6 +19,7 @@ import { gstRoute, seedGst } from './gst.mjs';
 import { notesRoute, seedNotes } from './notes.mjs';
 import { auditRoute, seedAudit } from './audit.mjs';
 import { importRoute } from './import.mjs';
+import { platformRoute } from './platform.mjs';
 
 const PORT = Number(process.env.MOCK_PORT ?? 8090);
 const SETTINGS = { moistureStandardPct: 17, moistureRejectPct: 21, foreignMatterStandardPct: 1, bagWeightKg: 0.65, hamaliPerBag: 6, hamaliBorneBy: 'MILL', brokerCommissionPct: 2.5 };
@@ -64,7 +65,8 @@ function makeMill(code, name, plantName, offset) {
   return { code, name, tenantId: randomUUID(), plant: { id: plantId, code: 'U1', name: plantName }, tokens, bills, stock, idem: new Map(), billSeq: 1200 + offset };
 }
 const MILLS = [makeMill('DEMO', 'Demo Rice Mill', 'Unit 1 · Miryalguda', 0), makeMill('OTHER', 'Second Mill (isolation check)', 'Unit 1 · Suryapet', 500)];
-MILLS.forEach((x) => { seedProduction(x); seedQc(x); seedInventory(x); seedSales(x); seedAccounts(x); seedAdmin(x); seedCmr(x); seedMaintenance(x); seedEnergy(x); seedLabour(x); seedGst(x); seedNotes(x); seedAudit(x); });
+const seedAll = (x) => { seedProduction(x); seedQc(x); seedInventory(x); seedSales(x); seedAccounts(x); seedAdmin(x); seedCmr(x); seedMaintenance(x); seedEnergy(x); seedLabour(x); seedGst(x); seedNotes(x); seedAudit(x); };
+MILLS.forEach(seedAll);
 const RATES = { PADDY: 2320, RICE_RAW: 3900, RICE_PARBOILED: 4100, BROKEN: 2200, BRAN: 1800, HUSK: 450 };
 
 // ---------- edge weighbridge simulator (same contract as millos-edge :7070) ----------
@@ -95,7 +97,9 @@ function auth(req) {
   const c = JSON.parse(Buffer.from(h.slice(12), 'base64url').toString());
   const mill = MILLS.find((m) => m.code === c.mill);
   if (!mill) throw new Problem(401, 'Unknown mill');
-  return { mill, roles: directoryRoles(mill, c.user, c.roles), user: c.user };
+  // As UserDirectory: the platform team's role comes from the sign-in and is never on a mill's user list, so it is kept.
+  const roles = directoryRoles(mill, c.user, c.roles);
+  return { mill, roles: c.roles.includes('PLATFORM_ADMIN') && !roles.includes('PLATFORM_ADMIN') ? [...roles, 'PLATFORM_ADMIN'] : roles, user: c.user };
 }
 function tokenOf(mill, id) { const t = mill.tokens.get(id); if (!t) throw new Problem(404, 'Token not found'); return t; }
 function advance(t, to, actor, detail) {
@@ -189,6 +193,7 @@ async function route(req, url, body) {
   { const out = notesRoute({ p, m, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
   { const out = auditRoute({ p, m, url, ctx, mill, need }); if (out !== undefined) return out; }
   { const out = importRoute({ p, m, url, body, ctx, mill, need, Problem }); if (out !== undefined) return out; }
+  { const out = platformRoute({ p, m, body, ctx, mill, MILLS, makeMill, seedAll, rule, need }); if (out !== undefined) return out; }
   let r;
   if ((r = p.match(/^\/api\/v1\/stock\/plants\/([^/]+)\/balance$/))) { rule(r[1] === mill.plant.id, 'Unknown plant'); return mill.stock; }
   if ((r = p.match(/^\/api\/v1\/gate\/plants\/([^/]+)\/board$/))) {

@@ -98,7 +98,7 @@ export function accountsRoute({ p, m, url, body, ctx, mill, rule, need, Problem 
     const dueAll = r2(bills.reduce((a, b) => a + b.netPayable - billPaid(b.id) - billPending(b.id), 0));
     rule(body.amount <= dueAll, `Only ${rupee(dueAll)} is due on these bills (after payments made or waiting for approval)`);
     const farmer = mill.farmers.has(payee);
-    const cashToday = mill.payments.filter((x) => x.payee.toLowerCase() === payee.toLowerCase() && x.mode === 'CASH' && x.status !== 'REJECTED' && x.requestedAt.slice(0, 10) === new Date().toISOString().slice(0, 10)).reduce((a, x) => a + x.amount, 0);
+    const cashToday = mill.payments.filter((x) => x.payee.toLowerCase() === payee.toLowerCase() && x.mode === 'CASH' && x.status !== 'REJECTED' && x.requestedAt.slice(0, 10) === new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)).reduce((a, x) => a + x.amount, 0);
     if (body.mode === 'CASH' && !farmer) rule(body.amount + cashToday <= 10000, `Cash above ₹10,000 a day to one payee is not allowed as an expense (Income Tax Sec 40A(3)); pay by bank transfer. If ${payee} is a farmer selling his own paddy, record him as a farmer in parties`);
     let left = r2(body.amount); const allocations = [];
     for (const b of bills) { if (left <= 0) break; const due = r2(b.netPayable - billPaid(b.id) - billPending(b.id)); if (due <= 0) continue; const take = r2(Math.min(left, due)); allocations.push({ billId: b.id, billNo: b.billNo, amount: take }); left = r2(left - take); }

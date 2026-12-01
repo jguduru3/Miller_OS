@@ -22,7 +22,21 @@ public class UserDirectory {
   private final JdbcClient platform;
   public UserDirectory(@Qualifier("platformJdbc") JdbcClient platform) { this.platform = platform; }
 
+  /**
+   * The platform team's role comes from the identity provider and is never on a mill's user list (it cannot be assigned
+   * in a mill), so it is kept from the token in every case; without this the platform team would lose its console as soon
+   * as the mill it signs in through keeps a user list.
+   */
   public Resolution resolve(UUID tenant, String subject, String email, List<String> tokenRoles) {
+    boolean platformAdmin = tokenRoles != null && tokenRoles.contains("PLATFORM_ADMIN");
+    Resolution r = resolveInMill(tenant, subject, email, tokenRoles);
+    if (!platformAdmin || r.roles().contains("PLATFORM_ADMIN")) return r;
+    List<String> roles = new java.util.ArrayList<>(r.roles());
+    roles.add("PLATFORM_ADMIN");
+    return new Resolution(List.copyOf(roles), r.source() == Source.DIRECTORY ? Source.DIRECTORY : Source.TOKEN);
+  }
+
+  private Resolution resolveInMill(UUID tenant, String subject, String email, List<String> tokenRoles) {
     if (tenant == null || subject == null) return new Resolution(List.of(), Source.NOT_A_USER);
     Optional<Map<String, Object>> user = platform.sql("select id, active from app_user where tenant_id = ? and idp_subject = ?").params(tenant, subject).query().listOfRows().stream().findFirst();
     if (user.isEmpty() && email != null && !email.isBlank()) {

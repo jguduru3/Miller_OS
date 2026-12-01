@@ -301,6 +301,17 @@ Who: parties (settings or purchase approvers), customers (sales approvers), work
 (inventory approvers). The Import from Excel screen reads .xlsx (first sheet; no third-party library) and .csv, offers a
 template per kind, and shows each row's problem before anything is imported.
 
+## Platform console, demo mills and branding
+
+`/platform/tenants` (PLATFORM_ADMIN only): the mills with their use (users, gate entries and invoices in 30 days, last
+activity, whether the owner has signed in), onboarding by the owner's email (linked at first sign-in; 14-day trial;
+GSTIN and state checked; optional demo data from `seed_demo_mill`, V27, platform role only, new mills only), and plan or
+status changes. The console is at `/mills` in the app (`/platform` is the API's path). The platform team keeps its role
+in any mill, from the sign-in, without being on that mill's user list.
+
+`/api/v1/branding`: a mill's name on screen, one colour (it carries white text, so it must reach 4.5:1 contrast with
+white) and its dashboard tiles in order; read by everyone in the mill, set by the owner, in the audit trail.
+
 ## Operations
 
 **Upgrading a live system:** read [docs/release-modules-1-12.md](docs/release-modules-1-12.md) first. Before merging a

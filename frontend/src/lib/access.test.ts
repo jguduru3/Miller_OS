@@ -5,7 +5,7 @@ describe('access (mirrors the backend AccessPolicy)', () => {
     expect(navFor(['WEIGHBRIDGE_OPERATOR'])).toEqual(['gate']);
   });
   it('owner sees every built module', () => {
-    expect(navFor(['OWNER'])).toEqual(['dashboard', 'reports', 'gate', 'production', 'qc', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'stock', 'maintenance', 'energy', 'labour', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import']);
+    expect(navFor(['OWNER'])).toEqual(['dashboard', 'reports', 'gate', 'production', 'qc', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'stock', 'maintenance', 'energy', 'labour', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding']);
   });
   it('only the owner manages users and settings; purchase and accounts staff keep the party master', () => {
     expect(navFor(['MILL_MANAGER'])).not.toContain('users');
@@ -30,6 +30,9 @@ describe('access (mirrors the backend AccessPolicy)', () => {
     expect(navFor(['CA'])).not.toContain('labour');
     // Import: whoever approves that kind of record; the page offers only what they may import.
     expect(navFor(['ACCOUNTANT'])).not.toContain('import');
+    // The platform team sees only its console; mills never see it.
+    expect(navFor(['PLATFORM_ADMIN'])).toEqual(['mills']);
+    expect(navFor(['OWNER'])).not.toContain('mills');
     expect(navFor(['STORE_MANAGER'])).toContain('import');
     expect(canImport(['STORE_MANAGER'], 'opening-stock')).toBe(true);
     expect(canImport(['STORE_MANAGER'], 'parties')).toBe(false);

@@ -127,7 +127,7 @@ export function gstRoute({ p, m, url, body, ctx, mill, rule, need }) {
     rule(!mill.gstFilings.some((f) => f.period === period && f.returnType === type), `${type} for ${period} is already recorded as filed`);
     const r = report(mill, period), errors = r.checks.filter((c) => c.level === 'ERROR').length;
     rule(type !== 'GSTR1' || !errors, `${errors} ${errors === 1 ? 'error needs' : 'errors need'} correcting before GSTR-1 for ${period} is filed`);
-    mill.gstFilings.push({ period, returnType: type, arn, filedOn: body.filedOn || new Date().toISOString().slice(0, 10), filedBy: ctx.user, invoices: r.invoices, taxable: r.gstr3b.taxable,
+    mill.gstFilings.push({ period, returnType: type, arn, filedOn: body.filedOn || new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10), filedBy: ctx.user, invoices: r.invoices, taxable: r.gstr3b.taxable,
       tax: r2(r.gstr3b.igst + r.gstr3b.cgst + r.gstr3b.sgst) });
     return { period, returnType: type, arn };
   }

@@ -1,10 +1,10 @@
 import { chromium } from 'playwright';
-const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+const b = await chromium.launch(); const p = await b.newPage();
 p.on('pageerror', (e) => console.log('PAGEERROR', e.message));
-await p.goto('http://localhost:5175/'); await p.getByRole('button', { name: 'Continue' }).click(); await p.getByText('Head rice yield').first().waitFor();
-await p.goto('http://localhost:5175/notes'); await p.waitForTimeout(1500);
-const v = await p.getByLabel(/^Invoice/).locator('option', { hasText: 'Konkan Foods' }).first().getAttribute('value');
-await p.getByLabel(/^Invoice/).selectOption(v); await p.waitForTimeout(1500);
-const snap = await p.locator('main').ariaSnapshot().catch(() => 'n/a');
-console.log(snap.split('\n').filter((l) => /combobox|spinbutton|textbox/.test(l)).join('\n'));
+p.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 200)); });
+p.on('response', (r) => { if (r.status() >= 400) console.log('HTTP', r.status(), r.url()); });
+const tok = await (await fetch('http://localhost:8098/dev/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ millCode: 'DEMO', role: 'PLATFORM_ADMIN' }) })).json();
+await p.addInitScript((t) => localStorage.setItem('millos.token', t), tok.token);
+await p.goto('http://localhost:5175/'); await p.waitForTimeout(3000);
+console.log('URL', p.url()); console.log((await p.locator('body').innerText()).slice(0, 400).replace(/\n/g, ' | '));
 await b.close();

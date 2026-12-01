@@ -23,6 +23,8 @@ import { Gst } from './pages/Gst';
 import { Notes } from './pages/Notes';
 import { Audit } from './pages/Audit';
 import { Import } from './pages/Import';
+import { Branding } from './pages/Branding';
+import { Platform } from './pages/Platform';
 import { Stock } from './pages/Stock';
 import { Weighbridges } from './pages/Weighbridges';
 import { Shell } from './shell/Shell';
@@ -50,6 +52,9 @@ export function App() {
     <Shell me={me.data}>
       <Routes>
         {pages.includes('dashboard') && <Route path="/dashboard" element={<Dashboard />} />}
+        {pages.includes('branding') && <Route path="/branding" element={<Branding />} />}
+        {/* /mills, not /platform: /platform/** is the platform API's path */}
+        {pages.includes('mills') && <Route path="/mills" element={<Platform />} />}
         {pages.includes('import') && <Route path="/import" element={<Import />} />}
         {pages.includes('audit') && <Route path="/audit" element={<Audit />} />}
         {pages.includes('notes') && <Route path="/notes" element={<Notes />} />}

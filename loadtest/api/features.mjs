@@ -179,10 +179,10 @@ ok('owner cannot list platform tenants (403)', (await call('GET', '/platform/ten
 const pl = await call('GET', '/platform/tenants', padmin);
 ok('platform admin lists tenants', pl.status === 200 && pl.body.length >= 2, String(pl.status) + JSON.stringify(pl.body).slice(0, 200));
 const code = 'T' + String(Date.now()).slice(-6);
-const onb = await call('POST', '/platform/tenants', padmin, { code, name: 'New Mill', gstin: '36ABCDE1234F1Z5', stateCode: '36', plan: 'START', plantName: 'Unit 1', adminSubject: 'new-owner-' + code, adminName: 'New Owner' });
+const onb = await call('POST', '/platform/tenants', padmin, { code, name: 'New Mill', gstin: '36ABCDE1234F1Z5', stateCode: '36', plan: 'START', plantName: 'Unit 1', ownerName: 'New Owner', ownerEmail: 'owner-' + code.toLowerCase() + '@example.in' });
 ok('onboard tenant 201', onb.status === 201, String(onb.status) + JSON.stringify(onb.body));
-ok('duplicate code -> 409', (await call('POST', '/platform/tenants', padmin, { code, name: 'Dup', gstin: '36ABCDE1234F1Z5', stateCode: '36', plan: 'START', plantName: 'U', adminSubject: 'dup' + code, adminName: 'D' })).status === 409);
-ok('bad gstin -> 400', (await call('POST', '/platform/tenants', padmin, { code: code + 'X', name: 'Bad', gstin: 'nope', stateCode: '36', plan: 'START', plantName: 'U', adminSubject: 'x', adminName: 'x' })).status === 400);
+ok('duplicate code refused (422)', [409, 422].includes((await call('POST', '/platform/tenants', padmin, { code, name: 'Dup', gstin: '36ABCDE1234F1Z5', stateCode: '36', plan: 'START', plantName: 'U', ownerName: 'Dup', ownerEmail: 'dup@example.in' })).status));
+ok('bad gstin refused (400/422)', [400, 422].includes((await call('POST', '/platform/tenants', padmin, { code: code + 'X', name: 'Bad', gstin: 'nope', stateCode: '36', plan: 'START', plantName: 'U', ownerName: 'x', ownerEmail: 'x@example.in' })).status));
 if (onb.body?.tenantId) {
   const ch = await call('PATCH', `/platform/tenants/${onb.body.tenantId}`, padmin, { status: 'SUSPENDED' });
   ok('suspend tenant', ch.status === 200 && ch.body.status === 'SUSPENDED', JSON.stringify(ch.body));

@@ -11,7 +11,7 @@ const r3 = (n) => Math.round(n * 1000) / 1000;
 const istDay = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 
 export function seedCmr(mill) {
-  const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const day = (n) => new Date(Date.now() + 5.5 * 3600e3 + n * 864e5).toISOString().slice(0, 10);   // India's date
   mill.cmrAgreements = [
     { id: randomUUID(), season: 'Kharif 2026-27', agency: 'State Civil Supplies Corporation', riceType: 'BOILED', allottedMt: 5000, outturnPct: 68, frkRatio: 100, frkTolerancePct: 5, deadline: day(6), status: 'OPEN', closeReason: null, openingMt: 4820 },
     { id: randomUUID(), season: 'Kharif 2026-27', agency: 'State Civil Supplies Corporation', riceType: 'RAW', allottedMt: 6000, outturnPct: 67, frkRatio: 100, frkTolerancePct: 5, deadline: day(75), status: 'OPEN', closeReason: null, openingMt: 5420 },

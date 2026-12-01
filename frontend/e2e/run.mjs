@@ -357,6 +357,9 @@ try {
   if (!copied.includes('Dispatched:') || !copied.includes('need')) throw new Error('daily message not copied: ' + copied);
   const wa = await page.getByRole('link', { name: 'Send on WhatsApp' }).getAttribute('href');
   if (!wa?.startsWith('https://wa.me/?text=') || !decodeURIComponent(wa.split('text=')[1]).startsWith('Demo Rice Mill')) throw new Error('WhatsApp link wrong: ' + wa);
+  // The demo lot closed two days ago; on the 1st or 2nd of a month "this month" does not include it, so look back 30 days.
+  const ist = (d) => new Date(Date.now() + 5.5 * 3600e3 - d * 864e5).toISOString().slice(0, 10);
+  await page.getByLabel('From', { exact: true }).first().fill(ist(30));
   const lot1 = page.locator('tr', { hasText: 'MILL-U1-0001' });
   await lot1.locator('xpath=following-sibling::tr[1]').getByText(/Needs a price for RICE-HEAD-BPT5204/).waitFor();
   if ((await lot1.locator('td').nth(3).textContent())?.trim() !== '–') throw new Error('a partial output value is shown as if it were the total');
@@ -691,6 +694,54 @@ try {
   await page.goto(BASE + '/parties');
   await page.getByText('Laxmi Traders').first().waitFor();
   step('a CSV with a bad mobile is shown by row and not imported; an Excel workbook imports 3 parties, now listed under Parties');
+
+  // Branding: a colour too light for white text is refused before saving; the mill's name, colour and tiles apply at once.
+  await page.goto(BASE + '/branding');
+  await page.getByLabel('Colour code').fill('#F0A43A');
+  await page.getByText(/White text is hard to read on this colour \(contrast 2\.\d:1/).first().waitFor();
+  if (await page.getByRole('button', { name: 'Save branding' }).isEnabled()) throw new Error('a low-contrast colour could be saved');
+  await page.getByRole('button', { name: '#0f5132' }).click();
+  await page.getByText(/White text reads well on this colour/).first().waitFor();
+  await page.getByLabel('Name on screen').fill('Veer Basmati');
+  await page.getByRole('checkbox', { name: 'Energy intensity' }).uncheck();
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Move up Dispatch value' }).click();
+  await page.getByRole('button', { name: 'Save branding' }).click();
+  await page.getByText('Branding saved').first().waitFor();
+  await page.locator('.topbar .brand').getByText('Veer Basmati').waitFor();
+  const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--blue').trim());
+  if (accent !== '#0f5132') throw new Error('brand colour not applied: ' + accent);
+  await page.screenshot({ path: `${OUT}/27-branding.png`, fullPage: false });
+  await page.goto(BASE + '/');
+  await page.getByText('Dispatch value').first().waitFor();
+  if (await page.getByText('Energy intensity').count() > 0) throw new Error('a removed tile still shows');
+  const firstTile = await page.locator('.kpi').first().innerText();
+  if (!/dispatch value/i.test(firstTile)) throw new Error('tile order not applied: ' + firstTile.slice(0, 40));   // labels are shown in capitals
+  step('branding: light orange refused for white text; Veer Basmati in dark green; dashboard without energy, dispatch value first');
+
+  // The platform console: onboard a demo mill, see it listed, suspend and reactivate it.
+  const pa = await as('PLATFORM_ADMIN');
+  pa.on('dialog', (d) => d.accept());
+  await pa.goto(BASE + '/');
+  await pa.getByRole('heading', { name: 'Mills on MillOS' }).waitFor();
+  await pa.locator('tr', { hasText: 'Demo Rice Mill' }).first().waitFor();
+  await pa.getByLabel('Mill code').fill('veerrm');
+  await pa.getByLabel('Mill name').fill('Veer Rice Mills');
+  await pa.getByLabel('GSTIN').fill('36AABCV1234K1Z5');
+  await pa.getByLabel('Owner name').fill('Pragun Jain');
+  await pa.getByLabel('Owner email').fill('pragun@veermills.in');
+  await pa.getByLabel(/Fill with demo data/).check();
+  await pa.getByRole('button', { name: 'Onboard mill' }).click();
+  await pa.getByText(/Mill VEERRM onboarded; trial until \d{4}-\d{2}-\d{2}/).first().waitFor();
+  const row = pa.locator('tr', { hasText: 'Veer Rice Mills' });
+  await row.getByText('Not signed in yet').waitFor();
+  await row.getByText('Demo', { exact: true }).waitFor();
+  await row.getByRole('button', { name: 'Suspend' }).click();
+  await row.getByText('SUSPENDED').waitFor();
+  await pa.screenshot({ path: `${OUT}/28-platform.png`, fullPage: false });
+  await row.getByRole('button', { name: 'Reactivate' }).click();
+  await row.getByText('ACTIVE', { exact: true }).waitFor();
+  step('platform console: Veer Rice Mills onboarded as a demo mill by owner email, suspended and reactivated');
+  await pa.close();
 
   if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
   console.log(`\nE2E passed. Screenshots in ${OUT}/`);

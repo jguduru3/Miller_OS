@@ -136,7 +136,7 @@ export function salesRoute({ p, m, body, ctx, mill, rule, need, Problem }) {
       mill.ledger?.push({ id: mill.ledger.length + 1, location: d.location, item: l.item, movement: 'DISPATCH', qtyMt: -d.qtyMt, bags: d.bags != null ? -d.bags : null, reference: `Invoice ${invoiceNo}`, lotRef: lot?.lotNo ?? null, transferRef: null, at: new Date().toISOString() });
     }
     const done = o.lines.every((l) => l.dispatchedMt >= l.qtyMt); if (done) o.status = 'CLOSED';
-    const dsp = { id: randomUUID(), orderId: o.id, customerId: o.customerId, invoiceNo, invoiceDate: new Date().toISOString().slice(0, 10), vehicleNo: veh, transporter: body.transporter ?? null,
+    const dsp = { id: randomUUID(), orderId: o.id, customerId: o.customerId, invoiceNo, invoiceDate: new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10), vehicleNo: veh, transporter: body.transporter ?? null,
       distanceKm: body.distanceKm ?? null, ewayBillNo: eway, ewayValidUntil: validUntil, irn, complianceMode: mode, ...tot, createdBy: ctx.user, createdAt: new Date().toISOString(),
       lines: picks.map(({ l, d, lot }) => ({ item: l.item, qtyMt: d.qtyMt, bags: d.bags ?? null, ratePerQtl: l.ratePerQtl, gstPct: l.gstPct, lotNo: lot?.lotNo ?? null, hsn: hsn(l.item), taxable: r2(d.qtyMt * 10 * l.ratePerQtl) })) };
     mill.dispatches.push(dsp);

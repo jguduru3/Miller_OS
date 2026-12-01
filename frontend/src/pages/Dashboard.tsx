@@ -1,3 +1,4 @@
+import type { Branding } from '../lib/brand';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -34,6 +35,7 @@ function valueOf(k: K) {
 const PERIODS: [number, MessageKey][] = [[1, 'Today'], [7, '7D'], [30, '30D']];
 
 export function Dashboard() {
+  const brand = useQuery({ queryKey: ['branding-shell'], queryFn: () => api.get<Branding>('/api/v1/branding'), staleTime: 300_000 });
   const { api } = useAuth();
   const { plantId } = usePlant();
   const { t, tl, ts } = useI18n();
@@ -63,7 +65,7 @@ export function Dashboard() {
       {!d ? (!q.isError && <div className="grid g6">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} />)}</div>) : (
         <>
           <div className="grid g6">
-            {d.kpis.map((k) => {
+            {(brand.data?.dashboardTiles ? brand.data.dashboardTiles.map((key) => d.kpis.find((k) => k.key === key)).filter((k): k is (typeof d.kpis)[number] => !!k) : d.kpis).map((k) => {
               const { v, u } = valueOf(k);
               const foot = k.target != null ? `${tl(k.targetLabel ?? 'Target').toLowerCase()} ${k.goodWhen === 'down' ? '≤ ' : ''}${num(k.target)}` : t('vs prev');
               return <Kpi key={k.key} label={tl(k.label)} value={v} unit={u} change={k.changePct} goodWhen={k.goodWhen} foot={foot} meter={meterFor(k, tl, t)} />;

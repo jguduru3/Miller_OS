@@ -59,10 +59,12 @@ public final class GstScenario {
         && ((List<?>) json.get("b2b")).size() == r.b2b().stream().map(i -> i.customerGstin()).distinct().count() && ((Map<String, Object>) json.get("hsn")).containsKey("hsn_b2c"));
 
     refused("this month cannot be filed before it ends", GstReturnRuleViolation.class, "after its month ends", () -> g.recordFiling(new FilingRequest(month.toString(), "GSTR1", "AA3611260123456", null), ACCT));
-    YearMonth last = month.minusMonths(1);
+    // A month long past that no scenario writes invoices to: "last month" changes with the date the suite runs and can hold
+    // other scenarios' fixtures, which made this depend on the calendar.
+    YearMonth last = month.minusMonths(30);
     refused("an ARN is 15 letters and digits", GstReturnRuleViolation.class, "ARN", () -> g.recordFiling(new FilingRequest(last.toString(), "GSTR1", "12345", null), ACCT));
     tx(() -> g.recordFiling(new FilingRequest(last.toString(), "gstr1", "aa3610260123456", LocalDate.now(ZoneId.of("Asia/Kolkata"))), ACCT));
-    ok("last month's GSTR-1 recorded with its ARN", tx(() -> g.view(last.toString())).get("filings").toString().contains("AA3610260123456"));
+    ok("a past month's GSTR-1 recorded with its ARN", tx(() -> g.view(last.toString())).get("filings").toString().contains("AA3610260123456"));
     refused("a return is recorded once", GstReturnRuleViolation.class, "already recorded", () -> g.recordFiling(new FilingRequest(last.toString(), "GSTR1", "AA3610260999999", null), ACCT));
     ok("audit chain intact after GST", tx(() -> jdbc.sql("select audit_verify(current_tenant())").query(Long.class).optional()).isEmpty());
   }
