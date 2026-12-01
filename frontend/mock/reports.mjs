@@ -56,7 +56,7 @@ function alerts(mill) {
   ].filter((x) => x.count > 0).sort((x, y) => SEV[x.severity] - SEV[y.severity] || (y.amount ?? 0) - (x.amount ?? 0) || y.count - x.count);
 }
 
-function daily(mill, day) {
+export function daily(mill, day) {
   const on = (iso) => iso && istDay(iso) === day;
   const tokens = [...mill.tokens.values()].filter((t) => on(t.openedAt));
   const bills = mill.bills.filter((b) => on(b.createdAt) && b.paddyValue > 0);

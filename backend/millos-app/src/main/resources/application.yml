@@ -18,6 +18,12 @@ spring:
   # would otherwise demand spring.cloud.gcp.sql.database-name and abort start-up.
   cloud.gcp.sql.enabled: false
 millos:
+  secrets:
+    key: ${MILLOS_SECRETS_KEY:}   # 32 bytes base64, from the secret manager: encrypts mills' provider API keys
+  messaging:
+    whatsapp-base: ${WHATSAPP_API_BASE:https://graph.facebook.com/v21.0}
+    msg91-base: ${MSG91_API_BASE:https://control.msg91.com}
+    scheduler.enabled: ${MESSAGING_SCHEDULER:false}   # true in the worker only
   hikari:
     app-pool-size: ${DB_APP_POOL:8}
     platform-pool-size: ${DB_PLATFORM_POOL:4}

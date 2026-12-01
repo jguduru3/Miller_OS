@@ -42,6 +42,15 @@ resource "google_cloud_run_v2_service" "api" {
           value = env.value
         }
       }
+      env {
+        name = "MILLOS_SECRETS_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.secrets_key.secret_id
+            version = "latest"
+          }
+        }
+      }
       startup_probe {
         http_get { path = "/actuator/health/readiness" }
         period_seconds    = 3
@@ -81,10 +90,19 @@ resource "google_cloud_run_v2_service" "worker" {
         startup_cpu_boost = true
       }
       dynamic "env" {
-        for_each = merge(local.common_env, { DB_PLATFORM_USER = google_sql_user.worker.name, DB_APP_USER = google_sql_user.worker.name, OUTBOX_RELAY = "true", OPS_NIGHTLY = "true" })
+        for_each = merge(local.common_env, { DB_PLATFORM_USER = google_sql_user.worker.name, DB_APP_USER = google_sql_user.worker.name, OUTBOX_RELAY = "true", OPS_NIGHTLY = "true", MESSAGING_SCHEDULER = "true" })
         content {
           name  = env.key
           value = env.value
+        }
+      }
+      env {
+        name = "MILLOS_SECRETS_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.secrets_key.secret_id
+            version = "latest"
+          }
         }
       }
       env {

@@ -1,3 +1,4 @@
+import { Attachments } from '../components/Attachments';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Customer, DispatchRow, DispatchView, Invoice, LotRow, OrderDetail, OrderRow, OrderStatus, OrderView, StockRow } from '../api/types';
@@ -232,6 +233,7 @@ function InvoiceDrawer({ id, onClose }: { id: string; onClose: () => void }) {
               await shareOrSave(invoicePdf(v), `Invoice-${v.invoiceNo.replace(/\//g, '-')}.pdf`, `${v.seller}: invoice ${v.invoiceNo}`); }}>{t('PDF / Share')}</button>
             <a className="btn" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${v.seller}\nInvoice ${v.invoiceNo} dated ${v.invoiceDate}\n${v.buyer}\nAmount: Rs. ${Number(v.total).toLocaleString('en-IN', { minimumFractionDigits: 2 })}\nVehicle ${v.vehicleNo}${v.ewayBillNo ? `, e-way bill ${v.ewayBillNo}` : ''}`)}`}>{t('Send on WhatsApp')}</a></div>
         </div>)}
+      {v && <Attachments recordType="INVOICE" recordId={v.invoiceNo} titleHint={t('Signed delivery copy')} />}
     </Drawer>
   );
 }

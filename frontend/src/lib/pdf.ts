@@ -119,3 +119,20 @@ export async function shareOrSave(doc: jsPDF, fileName: string, text: string): P
   doc.save(fileName);
   return 'saved';
 }
+
+/** A financial statement (P&L or balance sheet) as a PDF: sections of named amounts with totals. */
+export function statementPdf(title: string, mill: string, period: string, sections: { heading: string; rows: [string, number][]; total?: [string, number] }[], footer: string[], now = new Date()): jsPDF {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(title.toUpperCase(), 105, 16, { align: 'center' });
+  doc.setFontSize(10); doc.text(mill, 14, 26); doc.setFont('helvetica', 'normal'); doc.text(period, 196, 26, { align: 'right' });
+  let y = 32;
+  for (const s of sections) {
+    autoTable(doc, { startY: y, theme: 'plain', styles: { fontSize: 9 }, columnStyles: { 1: { halign: 'right' } },
+      head: [[{ content: s.heading, styles: { fontStyle: 'bold' } }, '']],
+      body: [...s.rows.map(([k, v]) => [k, rs(v)]), ...(s.total ? [[{ content: s.total[0], styles: { fontStyle: 'bold' as const } }, { content: rs(s.total[1]), styles: { fontStyle: 'bold' as const } }]] : [])] as never });
+    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 4;
+  }
+  doc.setFontSize(8); doc.text(doc.splitTextToSize(footer.join(' '), 182), 14, y + 4);
+  frame(doc, title, mill, now.toISOString().slice(0, 10));
+  return doc;
+}
