@@ -1,0 +1,1490 @@
+From 610130ab81406e8cc4a74a4168d60565db44c355 Mon Sep 17 00:00:00 2001
+From: MillOS build <millos-dev@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 10:28:29 +0000
+Subject: [PATCH] WhatsApp and SMS through the mill's own account: encrypted
+ write-only API key, test, daily summary, scheduler, log
+
+Meta WhatsApp Cloud API (approved template, the text in its variable) or MSG91 SMS (DLT template), per mill (V30
+messaging_config, message_log append-only). The API key is encrypted with AES-256-GCM (SecretBox, random nonce) under
+MILLOS_SECRETS_KEY, refused when the server has no key, never returned (last four characters only). Send test, send
+today's summary, and MessagingScheduler in the worker (every 10 minutes; once a day per mill under a row lock). Terraform:
+the server key generated into Secret Manager, read by API and worker; the scheduler on in the worker. Settings page with
+a write-only key field and the message log; 29 strings in ten languages.
+
+Tests: domain 162/162 (Indian numbers, request bodies, one-line variable within limits); service harness 395/395 (13
+messaging scenarios against a stand-in Meta/MSG91 server: URL, bearer/authkey, template, key encrypted at rest and never
+returned, failure logged with the provider's reason, once a day, log unalterable); SQL contract 453/453; rehearsal through
+V30; frontend unit 50/50; e2e 52 steps (the key never appears in the page).
+---
+ README.md                                     |  10 +
+ .../app/messaging/MessagingController.java    |  38 ++++
+ .../app/messaging/MessagingScheduler.java     |  39 ++++
+ .../app/messaging/MessagingService.java       | 174 ++++++++++++++++++
+ .../in/millos/app/messaging/SecretBox.java    |  52 ++++++
+ .../millos/app/web/ApiExceptionHandler.java   |   2 +-
+ .../src/main/resources/application.yml        |   6 +
+ .../resources/db/migration/V30__messaging.sql |  24 +++
+ .../in/millos/domain/messaging/Messaging.java |  72 ++++++++
+ .../domain/messaging/MessagingTest.java       |  27 +++
+ backend/tools/service-harness/run.sh          |   2 +-
+ .../scenarios/in/millos/app/Harness.java      |   1 +
+ .../app/messaging/MessagingScenario.java      |  78 ++++++++
+ .../beans/factory/annotation/Value.java       |   2 +
+ frontend/e2e/run.mjs                          |  19 ++
+ frontend/mock/messaging.mjs                   |  34 ++++
+ frontend/mock/reports.mjs                     |   2 +-
+ frontend/mock/server.mjs                      |   3 +
+ frontend/src/App.tsx                          |   2 +
+ frontend/src/i18n/locales/bn.ts               |  31 +++-
+ frontend/src/i18n/locales/gu.ts               |  31 +++-
+ frontend/src/i18n/locales/hi.ts               |  31 +++-
+ frontend/src/i18n/locales/kn.ts               |  31 +++-
+ frontend/src/i18n/locales/ml.ts               |  31 +++-
+ frontend/src/i18n/locales/mr.ts               |  31 +++-
+ frontend/src/i18n/locales/or.ts               |  31 +++-
+ frontend/src/i18n/locales/pa.ts               |  31 +++-
+ frontend/src/i18n/locales/ta.ts               |  31 +++-
+ frontend/src/i18n/locales/te.ts               |  31 +++-
+ frontend/src/i18n/messages.ts                 |  31 +++-
+ frontend/src/lib/access.test.ts               |   2 +-
+ frontend/src/lib/access.ts                    |   4 +-
+ frontend/src/pages/Messaging.tsx              |  71 +++++++
+ frontend/src/shell/Shell.tsx                  |   3 +-
+ infra/terraform/messaging.tf                  |  32 ++++
+ infra/terraform/run.tf                        |  20 +-
+ 36 files changed, 1041 insertions(+), 19 deletions(-)
+ create mode 100644 backend/millos-app/src/main/java/in/millos/app/messaging/MessagingController.java
+ create mode 100644 backend/millos-app/src/main/java/in/millos/app/messaging/MessagingScheduler.java
+ create mode 100644 backend/millos-app/src/main/java/in/millos/app/messaging/MessagingService.java
+ create mode 100644 backend/millos-app/src/main/java/in/millos/app/messaging/SecretBox.java
+ create mode 100644 backend/millos-app/src/main/resources/db/migration/V30__messaging.sql
+ create mode 100644 backend/millos-domain/src/main/java/in/millos/domain/messaging/Messaging.java
+ create mode 100644 backend/millos-domain/src/test/java/in/millos/domain/messaging/MessagingTest.java
+ create mode 100644 backend/tools/service-harness/scenarios/in/millos/app/messaging/MessagingScenario.java
+ create mode 100644 backend/tools/service-harness/stubs/org/springframework/beans/factory/annotation/Value.java
+ create mode 100644 frontend/mock/messaging.mjs
+ create mode 100644 frontend/src/pages/Messaging.tsx
+ create mode 100644 infra/terraform/messaging.tf
+
+diff --git a/README.md b/README.md
+index ba7dad4..1dedc49 100644
+--- a/README.md
++++ b/README.md
+@@ -347,6 +347,16 @@ device. Others see the record and where the file is; a copy that does not match
+ never changed or deleted, only removed with a reason. A device lost or cleared loses its files: share or download what
+ must be kept elsewhere.
+ 
++## WhatsApp and SMS
++
++`/api/v1/messaging` (V30): the mill's own provider account, Meta WhatsApp Cloud API (an approved template with one
++variable) or MSG91 SMS (a DLT-registered template). The API key is write-only: stored encrypted with AES-256-GCM under
++`MILLOS_SECRETS_KEY` (32 bytes, generated by Terraform into Secret Manager; without it keys are refused, never stored in
++the clear), shown only by its last four characters. Send test, send today's summary, and the worker's scheduler
++(`MESSAGING_SCHEDULER=true`) sends the daily summary once a day at the mill's time. Every message is logged, sent or
++failed with the provider's reason; the log cannot be changed. Rotating the server key makes stored keys unreadable: mills
++re-enter them.
++
+ ## Operations
+ 
+ **Upgrading a live system:** read [docs/release-modules-1-12.md](docs/release-modules-1-12.md) first. Before merging a
+diff --git a/backend/millos-app/src/main/java/in/millos/app/messaging/MessagingController.java b/backend/millos-app/src/main/java/in/millos/app/messaging/MessagingController.java
+new file mode 100644
+index 0000000..657746f
+--- /dev/null
++++ b/backend/millos-app/src/main/java/in/millos/app/messaging/MessagingController.java
+@@ -0,0 +1,38 @@
++package in.millos.app.messaging;
++
++import in.millos.app.messaging.MessagingService.ConfigRequest;
++import in.millos.app.reports.ReportsService;
++import java.time.LocalDate;
++import java.time.ZoneId;
++import java.util.List;
++import java.util.Map;
++import java.util.UUID;
++import org.springframework.security.access.prepost.PreAuthorize;
++import org.springframework.security.core.Authentication;
++import org.springframework.web.bind.annotation.*;
++
++/** Messaging settings (the key is write-only) and sending; the owner sets it up, owner and mill manager send. */
++@RestController
++@RequestMapping("/api/v1/messaging")
++public class MessagingController {
++  private final MessagingService m;
++  private final ReportsService reports;
++  public MessagingController(MessagingService m, ReportsService reports) { this.m = m; this.reports = reports; }
++
++  @GetMapping("/config") @PreAuthorize("@perm.can('SETTINGS','VIEW') or @perm.can('REPORTS','VIEW')")
++  public Map<String, Object> config() { return m.config(); }
++
++  @PutMapping("/config") @PreAuthorize("@perm.can('SETTINGS','APPROVE')")
++  public Map<String, Object> save(@RequestBody ConfigRequest r, Authentication who) { return m.save(r, who); }
++
++  @PostMapping("/test") @PreAuthorize("@perm.can('SETTINGS','APPROVE')")
++  public List<Map<String, Object>> test(Authentication who) { return m.sendTest(who); }
++
++  @PostMapping("/plants/{plantId}/daily") @PreAuthorize("@perm.can('REPORTS','VIEW')")
++  public List<Map<String, Object>> daily(@PathVariable UUID plantId, Authentication who) {
++    return m.sendDaily(plantId, p -> reports.daily(p, LocalDate.now(ZoneId.of("Asia/Kolkata"))).text(), who.getName());
++  }
++
++  @GetMapping("/log") @PreAuthorize("@perm.can('SETTINGS','VIEW') or @perm.can('REPORTS','VIEW')")
++  public List<Map<String, Object>> log() { return m.log(); }
++}
+diff --git a/backend/millos-app/src/main/java/in/millos/app/messaging/MessagingScheduler.java b/backend/millos-app/src/main/java/in/millos/app/messaging/MessagingScheduler.java
+new file mode 100644
+index 0000000..e1fb286
+--- /dev/null
++++ b/backend/millos-app/src/main/java/in/millos/app/messaging/MessagingScheduler.java
+@@ -0,0 +1,39 @@
++package in.millos.app.messaging;
++
++import in.millos.app.reports.ReportsService;
++import java.time.LocalDate;
++import java.time.ZoneId;
++import java.util.List;
++import java.util.UUID;
++import java.util.logging.Logger;
++import org.springframework.beans.factory.annotation.Qualifier;
++import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.scheduling.annotation.Scheduled;
++import org.springframework.stereotype.Component;
++
++/** In the worker: every 10 minutes, sends the daily summary of each mill whose time has come (once a day per mill). */
++@Component
++@ConditionalOnProperty(name = "millos.messaging.scheduler.enabled", havingValue = "true")
++public class MessagingScheduler {
++  private static final Logger LOG = Logger.getLogger("millos.messaging");
++  private final JdbcClient platform;
++  private final MessagingService messaging;
++  private final ReportsService reports;
++
++  public MessagingScheduler(@Qualifier("platformJdbc") JdbcClient platform, MessagingService messaging, ReportsService reports) {
++    this.platform = platform; this.messaging = messaging; this.reports = reports;
++  }
++
++  @Scheduled(cron = "0 */10 * * * *", zone = "Asia/Kolkata")
++  public void run() {
++    List<UUID> due = platform.sql("select tenant_id from messaging_config where enabled and key_cipher is not null and daily_at <= (now() at time zone 'Asia/Kolkata')::time")
++        .query(UUID.class).list();
++    for (UUID t : due) {
++      try {
++        int sent = messaging.sendDueDaily(t, p -> reports.daily(p, LocalDate.now(ZoneId.of("Asia/Kolkata"))).text()).size();
++        if (sent > 0) LOG.info("millos.messaging daily tenant=" + t + " messages=" + sent);
++      } catch (RuntimeException e) { LOG.warning("millos.messaging daily tenant=" + t + " failed: " + e.getMessage()); }
++    }
++  }
++}
+diff --git a/backend/millos-app/src/main/java/in/millos/app/messaging/MessagingService.java b/backend/millos-app/src/main/java/in/millos/app/messaging/MessagingService.java
+new file mode 100644
+index 0000000..7a87203
+--- /dev/null
++++ b/backend/millos-app/src/main/java/in/millos/app/messaging/MessagingService.java
+@@ -0,0 +1,174 @@
++package in.millos.app.messaging;
++
++import in.millos.app.audit.AuditService;
++import in.millos.domain.messaging.Messaging;
++import in.millos.domain.messaging.Messaging.MessagingRuleViolation;
++import java.net.URI;
++import java.net.http.HttpClient;
++import java.net.http.HttpRequest;
++import java.net.http.HttpResponse;
++import java.sql.Array;
++import java.time.Duration;
++import java.time.LocalTime;
++import java.time.ZoneId;
++import java.time.ZonedDateTime;
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.UUID;
++import java.util.function.Function;
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.security.core.Authentication;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++/**
++ * WhatsApp (Meta Cloud API) and SMS (MSG91) through the mill's own account: settings with a write-only API key, a test
++ * message, the daily summary (on demand and at the mill's chosen time) and a log of every message sent or failed.
++ */
++@Service
++public class MessagingService {
++  static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
++  private final JdbcClient jdbc;
++  private final AuditService audit;
++  private final SecretBox box;
++  private final String whatsappBase, msg91Base;
++  private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
++
++  public MessagingService(JdbcClient jdbc, AuditService audit, SecretBox box,
++                          @Value("${millos.messaging.whatsapp-base:https://graph.facebook.com/v21.0}") String whatsappBase,
++                          @Value("${millos.messaging.msg91-base:https://control.msg91.com}") String msg91Base) {
++    this.jdbc = jdbc; this.audit = audit; this.box = box; this.whatsappBase = whatsappBase; this.msg91Base = msg91Base;
++  }
++
++  public record ConfigRequest(String provider, Boolean enabled, String senderId, String template, String language, List<String> recipients, String dailyAt, String apiKey) {}
++
++  static List<String> list(Object a) { try { return a == null ? List.of() : Arrays.asList((String[]) ((Array) a).getArray()); } catch (java.sql.SQLException e) { throw new IllegalStateException(e); } }
++
++  /** The settings as anyone with the page sees them: never the key, only whether one is set and its last four characters. */
++  @Transactional(readOnly = true)
++  public Map<String, Object> config() {
++    Map<String, Object> out = new LinkedHashMap<>();
++    out.put("serverCanKeepKeys", box.ready());
++    jdbc.sql("select provider, enabled, sender_id, template, language, recipients, daily_at, key_hint, key_cipher is not null as key_set, updated_by, updated_at from messaging_config where tenant_id = current_tenant()")
++        .query().listOfRows().stream().findFirst().ifPresent(r -> {
++          out.put("provider", r.get("provider")); out.put("enabled", r.get("enabled")); out.put("senderId", r.get("sender_id")); out.put("template", r.get("template"));
++          out.put("language", r.get("language")); out.put("recipients", list(r.get("recipients"))); out.put("dailyAt", r.get("daily_at").toString().substring(0, 5));
++          out.put("keySet", r.get("key_set")); out.put("keyHint", r.get("key_hint")); out.put("updatedBy", r.get("updated_by")); out.put("updatedAt", r.get("updated_at"));
++        });
++    return out;
++  }
++
++  @Transactional
++  public Map<String, Object> save(ConfigRequest r, Authentication who) {
++    String provider = Messaging.provider(r.provider());
++    List<String> to = Messaging.recipients(r.recipients());
++    if (r.template() == null || r.template().isBlank())
++      throw new MessagingRuleViolation(provider.equals("MSG91") ? "Give the DLT template ID from MSG91" : "Give the name of your WhatsApp template approved by Meta");
++    if (provider.equals("WHATSAPP_CLOUD") && (r.senderId() == null || !r.senderId().trim().matches("\\d{6,20}")))
++      throw new MessagingRuleViolation("Give the WhatsApp phone number ID (digits, from Meta's WhatsApp Manager)");
++    LocalTime at;
++    try { at = LocalTime.parse(r.dailyAt() == null || r.dailyAt().isBlank() ? "20:00" : r.dailyAt().trim()); } catch (RuntimeException e) { throw new MessagingRuleViolation("Daily time is HH:MM, for example 20:00"); }
++    boolean newKey = r.apiKey() != null && !r.apiKey().isBlank();
++    boolean hadKey = jdbc.sql("select count(*) from messaging_config where tenant_id = current_tenant() and key_cipher is not null").query(Long.class).single() > 0;
++    if (Boolean.TRUE.equals(r.enabled()) && !newKey && !hadKey) throw new MessagingRuleViolation("Enter the API key before turning sending on");
++    byte[] cipher = null; String hint = null;
++    if (newKey) {
++      if (!box.ready()) throw new MessagingRuleViolation("This server is not set up to keep API keys safely; ask the platform team to set MILLOS_SECRETS_KEY");
++      String k = r.apiKey().trim();
++      cipher = box.seal(k); hint = k.length() >= 4 ? k.substring(k.length() - 4) : k;
++    }
++    String recipients = "{" + String.join(",", to) + "}";
++    jdbc.sql("""
++        insert into messaging_config(tenant_id, provider, enabled, sender_id, template, language, recipients, daily_at, key_cipher, key_hint, updated_by)
++        values (current_tenant(), ?, ?, ?, ?, ?, ?::text[], ?::time, ?, ?, ?)
++        on conflict (tenant_id) do update set provider = excluded.provider, enabled = excluded.enabled, sender_id = excluded.sender_id, template = excluded.template,
++          language = excluded.language, recipients = excluded.recipients, daily_at = excluded.daily_at,
++          key_cipher = coalesce(excluded.key_cipher, messaging_config.key_cipher), key_hint = coalesce(excluded.key_hint, messaging_config.key_hint),
++          updated_by = excluded.updated_by, updated_at = now()""")
++        .params(provider, Boolean.TRUE.equals(r.enabled()), blank(r.senderId()), r.template().trim(), r.language() == null || r.language().isBlank() ? "en" : r.language().trim(),
++            recipients, at.toString(), cipher, hint, who.getName()).update();
++    audit.record(who.getName(), "messaging.settings", provider, null, (Boolean.TRUE.equals(r.enabled()) ? "on" : "off") + " · " + to.size() + " numbers" + (newKey ? " · new API key" : ""), null);
++    return config();
++  }
++
++  /** Sends text to every recipient; each attempt (sent or failed) is logged. */
++  List<Map<String, Object>> send(String kind, String text, String by) {
++    Map<String, Object> c = jdbc.sql("select provider, sender_id, template, language, recipients, key_cipher from messaging_config where tenant_id = current_tenant()")
++        .query().listOfRows().stream().findFirst().orElseThrow(() -> new MessagingRuleViolation("Set up messaging first"));
++    if (c.get("key_cipher") == null) throw new MessagingRuleViolation("Enter the API key first");
++    String key = box.open((byte[]) c.get("key_cipher")), provider = (String) c.get("provider");
++    List<Map<String, Object>> results = new ArrayList<>();
++    for (String to : list(c.get("recipients"))) {
++      HttpRequest.Builder req;
++      String body;
++      if (provider.equals("WHATSAPP_CLOUD")) {
++        body = Messaging.whatsappBody(to, (String) c.get("template"), (String) c.get("language"), text);
++        req = HttpRequest.newBuilder(URI.create(whatsappBase + "/" + c.get("sender_id") + "/messages")).header("Authorization", "Bearer " + key);
++      } else {
++        body = Messaging.msg91Body(to, (String) c.get("template"), text);
++        req = HttpRequest.newBuilder(URI.create(msg91Base + "/api/v5/flow")).header("authkey", key);
++      }
++      Integer status = null; String ref = null, error = null;
++      try {
++        HttpResponse<String> res = http.send(req.header("Content-Type", "application/json").timeout(Duration.ofSeconds(20))
++            .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
++        status = res.statusCode();
++        String b = res.body() == null ? "" : res.body();
++        if (status >= 200 && status < 300) { java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"(?:id|request_id)\"\\s*:\\s*\"([^\"]+)\"").matcher(b); ref = m.find() ? m.group(1) : null; }
++        else error = b.length() > 500 ? b.substring(0, 500) : b;
++      } catch (Exception e) { error = e.getClass().getSimpleName() + ": " + e.getMessage(); }
++      String outcome = error == null ? "SENT" : "FAILED";
++      jdbc.sql("insert into message_log(tenant_id, kind, provider, recipient, status, http_status, provider_ref, error, text_sent, sent_by) values (current_tenant(), ?, ?, ?, ?, ?, ?, ?, ?, ?)")
++          .params(kind, provider, to, outcome, status, ref, error, Messaging.variable(text, provider), by).update();
++      Map<String, Object> r = new LinkedHashMap<>(); r.put("to", to); r.put("status", outcome); r.put("httpStatus", status); r.put("error", error);
++      results.add(r);
++    }
++    return results;
++  }
++
++  @Transactional
++  public List<Map<String, Object>> sendTest(Authentication who) {
++    String mill = jdbc.sql("select name from tenant where id = current_tenant()").query(String.class).single();
++    return send("TEST", "MillOS test message for " + mill + " at " + ZonedDateTime.now(INDIA).toLocalTime().withNano(0).withSecond(0), who.getName());
++  }
++
++  /** Today's daily summary for a plant, made by the reports module (the same text owners copy to WhatsApp). */
++  @Transactional
++  public List<Map<String, Object>> sendDaily(UUID plantId, Function<UUID, String> summary, String by) {
++    return send("DAILY", summary.apply(plantId), by);
++  }
++
++  /**
++   * The scheduled daily summary for one mill: sent only if sending is on, the mill's time has passed and nothing was sent
++   * as DAILY today (India time); a row lock on the mill's settings keeps two workers from both sending.
++   */
++  @Transactional
++  public List<Map<String, Object>> sendDueDaily(UUID tenant, Function<UUID, String> summary) {
++    jdbc.sql("select set_config('app.tenant_id', ?, true)").param(tenant.toString()).query().listOfRows();
++    boolean due = jdbc.sql("""
++        select count(*) from messaging_config c where c.tenant_id = current_tenant() and c.enabled and c.key_cipher is not null
++          and c.daily_at <= (now() at time zone 'Asia/Kolkata')::time
++          and not exists (select 1 from message_log l where l.tenant_id = c.tenant_id and l.kind = 'DAILY'
++                          and (l.sent_at at time zone 'Asia/Kolkata')::date = (now() at time zone 'Asia/Kolkata')::date)""")
++        .query(Long.class).single() > 0;
++    if (!due) return List.of();
++    jdbc.sql("select tenant_id from messaging_config where tenant_id = current_tenant() for update").query().listOfRows();
++    if (jdbc.sql("select count(*) from message_log where tenant_id = current_tenant() and kind = 'DAILY' and (sent_at at time zone 'Asia/Kolkata')::date = (now() at time zone 'Asia/Kolkata')::date")
++        .query(Long.class).single() > 0) return List.of();
++    UUID plant = jdbc.sql("select id from plant where tenant_id = current_tenant() order by code limit 1").query(UUID.class).optional().orElse(null);
++    if (plant == null) return List.of();
++    return send("DAILY", summary.apply(plant), "scheduler");
++  }
++
++  @Transactional(readOnly = true)
++  public List<Map<String, Object>> log() {
++    return jdbc.sql("select kind, provider, recipient, status, http_status, provider_ref, error, text_sent, sent_by, sent_at from message_log where tenant_id = current_tenant() order by id desc limit 100")
++        .query().listOfRows();
++  }
++
++  static String blank(String s) { return s == null || s.isBlank() ? null : s.trim(); }
++}
+diff --git a/backend/millos-app/src/main/java/in/millos/app/messaging/SecretBox.java b/backend/millos-app/src/main/java/in/millos/app/messaging/SecretBox.java
+new file mode 100644
+index 0000000..01c53ea
+--- /dev/null
++++ b/backend/millos-app/src/main/java/in/millos/app/messaging/SecretBox.java
+@@ -0,0 +1,52 @@
++package in.millos.app.messaging;
++
++import java.nio.ByteBuffer;
++import java.nio.charset.StandardCharsets;
++import java.security.SecureRandom;
++import java.util.Base64;
++import javax.crypto.Cipher;
++import javax.crypto.spec.GCMParameterSpec;
++import javax.crypto.spec.SecretKeySpec;
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.stereotype.Component;
++
++/**
++ * Encrypts mills' provider API keys: AES-256-GCM with a random 12-byte nonce per encryption (nonce || ciphertext+tag).
++ * The 32-byte server key comes from MILLOS_SECRETS_KEY (base64), kept in the secret manager, never in the database.
++ */
++@Component
++public class SecretBox {
++  private static final SecureRandom RANDOM = new SecureRandom();
++  private final byte[] key;
++
++  public SecretBox(@Value("${millos.secrets.key:}") String base64Key) {
++    byte[] k = null;
++    if (base64Key != null && !base64Key.isBlank()) {
++      k = Base64.getDecoder().decode(base64Key.trim());
++      if (k.length != 32) throw new IllegalStateException("MILLOS_SECRETS_KEY must be 32 bytes, base64-encoded");
++    }
++    this.key = k;
++  }
++
++  public boolean ready() { return key != null; }
++
++  public byte[] seal(String plain) {
++    if (key == null) throw new IllegalStateException("This server is not set up to keep API keys (MILLOS_SECRETS_KEY is not set)");
++    try {
++      byte[] nonce = new byte[12]; RANDOM.nextBytes(nonce);
++      Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
++      c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, nonce));
++      byte[] ct = c.doFinal(plain.getBytes(StandardCharsets.UTF_8));
++      return ByteBuffer.allocate(12 + ct.length).put(nonce).put(ct).array();
++    } catch (java.security.GeneralSecurityException e) { throw new IllegalStateException("Could not encrypt the key", e); }
++  }
++
++  public String open(byte[] sealed) {
++    if (key == null) throw new IllegalStateException("This server is not set up to keep API keys (MILLOS_SECRETS_KEY is not set)");
++    try {
++      Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
++      c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, sealed, 0, 12));
++      return new String(c.doFinal(sealed, 12, sealed.length - 12), StandardCharsets.UTF_8);
++    } catch (java.security.GeneralSecurityException e) { throw new IllegalStateException("The stored key cannot be read with this server's key", e); }
++  }
++}
+diff --git a/backend/millos-app/src/main/java/in/millos/app/web/ApiExceptionHandler.java b/backend/millos-app/src/main/java/in/millos/app/web/ApiExceptionHandler.java
+index 8bfbb06..5ffe88f 100644
+--- a/backend/millos-app/src/main/java/in/millos/app/web/ApiExceptionHandler.java
++++ b/backend/millos-app/src/main/java/in/millos/app/web/ApiExceptionHandler.java
+@@ -36,7 +36,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
+ /** RFC 9457 problem responses. Business-rule refusals are 422 with the rule's own wording so desks can show it as-is. */
+ @RestControllerAdvice
+ public class ApiExceptionHandler {
+-  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class, ProductionRuleViolation.class, QcRuleViolation.class, StockRuleViolation.class, SalesRuleViolation.class, AccountsRuleViolation.class, AdminRuleViolation.class, ReportRuleViolation.class, CmrRuleViolation.class, MaintenanceRuleViolation.class, EnergyRuleViolation.class, LabourRuleViolation.class, GstReturnRuleViolation.class, ImportService.ImportRefused.class, in.millos.domain.production.Planning.PlanRuleViolation.class, in.millos.app.attachments.AttachmentService.AttachmentRuleViolation.class})
++  @ExceptionHandler({GateRuleViolation.class, PurchaseRuleViolation.class, ProductionRuleViolation.class, QcRuleViolation.class, StockRuleViolation.class, SalesRuleViolation.class, AccountsRuleViolation.class, AdminRuleViolation.class, ReportRuleViolation.class, CmrRuleViolation.class, MaintenanceRuleViolation.class, EnergyRuleViolation.class, LabourRuleViolation.class, GstReturnRuleViolation.class, ImportService.ImportRefused.class, in.millos.domain.production.Planning.PlanRuleViolation.class, in.millos.app.attachments.AttachmentService.AttachmentRuleViolation.class, in.millos.domain.messaging.Messaging.MessagingRuleViolation.class})
+   ProblemDetail rule(RuntimeException e) { return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule", e.getMessage()); }
+ 
+   @ExceptionHandler(OptimisticLockingFailureException.class)
+diff --git a/backend/millos-app/src/main/resources/application.yml b/backend/millos-app/src/main/resources/application.yml
+index 67c9913..163fadf 100644
+--- a/backend/millos-app/src/main/resources/application.yml
++++ b/backend/millos-app/src/main/resources/application.yml
+@@ -18,6 +18,12 @@ spring:
+   # would otherwise demand spring.cloud.gcp.sql.database-name and abort start-up.
+   cloud.gcp.sql.enabled: false
+ millos:
++  secrets:
++    key: ${MILLOS_SECRETS_KEY:}   # 32 bytes base64, from the secret manager: encrypts mills' provider API keys
++  messaging:
++    whatsapp-base: ${WHATSAPP_API_BASE:https://graph.facebook.com/v21.0}
++    msg91-base: ${MSG91_API_BASE:https://control.msg91.com}
++    scheduler.enabled: ${MESSAGING_SCHEDULER:false}   # true in the worker only
+   hikari:
+     app-pool-size: ${DB_APP_POOL:8}
+     platform-pool-size: ${DB_PLATFORM_POOL:4}
+diff --git a/backend/millos-app/src/main/resources/db/migration/V30__messaging.sql b/backend/millos-app/src/main/resources/db/migration/V30__messaging.sql
+new file mode 100644
+index 0000000..eb19d85
+--- /dev/null
++++ b/backend/millos-app/src/main/resources/db/migration/V30__messaging.sql
+@@ -0,0 +1,24 @@
++-- WhatsApp/SMS through the mill's own provider account. The API key is stored encrypted (AES-256-GCM, server key in the
++-- secret manager), never returned; only its last four characters are kept in clear to recognise it.
++CREATE TABLE messaging_config (
++  tenant_id uuid PRIMARY KEY REFERENCES tenant(id),
++  provider text NOT NULL CHECK (provider IN ('WHATSAPP_CLOUD','MSG91')),
++  enabled boolean NOT NULL DEFAULT false,
++  sender_id text,                                  -- WhatsApp phone number ID, or the MSG91 sender
++  template text NOT NULL CHECK (length(trim(template)) BETWEEN 1 AND 120),   -- approved WhatsApp template name, or MSG91 DLT template id
++  language text NOT NULL DEFAULT 'en',
++  recipients text[] NOT NULL CHECK (cardinality(recipients) BETWEEN 1 AND 10),
++  daily_at time NOT NULL DEFAULT '20:00',
++  key_cipher bytea, key_hint text,
++  updated_by text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now()
++);
++
++CREATE TABLE message_log (
++  id bigserial PRIMARY KEY, tenant_id uuid NOT NULL REFERENCES tenant(id),
++  kind text NOT NULL CHECK (kind IN ('TEST','DAILY','ALERT')), provider text NOT NULL, recipient text NOT NULL,
++  status text NOT NULL CHECK (status IN ('SENT','FAILED')), http_status int, provider_ref text, error text,
++  text_sent text NOT NULL, sent_by text NOT NULL, sent_at timestamptz NOT NULL DEFAULT now()
++);
++CREATE INDEX message_log_recent ON message_log(tenant_id, sent_at DESC);
++CREATE TRIGGER message_log_append_only BEFORE UPDATE OR DELETE ON message_log FOR EACH ROW EXECUTE FUNCTION forbid_mutation();
++SELECT apply_tenant_rls();
+diff --git a/backend/millos-domain/src/main/java/in/millos/domain/messaging/Messaging.java b/backend/millos-domain/src/main/java/in/millos/domain/messaging/Messaging.java
+new file mode 100644
+index 0000000..e6cf8da
+--- /dev/null
++++ b/backend/millos-domain/src/main/java/in/millos/domain/messaging/Messaging.java
+@@ -0,0 +1,72 @@
++package in.millos.domain.messaging;
++
++import java.util.ArrayList;
++import java.util.LinkedHashSet;
++import java.util.List;
++import java.util.Locale;
++
++/**
++ * Sending the mill's summaries and alerts through its own provider account.
++ * WhatsApp Cloud API: a message a business starts must use a template Meta has approved; the text goes in its body
++ * variable {{1}} (WhatsApp allows up to 1,024 characters there and no new lines in a variable, so lines are joined).
++ * MSG91 (SMS): Indian bulk SMS must use a DLT-registered template (TRAI); the text goes in its variable.
++ */
++public final class Messaging {
++  private Messaging() {}
++  public static final List<String> PROVIDERS = List.of("WHATSAPP_CLOUD", "MSG91");
++
++  public static class MessagingRuleViolation extends RuntimeException {
++    private static final long serialVersionUID = 1L;
++    public MessagingRuleViolation(String m) { super(m); }
++  }
++
++  /** Indian mobile numbers as providers want them: 91 and ten digits. */
++  public static List<String> recipients(List<String> raw) {
++    if (raw == null || raw.isEmpty()) throw new MessagingRuleViolation("Add at least one mobile number to send to");
++    LinkedHashSet<String> out = new LinkedHashSet<>();
++    for (String r : raw) {
++      String d = r == null ? "" : r.replaceAll("[\\s()+-]", "");
++      if (d.matches("0?[6-9]\\d{9}")) d = "91" + d.substring(d.length() - 10);
++      if (!d.matches("91[6-9]\\d{9}")) throw new MessagingRuleViolation("'" + r + "' is not an Indian mobile number");
++      out.add(d);
++    }
++    if (out.size() > 10) throw new MessagingRuleViolation("Send to at most 10 numbers");
++    return new ArrayList<>(out);
++  }
++
++  public static String provider(String p) {
++    String v = p == null ? "" : p.trim().toUpperCase(Locale.ROOT);
++    if (!PROVIDERS.contains(v)) throw new MessagingRuleViolation("Provider is WHATSAPP_CLOUD (Meta) or MSG91 (SMS)");
++    return v;
++  }
++
++  /** The text as a template variable: one line, at most the channel's length. */
++  public static String variable(String text, String provider) {
++    String one = text == null ? "" : text.trim().replaceAll("\\s*\\n+\\s*", " | ").replaceAll("\\s{2,}", " ");
++    int max = provider.equals("MSG91") ? 300 : 1000;
++    return one.length() <= max ? one : one.substring(0, max - 1) + "…";
++  }
++
++  static String json(String s) {
++    StringBuilder b = new StringBuilder("\"");
++    for (char c : s.toCharArray()) {
++      switch (c) {
++        case '"' -> b.append("\\\""); case '\\' -> b.append("\\\\"); case '\n' -> b.append("\\n"); case '\r' -> b.append("\\r"); case '\t' -> b.append("\\t");
++        default -> { if (c < 0x20) b.append(String.format("\\u%04x", (int) c)); else b.append(c); }
++      }
++    }
++    return b.append('"').toString();
++  }
++
++  /** WhatsApp Cloud API: POST {base}/{phoneNumberId}/messages, Authorization: Bearer {token}. */
++  public static String whatsappBody(String to, String template, String language, String text) {
++    return "{\"messaging_product\":\"whatsapp\",\"to\":" + json(to) + ",\"type\":\"template\",\"template\":{\"name\":" + json(template)
++        + ",\"language\":{\"code\":" + json(language == null || language.isBlank() ? "en" : language) + "},\"components\":[{\"type\":\"body\",\"parameters\":[{\"type\":\"text\",\"text\":"
++        + json(variable(text, "WHATSAPP_CLOUD")) + "}]}]}}";
++  }
++
++  /** MSG91 flow (DLT template): POST {base}/api/v5/flow, header authkey: {key}. */
++  public static String msg91Body(String to, String templateId, String text) {
++    return "{\"template_id\":" + json(templateId) + ",\"short_url\":\"0\",\"recipients\":[{\"mobiles\":" + json(to) + ",\"var\":" + json(variable(text, "MSG91")) + "}]}";
++  }
++}
+diff --git a/backend/millos-domain/src/test/java/in/millos/domain/messaging/MessagingTest.java b/backend/millos-domain/src/test/java/in/millos/domain/messaging/MessagingTest.java
+new file mode 100644
+index 0000000..c8f1cdd
+--- /dev/null
++++ b/backend/millos-domain/src/test/java/in/millos/domain/messaging/MessagingTest.java
+@@ -0,0 +1,27 @@
++package in.millos.domain.messaging;
++
++import static org.junit.jupiter.api.Assertions.*;
++
++import java.util.List;
++import org.junit.jupiter.api.Test;
++
++class MessagingTest {
++  @Test
++  void indianMobilesNormalised() {
++    assertEquals(List.of("919848022338", "919876501234"), Messaging.recipients(List.of("+91 98480 22338", "09876501234", "919848022338")));
++    assertThrows(Messaging.MessagingRuleViolation.class, () -> Messaging.recipients(List.of("12345")));
++    assertThrows(Messaging.MessagingRuleViolation.class, () -> Messaging.recipients(List.of()));
++  }
++
++  @Test
++  void requestBodies() {
++    String w = Messaging.whatsappBody("919848022338", "daily_summary", null, "Demo Mill — 01 Dec\nTrucks in: 12\nDispatched: \"40 MT\"");
++    assertTrue(w.contains("\"type\":\"template\"") && w.contains("\"name\":\"daily_summary\"") && w.contains("\"code\":\"en\""));
++    assertTrue(w.contains("Demo Mill — 01 Dec | Trucks in: 12 | Dispatched: \\\"40 MT\\\""), w);   // one line, quotes escaped
++    String m = Messaging.msg91Body("919848022338", "64f0a1b2c3", "x".repeat(400));
++    assertTrue(m.contains("\"template_id\":\"64f0a1b2c3\"") && m.contains("\"mobiles\":\"919848022338\""));
++    assertEquals(300, Messaging.variable("x".repeat(400), "MSG91").length());
++    assertEquals("MSG91", Messaging.provider(" msg91 "));
++    assertThrows(Messaging.MessagingRuleViolation.class, () -> Messaging.provider("TELEGRAM"));
++  }
++}
+diff --git a/backend/tools/service-harness/run.sh b/backend/tools/service-harness/run.sh
+index 7b0f827..7dd1cf1 100755
+--- a/backend/tools/service-harness/run.sh
++++ b/backend/tools/service-harness/run.sh
+@@ -15,5 +15,5 @@ APP="$ROOT/millos-app/src/main/java/in/millos/app"
+ rm -rf "$OUT/classes"; mkdir -p "$OUT/classes"
+ javac -nowarn -d "$OUT/classes" -cp "$JAR" $(find "$HERE/stubs" "$HERE/scenarios" "$ROOT/millos-domain/src/main/java" -name '*.java') \
+   "$APP/tenancy/TenantContext.java" "$APP/audit/AuditService.java" "$APP/audit/AuditViewService.java" "$APP/audit/AuditController.java" "$APP"/gate/*.java "$APP"/device/*.java "$APP"/production/*.java "$APP"/qc/*.java \
+-  "$APP"/stock/*.java "$APP"/sales/*.java "$APP"/accounts/*.java "$APP"/admin/*.java "$APP"/reports/*.java "$APP"/cmr/*.java "$APP"/maintenance/*.java "$APP"/energy/*.java "$APP"/labour/*.java "$APP"/gst/*.java "$APP"/importer/*.java "$APP"/branding/*.java "$APP"/items/*.java "$APP"/attachments/*.java "$APP"/production/PlanService.java "$APP"/production/PlanController.java "$APP"/platform/PlatformService.java "$APP"/ops/EventSink.java "$APP"/ops/LogEventSink.java "$APP"/ops/OutboxRelay.java "$APP"/ops/NightlyOps.java "$APP"/ops/StartupGuard.java "$APP/security/UserDirectory.java" "$APP/web/ApiExceptionHandler.java" 2>&1 | grep -v '^Note' || true
++  "$APP"/stock/*.java "$APP"/sales/*.java "$APP"/accounts/*.java "$APP"/admin/*.java "$APP"/reports/*.java "$APP"/cmr/*.java "$APP"/maintenance/*.java "$APP"/energy/*.java "$APP"/labour/*.java "$APP"/gst/*.java "$APP"/importer/*.java "$APP"/branding/*.java "$APP"/items/*.java "$APP"/attachments/*.java "$APP"/messaging/*.java "$APP"/production/PlanService.java "$APP"/production/PlanController.java "$APP"/platform/PlatformService.java "$APP"/ops/EventSink.java "$APP"/ops/LogEventSink.java "$APP"/ops/OutboxRelay.java "$APP"/ops/NightlyOps.java "$APP"/ops/StartupGuard.java "$APP/security/UserDirectory.java" "$APP/web/ApiExceptionHandler.java" 2>&1 | grep -v '^Note' || true
+ java -Dstdout.encoding=UTF-8 -cp "$OUT/classes:$JAR" in.millos.app.Harness "jdbc:postgresql://localhost:$PORT/millos_harness" "${MILLOS_ROLE_PASSWORD:-millos}" "${PGPASSWORD:-postgres}" "$@"
+diff --git a/backend/tools/service-harness/scenarios/in/millos/app/Harness.java b/backend/tools/service-harness/scenarios/in/millos/app/Harness.java
+index 84532df..5aa11d9 100644
+--- a/backend/tools/service-harness/scenarios/in/millos/app/Harness.java
++++ b/backend/tools/service-harness/scenarios/in/millos/app/Harness.java
+@@ -104,6 +104,7 @@ public final class Harness {
+     if (only.isEmpty() || only.contains("plans")) scenario("plans", in.millos.app.production.PlanScenario::run);
+     if (only.isEmpty() || only.contains("grades")) scenario("grades", in.millos.app.production.GradeScenario::run);
+     if (only.isEmpty() || only.contains("attachments")) scenario("attachments", in.millos.app.attachments.AttachmentScenario::run);
++    if (only.isEmpty() || only.contains("messaging")) scenario("messaging", () -> { try { in.millos.app.messaging.MessagingScenario.run(); } catch (Exception e) { throw new RuntimeException(e); } });
+     if (only.isEmpty() || only.contains("audit")) scenario("audit", in.millos.app.audit.AuditScenario::run);
+     System.out.println("\nService scenarios: " + (pass + fail) + "  passed: " + pass + "  failed: " + fail);
+     System.exit(fail == 0 ? 0 : 1);
+diff --git a/backend/tools/service-harness/scenarios/in/millos/app/messaging/MessagingScenario.java b/backend/tools/service-harness/scenarios/in/millos/app/messaging/MessagingScenario.java
+new file mode 100644
+index 0000000..6bc2b45
+--- /dev/null
++++ b/backend/tools/service-harness/scenarios/in/millos/app/messaging/MessagingScenario.java
+@@ -0,0 +1,78 @@
++package in.millos.app.messaging;
++
++import static in.millos.app.Harness.*;
++
++import com.sun.net.httpserver.HttpServer;
++import in.millos.app.audit.AuditService;
++import in.millos.app.messaging.MessagingService.ConfigRequest;
++import in.millos.domain.messaging.Messaging.MessagingRuleViolation;
++import java.net.InetSocketAddress;
++import java.nio.charset.StandardCharsets;
++import java.util.Base64;
++import java.util.List;
++import java.util.Map;
++import java.util.concurrent.atomic.AtomicReference;
++import org.springframework.jdbc.core.simple.JdbcClient;
++
++/** Messaging through a stand-in provider (Meta and MSG91 endpoints on a local HTTP server). */
++public final class MessagingScenario {
++  static final Auth OWNER = new Auth("shalender", "OWNER");
++  static final String KEY = "EAAGtestsecretkey-wa-1234", SMSKEY = "msg91-auth-key-9876";
++
++  public static void run() throws Exception {
++    System.out.println("\n## WhatsApp and SMS through the mill's own account (real MessagingService, stand-in provider)");
++    AtomicReference<String> lastPath = new AtomicReference<>(), lastAuth = new AtomicReference<>(), lastBody = new AtomicReference<>();
++    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
++    server.createContext("/", ex -> {
++      lastPath.set(ex.getRequestURI().getPath());
++      lastAuth.set(ex.getRequestHeaders().getFirst(ex.getRequestURI().getPath().contains("/flow") ? "authkey" : "Authorization"));
++      lastBody.set(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
++      boolean ok = !ex.getRequestURI().getPath().contains("/flow");          // MSG91 refuses: a wrong key
++      byte[] out = (ok ? "{\"messaging_product\":\"whatsapp\",\"messages\":[{\"id\":\"wamid.HBgM123\"}]}" : "{\"type\":\"error\",\"message\":\"Authentication failure\"}").getBytes();
++      ex.sendResponseHeaders(ok ? 200 : 401, out.length); ex.getResponseBody().write(out); ex.close();
++    });
++    server.start();
++    String base = "http://127.0.0.1:" + server.getAddress().getPort();
++    try {
++      JdbcClient jdbc = new JdbcClient();
++      byte[] serverKey = new byte[32]; new java.security.SecureRandom().nextBytes(serverKey);
++      SecretBox box = new SecretBox(Base64.getEncoder().encodeToString(serverKey));
++      MessagingService m = new MessagingService(jdbc, new AuditService(jdbc), box, base, base);
++      refused("sending cannot be turned on before an API key is entered", MessagingRuleViolation.class, "API key before",
++          () -> m.save(new ConfigRequest("WHATSAPP_CLOUD", true, "123456789012345", "daily_summary", "en", List.of("+91 98480 22338"), "20:00", null), OWNER));
++      MessagingService noServerKey = new MessagingService(jdbc, new AuditService(jdbc), new SecretBox(""), base, base);
++      refused("a server without its encryption key refuses to keep an API key", MessagingRuleViolation.class, "MILLOS_SECRETS_KEY",
++          () -> noServerKey.save(new ConfigRequest("WHATSAPP_CLOUD", true, "123456789012345", "daily_summary", "en", List.of("9848022338"), "20:00", KEY), OWNER));
++      Map<String, Object> cfg = tx(() -> m.save(new ConfigRequest("whatsapp_cloud", true, "123456789012345", "daily_summary", "en", List.of("+91 98480 22338", "09876501234"), "19:30", KEY), OWNER));
++      ok("settings saved: recipients normalised, key shown only as ••••1234", "1234".equals(cfg.get("keyHint")) && Boolean.TRUE.equals(cfg.get("keySet"))
++          && cfg.get("recipients").equals(List.of("919848022338", "919876501234")) && !cfg.toString().contains(KEY));
++      byte[] stored = tx(() -> jdbc.sql("select key_cipher from messaging_config where tenant_id = current_tenant()").query(byte[].class).single());
++      ok("the key is stored encrypted (not in the clear) and opens with the server key", !new String(stored, StandardCharsets.ISO_8859_1).contains("EAAG") && KEY.equals(box.open(stored)));
++      List<Map<String, Object>> sent = tx(() -> m.sendTest(OWNER));
++      ok("test message sent to both numbers through the WhatsApp Cloud API", sent.size() == 2 && sent.stream().allMatch(s -> "SENT".equals(s.get("status"))));
++      ok("Meta was called at /{phone number id}/messages with the bearer key and the approved template",
++          "/123456789012345/messages".equals(lastPath.get()) && ("Bearer " + KEY).equals(lastAuth.get()) && lastBody.get().contains("\"name\":\"daily_summary\"") && lastBody.get().contains("\"to\":\"919876501234\""));
++      tx(() -> m.sendDaily(null, p -> "Demo Mill — 01 Dec\nTrucks in: 12\nDispatched: 40 MT", "scheduler"));
++      ok("the daily summary goes as one line in the template variable", lastBody.get().contains("Demo Mill — 01 Dec | Trucks in: 12 | Dispatched: 40 MT"));
++      ok("each message logged with Meta's message id", tx(() -> jdbc.sql("select count(*) from message_log where tenant_id = current_tenant() and status = 'SENT' and provider_ref = 'wamid.HBgM123'").query(Long.class).single()) >= 4);
++      // Switch to MSG91 without re-entering a key: the WhatsApp key stays (a new key replaces it only when given).
++      tx(() -> m.save(new ConfigRequest("MSG91", true, null, "64f0a1b2c3d4", "en", List.of("9848022338"), "20:00", SMSKEY), OWNER));
++      List<Map<String, Object>> sms = tx(() -> m.sendTest(OWNER));
++      ok("a provider's refusal is shown and logged as failed with its reason", "FAILED".equals(sms.get(0).get("status")) && Integer.valueOf(401).equals(sms.get(0).get("httpStatus"))
++          && String.valueOf(sms.get(0).get("error")).contains("Authentication failure") && SMSKEY.equals(lastAuth.get()) && "/api/v5/flow".equals(lastPath.get()));
++      // The scheduled daily send: once a day per mill, only when due.
++      tx(() -> m.save(new ConfigRequest("WHATSAPP_CLOUD", true, "123456789012345", "daily_summary", "en", List.of("9848022338"), "00:00", KEY), OWNER));
++      tx(() -> jdbc.sql("insert into message_log(tenant_id, kind, provider, recipient, status, text_sent, sent_by) values (current_tenant(), 'TEST', 'X', '9', 'SENT', 't', 't')").update());
++      java.util.UUID me = tx(() -> jdbc.sql("select current_tenant()").query(java.util.UUID.class).single());
++      boolean alreadyToday = tx(() -> jdbc.sql("select count(*) from message_log where tenant_id = current_tenant() and kind = 'DAILY' and (sent_at at time zone 'Asia/Kolkata')::date = (now() at time zone 'Asia/Kolkata')::date").query(Long.class).single()) > 0;
++      int first = tx(() -> m.sendDueDaily(me, p -> "Daily summary")).size(), second = tx(() -> m.sendDueDaily(me, p -> "Daily summary")).size();
++      ok("the scheduled daily summary goes once a day (" + (alreadyToday ? "already sent today above, so skipped" : "sent, then skipped") + ")", (alreadyToday ? first == 0 : first == 1) && second == 0);
++      ok("the log lists both", tx(() -> m.log()).stream().map(r -> r.get("status")).distinct().count() == 2);
++      boolean changed;
++      try { owner("update message_log set status = 'SENT' where status = 'FAILED'"); changed = true; } catch (RuntimeException e) { changed = false; }
++      ok("the message log cannot be altered", !changed);
++      refused("a non-Indian number is refused", MessagingRuleViolation.class, "not an Indian mobile",
++          () -> m.save(new ConfigRequest("MSG91", true, null, "64f0a1b2c3d4", "en", List.of("+44 7700 900123"), "20:00", null), OWNER));
++    } finally { server.stop(0); }
++  }
++}
+diff --git a/backend/tools/service-harness/stubs/org/springframework/beans/factory/annotation/Value.java b/backend/tools/service-harness/stubs/org/springframework/beans/factory/annotation/Value.java
+new file mode 100644
+index 0000000..ac91aea
+--- /dev/null
++++ b/backend/tools/service-harness/stubs/org/springframework/beans/factory/annotation/Value.java
+@@ -0,0 +1,2 @@
++package org.springframework.beans.factory.annotation;
++public @interface Value { String value(); }
+diff --git a/frontend/e2e/run.mjs b/frontend/e2e/run.mjs
+index 84c80fb..e58a12b 100644
+--- a/frontend/e2e/run.mjs
++++ b/frontend/e2e/run.mjs
+@@ -849,6 +849,25 @@ try {
+   await page.screenshot({ path: `${OUT}/32-bank.png`, fullPage: false });
+   step(`grades: ${gv} lot milled into full grain, Dubar 9% and Mongra (Dubar refused as head rice); grade-wise yield shown; bank statement with drawing power, Dubar flagged without a rate`);
+ 
++  // WhatsApp and SMS: the owner enters the provider details and API key; the key is never shown again; a test is sent.
++  await page.goto(BASE + '/messaging');
++  await page.getByLabel('Phone number ID').fill('123456789012345');
++  await page.getByLabel('Approved template name').fill('daily_summary');
++  await page.getByLabel('Send to (mobile numbers)').fill('+91 98480 22338, 09876501234');
++  await page.getByLabel('API key').fill('EAAGmocksecretvalue-5678');
++  await page.getByLabel(/Send the daily summary automatically/).check();
++  await page.getByRole('button', { name: 'Save', exact: true }).click();
++  await page.getByText('Messaging settings saved').first().waitFor();
++  if (await page.getByLabel('API key').inputValue() !== '') throw new Error('the key stayed in the field');
++  if (!(await page.getByLabel('API key').getAttribute('placeholder'))?.includes('••••5678')) throw new Error('key hint not shown');
++  if ((await page.content()).includes('EAAGmocksecretvalue')) throw new Error('the API key appears in the page');
++  await page.getByRole('button', { name: 'Send test' }).click();
++  await page.getByText('Sent to 2 numbers').first().waitFor();
++  await page.getByRole('button', { name: "Send today's summary now" }).click();
++  await page.locator('tr', { hasText: 'DAILY' }).first().getByText('SENT').waitFor();
++  await page.screenshot({ path: `${OUT}/33-messaging.png`, fullPage: false });
++  step('WhatsApp: provider, template, two numbers and the API key saved; the key shown only as ••••5678 and nowhere in the page; test and daily summary sent and logged');
++
+ 
+   if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
+   console.log(`\nE2E passed. Screenshots in ${OUT}/`);
+diff --git a/frontend/mock/messaging.mjs b/frontend/mock/messaging.mjs
+new file mode 100644
+index 0000000..18054a7
+--- /dev/null
++++ b/frontend/mock/messaging.mjs
+@@ -0,0 +1,34 @@
++// WhatsApp/SMS settings and sending for the mock API (same contract and rules as MessagingService). The mock has no
++// internet: a send is simulated (SENT with a pretend message id; a key containing "fail" simulates the provider refusing).
++const recip = (raw) => { const out = []; for (const r of raw ?? []) { let d = String(r).replace(/[\s()+-]/g, ''); if (/^0?[6-9]\d{9}$/.test(d)) d = '91' + d.slice(-10);
++  if (!/^91[6-9]\d{9}$/.test(d)) throw new Error(`'${r}' is not an Indian mobile number`); if (!out.includes(d)) out.push(d); } return out; };
++
++export function messagingRoute({ p, m, body, ctx, mill, rule, need, dailyText }) {
++  if (!p.startsWith('/api/v1/messaging')) return undefined;
++  mill.messageLog ??= [];
++  const view = () => { const c = mill.messaging; return { serverCanKeepKeys: true, ...(c ? { provider: c.provider, enabled: c.enabled, senderId: c.senderId, template: c.template, language: c.language,
++    recipients: c.recipients, dailyAt: c.dailyAt, keySet: !!c.key, keyHint: c.key ? c.key.slice(-4) : null, updatedBy: c.updatedBy } : {}) }; };
++  const send = (kind, text) => { const c = mill.messaging; rule(c, 'Set up messaging first'); rule(c.key, 'Enter the API key first');
++    return c.recipients.map((to) => { const failed = c.key.includes('fail'), row = { kind, provider: c.provider, recipient: to, status: failed ? 'FAILED' : 'SENT', http_status: failed ? 401 : 200,
++      provider_ref: failed ? null : 'wamid.mock' + Math.floor(Math.random() * 1e6), error: failed ? '{"error":"Authentication failure"}' : null, text_sent: text.replace(/\s*\n+\s*/g, ' | ').slice(0, 1000), sent_by: ctx.user, sent_at: new Date().toISOString() };
++      mill.messageLog.unshift(row); return { to, status: row.status, httpStatus: row.http_status, error: row.error }; }); };
++  if (p === '/api/v1/messaging/config' && m === 'GET') return view();
++  if (p === '/api/v1/messaging/log' && m === 'GET') return mill.messageLog.slice(0, 100);
++  if (p === '/api/v1/messaging/config' && m === 'PUT') {
++    need(ctx, ['OWNER']);
++    const provider = (body.provider ?? '').toUpperCase(); rule(['WHATSAPP_CLOUD', 'MSG91'].includes(provider), 'Provider is WHATSAPP_CLOUD (Meta) or MSG91 (SMS)');
++    let to; try { to = recip(body.recipients); } catch (e) { rule(false, e.message); }
++    rule(to.length > 0, 'Add at least one mobile number to send to');
++    rule((body.template ?? '').trim(), provider === 'MSG91' ? 'Give the DLT template ID from MSG91' : 'Give the name of your WhatsApp template approved by Meta');
++    rule(provider !== 'WHATSAPP_CLOUD' || /^\d{6,20}$/.test((body.senderId ?? '').trim()), "Give the WhatsApp phone number ID (digits, from Meta's WhatsApp Manager)");
++    const key = (body.apiKey ?? '').trim() || mill.messaging?.key || null;
++    rule(!body.enabled || key, 'Enter the API key before turning sending on');
++    mill.messaging = { provider, enabled: !!body.enabled, senderId: (body.senderId ?? '').trim() || null, template: body.template.trim(), language: body.language || 'en', recipients: to,
++      dailyAt: body.dailyAt || '20:00', key, updatedBy: ctx.user };
++    mill.audit?.(ctx.user, 'messaging.settings', provider, null, `${body.enabled ? 'on' : 'off'} · ${to.length} numbers${body.apiKey ? ' · new API key' : ''}`, null);
++    return view();
++  }
++  if (p === '/api/v1/messaging/test' && m === 'POST') { need(ctx, ['OWNER']); return send('TEST', `MillOS test message for ${mill.name}`); }
++  if (/^\/api\/v1\/messaging\/plants\/[^/]+\/daily$/.test(p) && m === 'POST') return send('DAILY', dailyText(mill));
++  return undefined;
++}
+diff --git a/frontend/mock/reports.mjs b/frontend/mock/reports.mjs
+index c50914f..76bc22c 100644
+--- a/frontend/mock/reports.mjs
++++ b/frontend/mock/reports.mjs
+@@ -56,7 +56,7 @@ function alerts(mill) {
+   ].filter((x) => x.count > 0).sort((x, y) => SEV[x.severity] - SEV[y.severity] || (y.amount ?? 0) - (x.amount ?? 0) || y.count - x.count);
+ }
+ 
+-function daily(mill, day) {
++export function daily(mill, day) {
+   const on = (iso) => iso && istDay(iso) === day;
+   const tokens = [...mill.tokens.values()].filter((t) => on(t.openedAt));
+   const bills = mill.bills.filter((b) => on(b.createdAt) && b.paddyValue > 0);
+diff --git a/frontend/mock/server.mjs b/frontend/mock/server.mjs
+index 4bb8db6..589bd5c 100644
+--- a/frontend/mock/server.mjs
++++ b/frontend/mock/server.mjs
+@@ -23,6 +23,8 @@ import { platformRoute } from './platform.mjs';
+ import { planningRoute, seedPlanning } from './planning.mjs';
+ import { bankRoute } from './bank.mjs';
+ import { attachmentsRoute } from './attachments.mjs';
++import { messagingRoute } from './messaging.mjs';
++import { daily as dailySummary } from './reports.mjs';
+ 
+ const PORT = Number(process.env.MOCK_PORT ?? 8090);
+ const SETTINGS = { moistureStandardPct: 17, moistureRejectPct: 21, foreignMatterStandardPct: 1, bagWeightKg: 0.65, hamaliPerBag: 6, hamaliBorneBy: 'MILL', brokerCommissionPct: 2.5 };
+@@ -196,6 +198,7 @@ async function route(req, url, body) {
+   { const out = notesRoute({ p, m, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
+   { const out = auditRoute({ p, m, url, ctx, mill, need }); if (out !== undefined) return out; }
+   { const out = importRoute({ p, m, url, body, ctx, mill, need, Problem }); if (out !== undefined) return out; }
++  { const out = messagingRoute({ p, m, body, ctx, mill, rule, need, dailyText: (x) => dailySummary(x, new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)).text }); if (out !== undefined) return out; }
+   { const out = attachmentsRoute({ p, m, url, body, ctx, mill, rule }); if (out !== undefined) return out; }
+   { const out = bankRoute({ p, m, url, ctx, mill, need }); if (out !== undefined) return out; }
+   { const out = planningRoute({ p, m, url, body, ctx, mill, rule, need }); if (out !== undefined) return out; }
+diff --git a/frontend/src/App.tsx b/frontend/src/App.tsx
+index 7c1d75e..8d0dc35 100644
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -28,6 +28,7 @@ import { Platform } from './pages/Platform';
+ import { Items } from './pages/Items';
+ import { Plan } from './pages/Plan';
+ import { Bank } from './pages/Bank';
++import { Messaging } from './pages/Messaging';
+ import { Stock } from './pages/Stock';
+ import { Weighbridges } from './pages/Weighbridges';
+ import { Shell } from './shell/Shell';
+@@ -56,6 +57,7 @@ export function App() {
+       <Routes>
+         {pages.includes('dashboard') && <Route path="/dashboard" element={<Dashboard />} />}
+         {pages.includes('items') && <Route path="/items" element={<Items />} />}
++        {pages.includes('messaging') && <Route path="/messaging" element={<Messaging />} />}
+         {pages.includes('bank') && <Route path="/bank" element={<Bank />} />}
+         {pages.includes('plan') && <Route path="/plan" element={<Plan />} />}
+         {pages.includes('branding') && <Route path="/branding" element={<Branding />} />}
+diff --git a/frontend/src/i18n/locales/bn.ts b/frontend/src/i18n/locales/bn.ts
+index af2eb4e..e4a59d1 100644
+--- a/frontend/src/i18n/locales/bn.ts
++++ b/frontend/src/i18n/locales/bn.ts
+@@ -1277,6 +1277,35 @@ const bn: Table = {
+   "Why remove it?": "কেন সরাবেন?",
+   "kept on {device} (another device)": "{device}-এ আছে (অন্য ডিভাইস)",
+   "on this device": "এই ডিভাইসে",
+-  "valid until {date}": "{date} পর্যন্ত বৈধ"
++  "valid until {date}": "{date} পর্যন্ত বৈধ",
++  "API key": "API কী",
++  "Approved template name": "অনুমোদিত টেমপ্লেটের নাম",
++  "Automatic sending is off.": "স্বয়ংক্রিয় পাঠানো বন্ধ।",
++  "DLT template ID": "DLT টেমপ্লেট ID",
++  "Daily summary at": "দৈনিক সারাংশের সময়",
++  "MSG91 SMS: Indian bulk SMS needs a DLT-registered template; give its template ID.": "MSG91 SMS: ভারতে বাল্ক SMS-এর জন্য DLT-নিবন্ধিত টেমপ্লেট লাগে; তার টেমপ্লেট ID দিন।",
++  "Message": "বার্তা",
++  "Messages sent": "পাঠানো বার্তা",
++  "Messaging settings saved": "বার্তার সেটিংস সংরক্ষিত",
++  "Meta WhatsApp Cloud API: messages you start must use a template Meta has approved, with one variable {{1}} for the text.": "Meta WhatsApp Cloud API: আপনি শুরু করা বার্তায় Meta-অনুমোদিত টেমপ্লেট লাগবে, লেখার জন্য একটি চলক {{1}} সহ।",
++  "Nothing sent yet.": "এখনো কিছু পাঠানো হয়নি।",
++  "Paste the key from your provider": "আপনার প্রদানকারীর কী পেস্ট করুন",
++  "Phone number ID": "ফোন নম্বর ID",
++  "Provider": "প্রদানকারী",
++  "Saved key ending ••••{hint}; type a new key to replace it": "সংরক্ষিত কীর শেষ ••••{hint}; বদলাতে নতুন কী লিখুন",
++  "Send now": "এখন পাঠান",
++  "Send test": "পরীক্ষা পাঠান",
++  "Send the daily summary automatically": "দৈনিক সারাংশ স্বয়ংক্রিয়ভাবে পাঠান",
++  "Send to (mobile numbers)": "যাদের পাঠাবেন (মোবাইল নম্বর)",
++  "Send today's summary now": "আজকের সারাংশ এখন পাঠান",
++  "Sent automatically every day at {time}.": "প্রতিদিন {time}-এ স্বয়ংক্রিয়ভাবে পাঠানো হয়।",
++  "Sent to {n} numbers": "{n}টি নম্বরে পাঠানো হয়েছে",
++  "The daily summary and alerts through your own WhatsApp Business or SMS account. Your API key is stored encrypted and never shown again.": "দৈনিক সারাংশ ও সতর্কতা আপনার নিজের WhatsApp Business বা SMS অ্যাকাউন্ট দিয়ে। আপনার API কী এনক্রিপ্ট করে রাখা হয় এবং আর কখনো দেখানো হয় না।",
++  "This server is not set up to keep API keys yet (MILLOS_SECRETS_KEY). Ask the platform team; until then keys cannot be saved.": "এই সার্ভার এখনো API কী রাখার জন্য প্রস্তুত নয় (MILLOS_SECRETS_KEY)। প্ল্যাটফর্ম দলকে বলুন; ততক্ষণ কী সংরক্ষণ করা যাবে না।",
++  "Today's summary, the same text as on the owner's report.": "আজকের সারাংশ, মালিকের রিপোর্টের একই লেখা।",
++  "WhatsApp and SMS": "WhatsApp ও SMS",
++  "{n} of {total} failed: {error}": "{total}-এর মধ্যে {n} ব্যর্থ: {error}",
++  "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
++  "SMS (MSG91)": "SMS (MSG91)"
+ };
+ export default bn;
+diff --git a/frontend/src/i18n/locales/gu.ts b/frontend/src/i18n/locales/gu.ts
+index 615a10d..aa4f5fd 100644
+--- a/frontend/src/i18n/locales/gu.ts
++++ b/frontend/src/i18n/locales/gu.ts
+@@ -1277,6 +1277,35 @@ const gu: Table = {
+   "Why remove it?": "આ કેમ દૂર કરવું?",
+   "kept on {device} (another device)": "{device} પર છે (બીજું ઉપકરણ)",
+   "on this device": "આ ઉપકરણ પર",
+-  "valid until {date}": "{date} સુધી માન્ય"
++  "valid until {date}": "{date} સુધી માન્ય",
++  "API key": "API કી",
++  "Approved template name": "મંજૂર ટેમ્પ્લેટનું નામ",
++  "Automatic sending is off.": "આપમેળે મોકલવું બંધ છે.",
++  "DLT template ID": "DLT ટેમ્પ્લેટ ID",
++  "Daily summary at": "દૈનિક સારાંશનો સમય",
++  "MSG91 SMS: Indian bulk SMS needs a DLT-registered template; give its template ID.": "MSG91 SMS: ભારતમાં બલ્ક SMS માટે DLT-નોંધાયેલ ટેમ્પ્લેટ જોઈએ; તેનો ટેમ્પ્લેટ ID આપો.",
++  "Message": "સંદેશ",
++  "Messages sent": "મોકલેલા સંદેશ",
++  "Messaging settings saved": "સંદેશ સેટિંગ્સ સાચવી",
++  "Meta WhatsApp Cloud API: messages you start must use a template Meta has approved, with one variable {{1}} for the text.": "Meta WhatsApp Cloud API: તમે શરૂ કરેલા સંદેશ માટે Meta-મંજૂર ટેમ્પ્લેટ જોઈએ, લખાણ માટે એક ચલ {{1}} સાથે.",
++  "Nothing sent yet.": "હજી કંઈ મોકલ્યું નથી.",
++  "Paste the key from your provider": "તમારા પ્રદાતાની કી પેસ્ટ કરો",
++  "Phone number ID": "ફોન નંબર ID",
++  "Provider": "પ્રદાતા",
++  "Saved key ending ••••{hint}; type a new key to replace it": "સાચવેલી કીનો અંત ••••{hint}; બદલવા નવી કી લખો",
++  "Send now": "હમણાં મોકલો",
++  "Send test": "ટેસ્ટ મોકલો",
++  "Send the daily summary automatically": "દૈનિક સારાંશ આપમેળે મોકલો",
++  "Send to (mobile numbers)": "આમને મોકલો (મોબાઇલ નંબર)",
++  "Send today's summary now": "આજનો સારાંશ હમણાં મોકલો",
++  "Sent automatically every day at {time}.": "દરરોજ {time} વાગ્યે આપમેળે મોકલાય છે.",
++  "Sent to {n} numbers": "{n} નંબર પર મોકલ્યું",
++  "The daily summary and alerts through your own WhatsApp Business or SMS account. Your API key is stored encrypted and never shown again.": "દૈનિક સારાંશ અને ચેતવણીઓ તમારા પોતાના WhatsApp Business અથવા SMS ખાતા દ્વારા. તમારી API કી એન્ક્રિપ્ટ કરીને રખાય છે અને ફરી ક્યારેય બતાવાતી નથી.",
++  "This server is not set up to keep API keys yet (MILLOS_SECRETS_KEY). Ask the platform team; until then keys cannot be saved.": "આ સર્વર હજી API કી રાખવા તૈયાર નથી (MILLOS_SECRETS_KEY). પ્લેટફોર્મ ટીમને કહો; ત્યાં સુધી કી સાચવી શકાશે નહીં.",
++  "Today's summary, the same text as on the owner's report.": "આજનો સારાંશ, માલિકના અહેવાલ જેવો જ લખાણ.",
++  "WhatsApp and SMS": "WhatsApp અને SMS",
++  "{n} of {total} failed: {error}": "{total} માંથી {n} નિષ્ફળ: {error}",
++  "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
++  "SMS (MSG91)": "SMS (MSG91)"
+ };
+ export default gu;
+diff --git a/frontend/src/i18n/locales/hi.ts b/frontend/src/i18n/locales/hi.ts
+index 075e495..4d006ff 100644
+--- a/frontend/src/i18n/locales/hi.ts
++++ b/frontend/src/i18n/locales/hi.ts
+@@ -1277,6 +1277,35 @@ const hi: Table = {
+   "Why remove it?": "इसे क्यों हटाना है?",
+   "kept on {device} (another device)": "{device} पर रखा है (दूसरा डिवाइस)",
+   "on this device": "इस डिवाइस पर",
+-  "valid until {date}": "{date} तक मान्य"
++  "valid until {date}": "{date} तक मान्य",
++  "API key": "API कुंजी",
++  "Approved template name": "स्वीकृत टेम्पलेट का नाम",
++  "Automatic sending is off.": "स्वचालित भेजना बंद है।",
++  "DLT template ID": "DLT टेम्पलेट ID",
++  "Daily summary at": "दैनिक सारांश का समय",
++  "MSG91 SMS: Indian bulk SMS needs a DLT-registered template; give its template ID.": "MSG91 SMS: भारत में बल्क SMS के लिए DLT-पंजीकृत टेम्पलेट चाहिए; उसका टेम्पलेट ID दें।",
++  "Message": "संदेश",
++  "Messages sent": "भेजे गए संदेश",
++  "Messaging settings saved": "संदेश सेटिंग्स सहेजी गईं",
++  "Meta WhatsApp Cloud API: messages you start must use a template Meta has approved, with one variable {{1}} for the text.": "Meta WhatsApp Cloud API: आपके शुरू किए संदेशों में Meta द्वारा स्वीकृत टेम्पलेट होना चाहिए, पाठ के लिए एक चर {{1}} के साथ।",
++  "Nothing sent yet.": "अभी कुछ नहीं भेजा।",
++  "Paste the key from your provider": "अपने प्रदाता से कुंजी चिपकाएँ",
++  "Phone number ID": "फ़ोन नंबर ID",
++  "Provider": "प्रदाता",
++  "Saved key ending ••••{hint}; type a new key to replace it": "सहेजी कुंजी का अंत ••••{hint}; बदलने के लिए नई कुंजी लिखें",
++  "Send now": "अभी भेजें",
++  "Send test": "परीक्षण भेजें",
++  "Send the daily summary automatically": "दैनिक सारांश स्वतः भेजें",
++  "Send to (mobile numbers)": "इन्हें भेजें (मोबाइल नंबर)",
++  "Send today's summary now": "आज का सारांश अभी भेजें",
++  "Sent automatically every day at {time}.": "हर दिन {time} पर स्वतः भेजा जाता है।",
++  "Sent to {n} numbers": "{n} नंबरों पर भेजा",
++  "The daily summary and alerts through your own WhatsApp Business or SMS account. Your API key is stored encrypted and never shown again.": "दैनिक सारांश और अलर्ट आपके अपने WhatsApp Business या SMS खाते से। आपकी API कुंजी एन्क्रिप्ट करके रखी जाती है और फिर कभी नहीं दिखाई जाती।",
++  "This server is not set up to keep API keys yet (MILLOS_SECRETS_KEY). Ask the platform team; until then keys cannot be saved.": "यह सर्वर अभी API कुंजियाँ रखने के लिए तैयार नहीं है (MILLOS_SECRETS_KEY)। प्लेटफ़ॉर्म टीम से कहें; तब तक कुंजियाँ सहेजी नहीं जा सकतीं।",
++  "Today's summary, the same text as on the owner's report.": "आज का सारांश, मालिक की रिपोर्ट वाला ही पाठ।",
++  "WhatsApp and SMS": "WhatsApp और SMS",
++  "{n} of {total} failed: {error}": "{total} में से {n} विफल: {error}",
++  "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
++  "SMS (MSG91)": "SMS (MSG91)"
+ };
+ export default hi;
+diff --git a/frontend/src/i18n/locales/kn.ts b/frontend/src/i18n/locales/kn.ts
+index 0a8cc24..77fae1b 100644
+--- a/frontend/src/i18n/locales/kn.ts
++++ b/frontend/src/i18n/locales/kn.ts
+@@ -1277,6 +1277,35 @@ const kn: Table = {
+   "Why remove it?": "ಇದನ್ನು ಏಕೆ ತೆಗೆಯಬೇಕು?",
+   "kept on {device} (another device)": "{device} ನಲ್ಲಿದೆ (ಬೇರೆ ಸಾಧನ)",
+   "on this device": "ಈ ಸಾಧನದಲ್ಲಿ",
+-  "valid until {date}": "{date} ವರೆಗೆ ಮಾನ್ಯ"
++  "valid until {date}": "{date} ವರೆಗೆ ಮಾನ್ಯ",
++  "API key": "API ಕೀ",
++  "Approved template name": "ಅನುಮೋದಿತ ಟೆಂಪ್ಲೇಟ್ ಹೆಸರು",
++  "Automatic sending is off.": "ಸ್ವಯಂ ಕಳುಹಿಸುವಿಕೆ ಆಫ್ ಆಗಿದೆ.",
++  "DLT template ID": "DLT ಟೆಂಪ್ಲೇಟ್ ID",
++  "Daily summary at": "ದೈನಂದಿನ ಸಾರಾಂಶದ ಸಮಯ",
++  "MSG91 SMS: Indian bulk SMS needs a DLT-registered template; give its template ID.": "MSG91 SMS: ಭಾರತದಲ್ಲಿ ಬಲ್ಕ್ SMS ಗೆ DLT-ನೋಂದಾಯಿತ ಟೆಂಪ್ಲೇಟ್ ಬೇಕು; ಅದರ ಟೆಂಪ್ಲೇಟ್ ID ನೀಡಿ.",
++  "Message": "ಸಂದೇಶ",
++  "Messages sent": "ಕಳುಹಿಸಿದ ಸಂದೇಶಗಳು",
++  "Messaging settings saved": "ಸಂದೇಶ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ",
++  "Meta WhatsApp Cloud API: messages you start must use a template Meta has approved, with one variable {{1}} for the text.": "Meta WhatsApp Cloud API: ನೀವು ಆರಂಭಿಸುವ ಸಂದೇಶಗಳು Meta ಅನುಮೋದಿತ ಟೆಂಪ್ಲೇಟ್ ಬಳಸಬೇಕು, ಪಠ್ಯಕ್ಕೆ ಒಂದು ಚರ {{1}} ಜೊತೆ.",
++  "Nothing sent yet.": "ಇನ್ನೂ ಏನೂ ಕಳುಹಿಸಿಲ್ಲ.",
++  "Paste the key from your provider": "ನಿಮ್ಮ ಪೂರೈಕೆದಾರರಿಂದ ಕೀ ಅಂಟಿಸಿ",
++  "Phone number ID": "ಫೋನ್ ಸಂಖ್ಯೆ ID",
++  "Provider": "ಪೂರೈಕೆದಾರ",
++  "Saved key ending ••••{hint}; type a new key to replace it": "ಉಳಿಸಿದ ಕೀ ಕೊನೆ ••••{hint}; ಬದಲಿಸಲು ಹೊಸ ಕೀ ಟೈಪ್ ಮಾಡಿ",
++  "Send now": "ಈಗ ಕಳುಹಿಸಿ",
++  "Send test": "ಪರೀಕ್ಷೆ ಕಳುಹಿಸಿ",
++  "Send the daily summary automatically": "ದೈನಂದಿನ ಸಾರಾಂಶವನ್ನು ಸ್ವಯಂ ಕಳುಹಿಸಿ",
++  "Send to (mobile numbers)": "ಇವರಿಗೆ ಕಳುಹಿಸಿ (ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗಳು)",
++  "Send today's summary now": "ಇಂದಿನ ಸಾರಾಂಶವನ್ನು ಈಗ ಕಳುಹಿಸಿ",
++  "Sent automatically every day at {time}.": "ಪ್ರತಿದಿನ {time} ಕ್ಕೆ ಸ್ವಯಂ ಕಳುಹಿಸಲಾಗುತ್ತದೆ.",
++  "Sent to {n} numbers": "{n} ಸಂಖ್ಯೆಗಳಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ",
++  "The daily summary and alerts through your own WhatsApp Business or SMS account. Your API key is stored encrypted and never shown again.": "ದೈನಂದಿನ ಸಾರಾಂಶ ಮತ್ತು ಎಚ್ಚರಿಕೆಗಳು ನಿಮ್ಮದೇ WhatsApp Business ಅಥವಾ SMS ಖಾತೆಯ ಮೂಲಕ. ನಿಮ್ಮ API ಕೀ ಎನ್‌ಕ್ರಿಪ್ಟ್ ಮಾಡಿ ಇಡಲಾಗುತ್ತದೆ, ಮತ್ತೆ ತೋರಿಸಲಾಗುವುದಿಲ್ಲ.",
++  "This server is not set up to keep API keys yet (MILLOS_SECRETS_KEY). Ask the platform team; until then keys cannot be saved.": "ಈ ಸರ್ವರ್ ಇನ್ನೂ API ಕೀಗಳನ್ನು ಇಡಲು ಸಿದ್ಧವಾಗಿಲ್ಲ (MILLOS_SECRETS_KEY). ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ತಂಡವನ್ನು ಕೇಳಿ; ಅಲ್ಲಿಯವರೆಗೆ ಕೀಗಳನ್ನು ಉಳಿಸಲಾಗದು.",
++  "Today's summary, the same text as on the owner's report.": "ಇಂದಿನ ಸಾರಾಂಶ, ಮಾಲೀಕರ ವರದಿಯ ಅದೇ ಪಠ್ಯ.",
++  "WhatsApp and SMS": "WhatsApp ಮತ್ತು SMS",
++  "{n} of {total} failed: {error}": "{total} ರಲ್ಲಿ {n} ವಿಫಲ: {error}",
++  "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
++  "SMS (MSG91)": "SMS (MSG91)"
+ };
+ export default kn;
+diff --git a/frontend/src/i18n/locales/ml.ts b/frontend/src/i18n/locales/ml.ts
+index e48ba18..59d2bd0 100644
+--- a/frontend/src/i18n/locales/ml.ts
++++ b/frontend/src/i18n/locales/ml.ts
+@@ -1277,6 +1277,35 @@ const ml: Table = {
+   "Why remove it?": "ഇത് എന്തിന് നീക്കണം?",
+   "kept on {device} (another device)": "{device}-ൽ ഉണ്ട് (മറ്റൊരു ഉപകരണം)",
+   "on this device": "ഈ ഉപകരണത്തിൽ",
+-  "valid until {date}": "{date} വരെ സാധുത"
++  "valid until {date}": "{date} വരെ സാധുത",
++  "API key": "API കീ",
++  "Approved template name": "അംഗീകരിച്ച ടെംപ്ലേറ്റിന്റെ പേര്",
++  "Automatic sending is off.": "സ്വയമേവ അയയ്ക്കൽ ഓഫാണ്.",
++  "DLT template ID": "DLT ടെംപ്ലേറ്റ് ID",
++  "Daily summary at": "ദൈനംദിന സംഗ്രഹ സമയം",
++  "MSG91 SMS: Indian bulk SMS needs a DLT-registered template; give its template ID.": "MSG91 SMS: ഇന്ത്യയിൽ ബൾക്ക് SMS-ന് DLT രജിസ്റ്റർ ചെയ്ത ടെംപ്ലേറ്റ് വേണം; അതിന്റെ ID നൽകുക.",
++  "Message": "സന്ദേശം",
++  "Messages sent": "അയച്ച സന്ദേശങ്ങൾ",
++  "Messaging settings saved": "സന്ദേശ ക്രമീകരണങ്ങൾ സേവ് ചെയ്തു",
++  "Meta WhatsApp Cloud API: messages you start must use a template Meta has approved, with one variable {{1}} for the text.": "Meta WhatsApp Cloud API: നിങ്ങൾ തുടങ്ങുന്ന സന്ദേശങ്ങൾ Meta അംഗീകരിച്ച ടെംപ്ലേറ്റ് ഉപയോഗിക്കണം, ടെക്സ്റ്റിന് ഒരു വേരിയബിൾ {{1}} സഹിതം.",
++  "Nothing sent yet.": "ഇതുവരെ ഒന്നും അയച്ചിട്ടില്ല.",
++  "Paste the key from your provider": "നിങ്ങളുടെ ദാതാവിൽ നിന്നുള്ള കീ ഒട്ടിക്കുക",
++  "Phone number ID": "ഫോൺ നമ്പർ ID",
++  "Provider": "ദാതാവ്",
++  "Saved key ending ••••{hint}; type a new key to replace it": "സേവ് ചെയ്ത കീ അവസാനം ••••{hint}; മാറ്റാൻ പുതിയ കീ ടൈപ്പ് ചെയ്യുക",
++  "Send now": "ഇപ്പോൾ അയയ്ക്കുക",
++  "Send test": "ടെസ്റ്റ് അയയ്ക്കുക",
++  "Send the daily summary automatically": "ദൈനംദിന സംഗ്രഹം സ്വയമേവ അയയ്ക്കുക",
++  "Send to (mobile numbers)": "ഇവർക്ക് അയയ്ക്കുക (മൊബൈൽ നമ്പറുകൾ)",
++  "Send today's summary now": "ഇന്നത്തെ സംഗ്രഹം ഇപ്പോൾ അയയ്ക്കുക",
++  "Sent automatically every day at {time}.": "എല്ലാ ദിവസവും {time}-ന് സ്വയമേവ അയയ്ക്കും.",
++  "Sent to {n} numbers": "{n} നമ്പറുകളിലേക്ക് അയച്ചു",
++  "The daily summary and alerts through your own WhatsApp Business or SMS account. Your API key is stored encrypted and never shown again.": "ദൈനംദിന സംഗ്രഹവും അലേർട്ടുകളും നിങ്ങളുടെ സ്വന്തം WhatsApp Business അല്ലെങ്കിൽ SMS അക്കൗണ്ട് വഴി. നിങ്ങളുടെ API കീ എൻക്രിപ്റ്റ് ചെയ്ത് സൂക്ഷിക്കും, പിന്നീട് കാണിക്കില്ല.",
++  "This server is not set up to keep API keys yet (MILLOS_SECRETS_KEY). Ask the platform team; until then keys cannot be saved.": "ഈ സെർവർ ഇതുവരെ API കീകൾ സൂക്ഷിക്കാൻ സജ്ജമല്ല (MILLOS_SECRETS_KEY). പ്ലാറ്റ്‌ഫോം ടീമിനോട് ചോദിക്കുക; അതുവരെ കീകൾ സേവ് ചെയ്യാനാവില്ല.",
++  "Today's summary, the same text as on the owner's report.": "ഇന്നത്തെ സംഗ്രഹം, ഉടമയുടെ റിപ്പോർട്ടിലെ അതേ ടെക്സ്റ്റ്.",
++  "WhatsApp and SMS": "WhatsApp, SMS",
++  "{n} of {total} failed: {error}": "{total}-ൽ {n} പരാജയപ്പെട്ടു: {error}",
++  "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
++  "SMS (MSG91)": "SMS (MSG91)"
+ };
+ export default ml;
+diff --git a/frontend/src/i18n/locales/mr.ts b/frontend/src/i18n/locales/mr.ts
+index 0660483..333177f 100644
+--- a/frontend/src/i18n/locales/mr.ts
++++ b/frontend/src/i18n/locales/mr.ts
+@@ -1277,6 +1277,35 @@ const mr: Table = {
+   "Why remove it?": "हे का काढायचे?",
+   "kept on {device} (another device)": "{device} वर आहे (दुसरे उपकरण)",
+   "on this device": "या उपकरणावर",
+-  "valid until {date}": "{date} पर्यंत वैध"
++  "valid until {date}": "{date} पर्यंत वैध",
++  "API key": "API की",
++  "Approved template name": "मंजूर नमुन्याचे नाव",
++  "Automatic sending is off.": "आपोआप पाठवणे बंद आहे.",
++  "DLT template ID": "DLT नमुना ID",
++  "Daily summary at": "दैनिक सारांशाची वेळ",
++  "MSG91 SMS: Indian bulk SMS needs a DLT-registered template; give its template ID.": "MSG91 SMS: भारतात बल्क SMS साठी DLT-नोंदणीकृत नमुना लागतो; त्याचा ID द्या.",
++  "Message": "संदेश",
++  "Messages sent": "पाठवलेले संदेश",
++  "Messaging settings saved": "संदेश सेटिंग्ज जतन झाल्या",
++  "Meta WhatsApp Cloud API: messages you start must use a template Meta has approved, with one variable {{1}} for the text.": "Meta WhatsApp Cloud API: तुम्ही सुरू केलेल्या संदेशांसाठी Meta-मंजूर नमुना लागतो, मजकुरासाठी एक चल {{1}} सह.",
++  "Nothing sent yet.": "अजून काहीही पाठवले नाही.",
++  "Paste the key from your provider": "तुमच्या प्रदात्याची की चिकटवा",
++  "Phone number ID": "फोन नंबर ID",
++  "Provider": "प्रदाता",
++  "Saved key ending ••••{hint}; type a new key to replace it": "जतन केलेल्या कीचा शेवट ••••{hint}; बदलण्यासाठी नवीन की टाइप करा",
++  "Send now": "आता पाठवा",
++  "Send test": "चाचणी पाठवा",
++  "Send the daily summary automatically": "दैनिक सारांश आपोआप पाठवा",
++  "Send to (mobile numbers)": "यांना पाठवा (मोबाईल नंबर)",
++  "Send today's summary now": "आजचा सारांश आता पाठवा",
++  "Sent automatically every day at {time}.": "दररोज {time} वाजता आपोआप पाठवले जाते.",
++  "Sent to {n} numbers": "{n} नंबरांवर पाठवले",
++  "The daily summary and alerts through your own WhatsApp Business or SMS account. Your API key is stored encrypted and never shown again.": "दैनिक सारांश आणि सूचना तुमच्या स्वतःच्या WhatsApp Business किंवा SMS खात्यातून. तुमची API की एन्क्रिप्ट करून ठेवली जाते आणि पुन्हा कधीही दाखवली जात नाही.",
++  "This server is not set up to keep API keys yet (MILLOS_SECRETS_KEY). Ask the platform team; until then keys cannot be saved.": "हा सर्व्हर अजून API की ठेवण्यासाठी तयार नाही (MILLOS_SECRETS_KEY). प्लॅटफॉर्म टीमला सांगा; तोपर्यंत की जतन करता येणार नाहीत.",
++  "Today's summary, the same text as on the owner's report.": "आजचा सारांश, मालकाच्या अहवालातील तोच मजकूर.",
++  "WhatsApp and SMS": "WhatsApp आणि SMS",
++  "{n} of {total} failed: {error}": "{total} पैकी {n} अयशस्वी: {error}",
++  "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
++  "SMS (MSG91)": "SMS (MSG91)"
+ };
+ export default mr;
+diff --git a/frontend/src/i18n/locales/or.ts b/frontend/src/i18n/locales/or.ts
+index 358a953..195755f 100644
+--- a/frontend/src/i18n/locales/or.ts
++++ b/frontend/src/i18n/locales/or.ts
+@@ -1277,6 +1277,35 @@ const or: Table = {
+   "Why remove it?": "ଏହାକୁ କାହିଁକି ହଟାଇବେ?",
+   "kept on {device} (another device)": "{device} ରେ ଅଛି (ଅନ୍ୟ ଡିଭାଇସ)",
+   "on this device": "ଏହି ଡିଭାଇସରେ",
+-  "valid until {date}": "{date} ପର୍ଯ୍ୟନ୍ତ ବୈଧ"
++  "valid until {date}": "{date} ପର୍ଯ୍ୟନ୍ତ ବୈଧ",
++  "API key": "API କି",
++  "Approved template name": "ଅନୁମୋଦିତ ଟେମ୍ପଲେଟ ନାମ",
++  "Automatic sending is off.": "ସ୍ୱୟଂଚାଳିତ ପଠାଇବା ବନ୍ଦ।",
++  "DLT template ID": "DLT ଟେମ୍ପଲେଟ ID",
++  "Daily summary at": "ଦୈନିକ ସାରାଂଶ ସମୟ",
++  "MSG91 SMS: Indian bulk SMS needs a DLT-registered template; give its template ID.": "MSG91 SMS: ଭାରତରେ ବଲ୍କ SMS ପାଇଁ DLT-ପଞ୍ଜୀକୃତ ଟେମ୍ପଲେଟ ଦରକାର; ତାର ଟେମ୍ପଲେଟ ID ଦିଅନ୍ତୁ।",
++  "Message": "ବାର୍ତ୍ତା",
++  "Messages sent": "ପଠାଯାଇଥିବା ବାର୍ତ୍ତା",
++  "Messaging settings saved": "ବାର୍ତ୍ତା ସେଟିଂସ ସଞ୍ଚିତ",
++  "Meta WhatsApp Cloud API: messages you start must use a template Meta has approved, with one variable {{1}} for the text.": "Meta WhatsApp Cloud API: ଆପଣ ଆରମ୍ଭ କରୁଥିବା ବାର୍ତ୍ତାରେ Meta-ଅନୁମୋଦିତ ଟେମ୍ପଲେଟ ଦରକାର, ଲେଖା ପାଇଁ ଗୋଟିଏ ଚଳ {{1}} ସହ।",
++  "Nothing sent yet.": "ଏପର୍ଯ୍ୟନ୍ତ କିଛି ପଠାଯାଇନାହିଁ।",
++  "Paste the key from your provider": "ଆପଣଙ୍କ ପ୍ରଦାତାଙ୍କ କି ପେଷ୍ଟ କରନ୍ତୁ",
++  "Phone number ID": "ଫୋନ ନମ୍ବର ID",
++  "Provider": "ପ୍ରଦାତା",
++  "Saved key ending ••••{hint}; type a new key to replace it": "ସଞ୍ଚିତ କିର ଶେଷ ••••{hint}; ବଦଳାଇବାକୁ ନୂଆ କି ଲେଖନ୍ତୁ",
++  "Send now": "ଏବେ ପଠାନ୍ତୁ",
++  "Send test": "ପରୀକ୍ଷା ପଠାନ୍ତୁ",
++  "Send the daily summary automatically": "ଦୈନିକ ସାରାଂଶ ସ୍ୱୟଂଚାଳିତ ଭାବେ ପଠାନ୍ତୁ",
++  "Send to (mobile numbers)": "ଏମାନଙ୍କୁ ପଠାନ୍ତୁ (ମୋବାଇଲ ନମ୍ବର)",
++  "Send today's summary now": "ଆଜିର ସାରାଂଶ ଏବେ ପଠାନ୍ତୁ",
++  "Sent automatically every day at {time}.": "ପ୍ରତିଦିନ {time} ରେ ସ୍ୱୟଂଚାଳିତ ଭାବେ ପଠାଯାଏ।",
++  "Sent to {n} numbers": "{n} ନମ୍ବରକୁ ପଠାଗଲା",
++  "The daily summary and alerts through your own WhatsApp Business or SMS account. Your API key is stored encrypted and never shown again.": "ଦୈନିକ ସାରାଂଶ ଓ ସତର୍କତା ଆପଣଙ୍କ ନିଜ WhatsApp Business ବା SMS ଖାତା ମାଧ୍ୟମରେ। ଆପଣଙ୍କ API କି ଏନକ୍ରିପ୍ଟ କରି ରଖାଯାଏ ଓ ଆଉ କେବେ ଦେଖାଯାଏ ନାହିଁ।",
++  "This server is not set up to keep API keys yet (MILLOS_SECRETS_KEY). Ask the platform team; until then keys cannot be saved.": "ଏହି ସର୍ଭର ଏପର୍ଯ୍ୟନ୍ତ API କି ରଖିବାକୁ ପ୍ରସ୍ତୁତ ନୁହେଁ (MILLOS_SECRETS_KEY)। ପ୍ଲାଟଫର୍ମ ଦଳଙ୍କୁ କୁହନ୍ତୁ; ସେପର୍ଯ୍ୟନ୍ତ କି ସଞ୍ଚୟ ହୋଇପାରିବ ନାହିଁ।",
++  "Today's summary, the same text as on the owner's report.": "ଆଜିର ସାରାଂଶ, ମାଲିକଙ୍କ ରିପୋର୍ଟର ସେହି ଲେଖା।",
++  "WhatsApp and SMS": "WhatsApp ଓ SMS",
++  "{n} of {total} failed: {error}": "{total} ରୁ {n} ବିଫଳ: {error}",
++  "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
++  "SMS (MSG91)": "SMS (MSG91)"
+ };
+ export default or;
+diff --git a/frontend/src/i18n/locales/pa.ts b/frontend/src/i18n/locales/pa.ts
+index df46e78..92acb88 100644
+--- a/frontend/src/i18n/locales/pa.ts
++++ b/frontend/src/i18n/locales/pa.ts
+@@ -1277,6 +1277,35 @@ const pa: Table = {
+   "Why remove it?": "ਇਸਨੂੰ ਕਿਉਂ ਹਟਾਉਣਾ ਹੈ?",
+   "kept on {device} (another device)": "{device} 'ਤੇ ਹੈ (ਹੋਰ ਡਿਵਾਈਸ)",
+   "on this device": "ਇਸ ਡਿਵਾਈਸ 'ਤੇ",
+-  "valid until {date}": "{date} ਤੱਕ ਯੋਗ"
++  "valid until {date}": "{date} ਤੱਕ ਯੋਗ",
++  "API key": "API ਕੁੰਜੀ",
++  "Approved template name": "ਮਨਜ਼ੂਰ ਟੈਂਪਲੇਟ ਦਾ ਨਾਮ",
++  "Automatic sending is off.": "ਆਪਣੇ-ਆਪ ਭੇਜਣਾ ਬੰਦ ਹੈ।",
++  "DLT template ID": "DLT ਟੈਂਪਲੇਟ ID",
++  "Daily summary at": "ਰੋਜ਼ਾਨਾ ਸਾਰ ਦਾ ਸਮਾਂ",
++  "MSG91 SMS: Indian bulk SMS needs a DLT-registered template; give its template ID.": "MSG91 SMS: ਭਾਰਤ ਵਿੱਚ ਬਲਕ SMS ਲਈ DLT-ਰਜਿਸਟਰਡ ਟੈਂਪਲੇਟ ਚਾਹੀਦਾ ਹੈ; ਉਸਦਾ ਟੈਂਪਲੇਟ ID ਦਿਓ।",
++  "Message": "ਸੁਨੇਹਾ",
++  "Messages sent": "ਭੇਜੇ ਸੁਨੇਹੇ",
++  "Messaging settings saved": "ਸੁਨੇਹਾ ਸੈਟਿੰਗਾਂ ਸੰਭਾਲੀਆਂ",
++  "Meta WhatsApp Cloud API: messages you start must use a template Meta has approved, with one variable {{1}} for the text.": "Meta WhatsApp Cloud API: ਤੁਹਾਡੇ ਸ਼ੁਰੂ ਕੀਤੇ ਸੁਨੇਹਿਆਂ ਲਈ Meta ਮਨਜ਼ੂਰ ਟੈਂਪਲੇਟ ਚਾਹੀਦਾ ਹੈ, ਲਿਖਤ ਲਈ ਇੱਕ ਵੇਰੀਏਬਲ {{1}} ਨਾਲ।",
++  "Nothing sent yet.": "ਅਜੇ ਕੁਝ ਨਹੀਂ ਭੇਜਿਆ।",
++  "Paste the key from your provider": "ਆਪਣੇ ਪ੍ਰਦਾਤਾ ਤੋਂ ਕੁੰਜੀ ਚਿਪਕਾਓ",
++  "Phone number ID": "ਫ਼ੋਨ ਨੰਬਰ ID",
++  "Provider": "ਪ੍ਰਦਾਤਾ",
++  "Saved key ending ••••{hint}; type a new key to replace it": "ਸੰਭਾਲੀ ਕੁੰਜੀ ਦਾ ਅੰਤ ••••{hint}; ਬਦਲਣ ਲਈ ਨਵੀਂ ਕੁੰਜੀ ਲਿਖੋ",
++  "Send now": "ਹੁਣ ਭੇਜੋ",
++  "Send test": "ਟੈਸਟ ਭੇਜੋ",
++  "Send the daily summary automatically": "ਰੋਜ਼ਾਨਾ ਸਾਰ ਆਪਣੇ-ਆਪ ਭੇਜੋ",
++  "Send to (mobile numbers)": "ਇਨ੍ਹਾਂ ਨੂੰ ਭੇਜੋ (ਮੋਬਾਈਲ ਨੰਬਰ)",
++  "Send today's summary now": "ਅੱਜ ਦਾ ਸਾਰ ਹੁਣ ਭੇਜੋ",
++  "Sent automatically every day at {time}.": "ਹਰ ਰੋਜ਼ {time} ਵਜੇ ਆਪਣੇ-ਆਪ ਭੇਜਿਆ ਜਾਂਦਾ ਹੈ।",
++  "Sent to {n} numbers": "{n} ਨੰਬਰਾਂ 'ਤੇ ਭੇਜਿਆ",
++  "The daily summary and alerts through your own WhatsApp Business or SMS account. Your API key is stored encrypted and never shown again.": "ਰੋਜ਼ਾਨਾ ਸਾਰ ਅਤੇ ਚੇਤਾਵਨੀਆਂ ਤੁਹਾਡੇ ਆਪਣੇ WhatsApp Business ਜਾਂ SMS ਖਾਤੇ ਰਾਹੀਂ। ਤੁਹਾਡੀ API ਕੁੰਜੀ ਇਨਕ੍ਰਿਪਟ ਕਰਕੇ ਰੱਖੀ ਜਾਂਦੀ ਹੈ ਅਤੇ ਫਿਰ ਕਦੇ ਨਹੀਂ ਦਿਖਾਈ ਜਾਂਦੀ।",
++  "This server is not set up to keep API keys yet (MILLOS_SECRETS_KEY). Ask the platform team; until then keys cannot be saved.": "ਇਹ ਸਰਵਰ ਅਜੇ API ਕੁੰਜੀਆਂ ਰੱਖਣ ਲਈ ਤਿਆਰ ਨਹੀਂ (MILLOS_SECRETS_KEY)। ਪਲੇਟਫਾਰਮ ਟੀਮ ਨੂੰ ਕਹੋ; ਤਦ ਤੱਕ ਕੁੰਜੀਆਂ ਸੰਭਾਲੀਆਂ ਨਹੀਂ ਜਾ ਸਕਦੀਆਂ।",
++  "Today's summary, the same text as on the owner's report.": "ਅੱਜ ਦਾ ਸਾਰ, ਮਾਲਕ ਦੀ ਰਿਪੋਰਟ ਵਾਲੀ ਹੀ ਲਿਖਤ।",
++  "WhatsApp and SMS": "WhatsApp ਅਤੇ SMS",
++  "{n} of {total} failed: {error}": "{total} ਵਿੱਚੋਂ {n} ਅਸਫਲ: {error}",
++  "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
++  "SMS (MSG91)": "SMS (MSG91)"
+ };
+ export default pa;
+diff --git a/frontend/src/i18n/locales/ta.ts b/frontend/src/i18n/locales/ta.ts
+index 6f899de..e6dcb6e 100644
+--- a/frontend/src/i18n/locales/ta.ts
++++ b/frontend/src/i18n/locales/ta.ts
+@@ -1277,6 +1277,35 @@ const ta: Table = {
+   "Why remove it?": "இதை ஏன் நீக்க வேண்டும்?",
+   "kept on {device} (another device)": "{device} இல் உள்ளது (வேறு சாதனம்)",
+   "on this device": "இந்தச் சாதனத்தில்",
+-  "valid until {date}": "{date} வரை செல்லுபடி"
++  "valid until {date}": "{date} வரை செல்லுபடி",
++  "API key": "API விசை",
++  "Approved template name": "அங்கீகரிக்கப்பட்ட வார்ப்புருவின் பெயர்",
++  "Automatic sending is off.": "தானியங்கி அனுப்புதல் நிறுத்தப்பட்டுள்ளது.",
++  "DLT template ID": "DLT வார்ப்புரு ID",
++  "Daily summary at": "தினசரி சுருக்கம் நேரம்",
++  "MSG91 SMS: Indian bulk SMS needs a DLT-registered template; give its template ID.": "MSG91 SMS: இந்தியாவில் மொத்த SMS க்கு DLT-பதிவு வார்ப்புரு தேவை; அதன் ID ஐத் தரவும்.",
++  "Message": "செய்தி",
++  "Messages sent": "அனுப்பிய செய்திகள்",
++  "Messaging settings saved": "செய்தி அமைப்புகள் சேமிக்கப்பட்டன",
++  "Meta WhatsApp Cloud API: messages you start must use a template Meta has approved, with one variable {{1}} for the text.": "Meta WhatsApp Cloud API: நீங்கள் தொடங்கும் செய்திகள் Meta அங்கீகரித்த வார்ப்புருவைப் பயன்படுத்த வேண்டும், உரைக்கு ஒரு மாறி {{1}} உடன்.",
++  "Nothing sent yet.": "இன்னும் எதுவும் அனுப்பவில்லை.",
++  "Paste the key from your provider": "உங்கள் வழங்குநரிடமிருந்து விசையை ஒட்டவும்",
++  "Phone number ID": "தொலைபேசி எண் ID",
++  "Provider": "வழங்குநர்",
++  "Saved key ending ••••{hint}; type a new key to replace it": "சேமித்த விசை முடிவு ••••{hint}; மாற்ற புதிய விசையைத் தட்டச்சிடவும்",
++  "Send now": "இப்போது அனுப்பு",
++  "Send test": "சோதனை அனுப்பு",
++  "Send the daily summary automatically": "தினசரி சுருக்கத்தைத் தானாக அனுப்பு",
++  "Send to (mobile numbers)": "இவர்களுக்கு அனுப்பு (கைபேசி எண்கள்)",
++  "Send today's summary now": "இன்றைய சுருக்கத்தை இப்போது அனுப்பு",
++  "Sent automatically every day at {time}.": "ஒவ்வொரு நாளும் {time} க்குத் தானாக அனுப்பப்படும்.",
++  "Sent to {n} numbers": "{n} எண்களுக்கு அனுப்பப்பட்டது",
++  "The daily summary and alerts through your own WhatsApp Business or SMS account. Your API key is stored encrypted and never shown again.": "தினசரி சுருக்கமும் எச்சரிக்கைகளும் உங்கள் சொந்த WhatsApp Business அல்லது SMS கணக்கு வழியாக. உங்கள் API விசை குறியாக்கம் செய்து சேமிக்கப்படும், மீண்டும் காட்டப்படாது.",
++  "This server is not set up to keep API keys yet (MILLOS_SECRETS_KEY). Ask the platform team; until then keys cannot be saved.": "இந்தச் சேவையகம் இன்னும் API விசைகளை வைக்க அமைக்கப்படவில்லை (MILLOS_SECRETS_KEY). தளக் குழுவிடம் கேளுங்கள்; அதுவரை விசைகளைச் சேமிக்க முடியாது.",
++  "Today's summary, the same text as on the owner's report.": "இன்றைய சுருக்கம், உரிமையாளர் அறிக்கையில் உள்ள அதே உரை.",
++  "WhatsApp and SMS": "WhatsApp மற்றும் SMS",
++  "{n} of {total} failed: {error}": "{total} இல் {n} தோல்வி: {error}",
++  "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
++  "SMS (MSG91)": "SMS (MSG91)"
+ };
+ export default ta;
+diff --git a/frontend/src/i18n/locales/te.ts b/frontend/src/i18n/locales/te.ts
+index bfe1886..22c582a 100644
+--- a/frontend/src/i18n/locales/te.ts
++++ b/frontend/src/i18n/locales/te.ts
+@@ -1277,6 +1277,35 @@ const te: Table = {
+   "Why remove it?": "దీన్ని ఎందుకు తొలగించాలి?",
+   "kept on {device} (another device)": "{device} లో ఉంది (మరొక పరికరం)",
+   "on this device": "ఈ పరికరంలో",
+-  "valid until {date}": "{date} వరకు చెల్లుతుంది"
++  "valid until {date}": "{date} వరకు చెల్లుతుంది",
++  "API key": "API కీ",
++  "Approved template name": "ఆమోదించిన టెంప్లేట్ పేరు",
++  "Automatic sending is off.": "స్వయంచాలక పంపడం ఆపివేయబడింది.",
++  "DLT template ID": "DLT టెంప్లేట్ ID",
++  "Daily summary at": "రోజువారీ సారాంశం సమయం",
++  "MSG91 SMS: Indian bulk SMS needs a DLT-registered template; give its template ID.": "MSG91 SMS: భారతదేశంలో బల్క్ SMS కు DLT నమోదిత టెంప్లేట్ అవసరం; దాని టెంప్లేట్ ID ఇవ్వండి.",
++  "Message": "సందేశం",
++  "Messages sent": "పంపిన సందేశాలు",
++  "Messaging settings saved": "సందేశ సెట్టింగ్‌లు సేవ్ అయ్యాయి",
++  "Meta WhatsApp Cloud API: messages you start must use a template Meta has approved, with one variable {{1}} for the text.": "Meta WhatsApp Cloud API: మీరు ప్రారంభించే సందేశాలు Meta ఆమోదించిన టెంప్లేట్ వాడాలి, వచనానికి ఒక చరరాశి {{1}} తో.",
++  "Nothing sent yet.": "ఇంకా ఏదీ పంపలేదు.",
++  "Paste the key from your provider": "మీ ప్రొవైడర్ నుండి కీ అతికించండి",
++  "Phone number ID": "ఫోన్ నంబర్ ID",
++  "Provider": "ప్రొవైడర్",
++  "Saved key ending ••••{hint}; type a new key to replace it": "సేవ్ చేసిన కీ చివర ••••{hint}; మార్చడానికి కొత్త కీ టైప్ చేయండి",
++  "Send now": "ఇప్పుడు పంపండి",
++  "Send test": "పరీక్ష పంపండి",
++  "Send the daily summary automatically": "రోజువారీ సారాంశాన్ని స్వయంచాలకంగా పంపండి",
++  "Send to (mobile numbers)": "వీరికి పంపండి (మొబైల్ నంబర్లు)",
++  "Send today's summary now": "నేటి సారాంశాన్ని ఇప్పుడు పంపండి",
++  "Sent automatically every day at {time}.": "ప్రతిరోజూ {time} కి స్వయంచాలకంగా పంపబడుతుంది.",
++  "Sent to {n} numbers": "{n} నంబర్లకు పంపబడింది",
++  "The daily summary and alerts through your own WhatsApp Business or SMS account. Your API key is stored encrypted and never shown again.": "రోజువారీ సారాంశం, హెచ్చరికలు మీ సొంత WhatsApp Business లేదా SMS ఖాతా ద్వారా. మీ API కీ ఎన్‌క్రిప్ట్ చేసి నిల్వ చేయబడుతుంది, మళ్లీ ఎప్పుడూ చూపబడదు.",
++  "This server is not set up to keep API keys yet (MILLOS_SECRETS_KEY). Ask the platform team; until then keys cannot be saved.": "ఈ సర్వర్ ఇంకా API కీలు ఉంచడానికి సిద్ధంగా లేదు (MILLOS_SECRETS_KEY). ప్లాట్‌ఫామ్ బృందాన్ని అడగండి; అప్పటి వరకు కీలు సేవ్ కావు.",
++  "Today's summary, the same text as on the owner's report.": "నేటి సారాంశం, యజమాని నివేదికలోని అదే వచనం.",
++  "WhatsApp and SMS": "WhatsApp మరియు SMS",
++  "{n} of {total} failed: {error}": "{total} లో {n} విఫలం: {error}",
++  "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
++  "SMS (MSG91)": "SMS (MSG91)"
+ };
+ export default te;
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index ed71693..8e4a60c 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -1277,7 +1277,36 @@ export const MESSAGES = [
+   "Why remove it?",
+   "kept on {device} (another device)",
+   "on this device",
+-  "valid until {date}"
++  "valid until {date}",
++  "API key",
++  "Approved template name",
++  "Automatic sending is off.",
++  "DLT template ID",
++  "Daily summary at",
++  "MSG91 SMS: Indian bulk SMS needs a DLT-registered template; give its template ID.",
++  "Message",
++  "Messages sent",
++  "Messaging settings saved",
++  "Meta WhatsApp Cloud API: messages you start must use a template Meta has approved, with one variable {{1}} for the text.",
++  "Nothing sent yet.",
++  "Paste the key from your provider",
++  "Phone number ID",
++  "Provider",
++  "Saved key ending ••••{hint}; type a new key to replace it",
++  "Send now",
++  "Send test",
++  "Send the daily summary automatically",
++  "Send to (mobile numbers)",
++  "Send today's summary now",
++  "Sent automatically every day at {time}.",
++  "Sent to {n} numbers",
++  "The daily summary and alerts through your own WhatsApp Business or SMS account. Your API key is stored encrypted and never shown again.",
++  "This server is not set up to keep API keys yet (MILLOS_SECRETS_KEY). Ask the platform team; until then keys cannot be saved.",
++  "Today's summary, the same text as on the owner's report.",
++  "WhatsApp and SMS",
++  "{n} of {total} failed: {error}",
++  "WhatsApp (Meta Cloud API)",
++  "SMS (MSG91)"
+ ] as const;
+ 
+ export type MessageKey = (typeof MESSAGES)[number];
+diff --git a/frontend/src/lib/access.test.ts b/frontend/src/lib/access.test.ts
+index a31e805..67780e4 100644
+--- a/frontend/src/lib/access.test.ts
++++ b/frontend/src/lib/access.test.ts
+@@ -5,7 +5,7 @@ describe('access (mirrors the backend AccessPolicy)', () => {
+     expect(navFor(['WEIGHBRIDGE_OPERATOR'])).toEqual(['gate']);
+   });
+   it('owner sees every built module', () => {
+-    expect(navFor(['OWNER'])).toEqual(['dashboard', 'reports', 'gate', 'production', 'qc', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'stock', 'maintenance', 'energy', 'labour', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'items', 'plan', 'bank']);
++    expect(navFor(['OWNER'])).toEqual(['dashboard', 'reports', 'gate', 'production', 'qc', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'stock', 'maintenance', 'energy', 'labour', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'items', 'plan', 'bank', 'messaging']);
+   });
+   it('only the owner manages users and settings; purchase and accounts staff keep the party master', () => {
+     expect(navFor(['MILL_MANAGER'])).not.toContain('users');
+diff --git a/frontend/src/lib/access.ts b/frontend/src/lib/access.ts
+index 3d68cde..7c058e0 100644
+--- a/frontend/src/lib/access.ts
++++ b/frontend/src/lib/access.ts
+@@ -2,7 +2,7 @@
+ // The API remains the authority; this only decides what to show.
+ export type Module = 'GATE' | 'PURCHASE' | 'INVENTORY' | 'PRODUCTION' | 'QC' | 'SALES' | 'ACCOUNTS' | 'CMR' | 'MAINTENANCE' | 'ENERGY' | 'LABOUR' | 'REPORTS' | 'AUDIT' | 'SETTINGS' | 'PLATFORM';
+ export type Action = 'VIEW' | 'CREATE' | 'EDIT' | 'APPROVE' | 'CANCEL' | 'EXPORT';
+-export type Page = 'dashboard' | 'reports' | 'gate' | 'production' | 'qc' | 'purchase' | 'sales' | 'notes' | 'accounts' | 'gst' | 'stock' | 'maintenance' | 'energy' | 'labour' | 'cmr' | 'parties' | 'users' | 'settings' | 'weighbridges' | 'audit' | 'import' | 'branding' | 'mills' | 'items' | 'plan' | 'bank';
++export type Page = 'dashboard' | 'reports' | 'gate' | 'production' | 'qc' | 'purchase' | 'sales' | 'notes' | 'accounts' | 'gst' | 'stock' | 'maintenance' | 'energy' | 'labour' | 'cmr' | 'parties' | 'users' | 'settings' | 'weighbridges' | 'audit' | 'import' | 'branding' | 'mills' | 'items' | 'plan' | 'bank' | 'messaging';
+ 
+ const ALL: Action[] = ['VIEW', 'CREATE', 'EDIT', 'APPROVE', 'CANCEL', 'EXPORT'];
+ const READ: Action[] = ['VIEW', 'EXPORT'];
+@@ -31,7 +31,7 @@ export function can(roles: string[] | undefined, m: Module, a: Action): boolean
+ 
+ /** A page shows when the user may view any one of its modules. */
+ const PAGE_NEEDS: [Page, Module[]][] = [['dashboard', ['REPORTS']], ['reports', ['REPORTS']], ['gate', ['GATE']], ['production', ['PRODUCTION']], ['qc', ['QC']], ['purchase', ['PURCHASE']], ['sales', ['SALES']], ['notes', ['SALES']],
+-  ['accounts', ['ACCOUNTS']], ['gst', ['ACCOUNTS']], ['stock', ['INVENTORY']], ['maintenance', ['MAINTENANCE']], ['energy', ['ENERGY']], ['labour', ['LABOUR']], ['cmr', ['CMR']], ['parties', ['PURCHASE', 'ACCOUNTS', 'SETTINGS']], ['users', ['SETTINGS']], ['settings', ['SETTINGS']], ['weighbridges', ['SETTINGS']], ['audit', ['AUDIT']], ['import', []], ['branding', ['SETTINGS']], ['mills', ['PLATFORM']], ['items', ['INVENTORY']], ['plan', ['PRODUCTION']], ['bank', ['ACCOUNTS']]];
++  ['accounts', ['ACCOUNTS']], ['gst', ['ACCOUNTS']], ['stock', ['INVENTORY']], ['maintenance', ['MAINTENANCE']], ['energy', ['ENERGY']], ['labour', ['LABOUR']], ['cmr', ['CMR']], ['parties', ['PURCHASE', 'ACCOUNTS', 'SETTINGS']], ['users', ['SETTINGS']], ['settings', ['SETTINGS']], ['weighbridges', ['SETTINGS']], ['audit', ['AUDIT']], ['import', []], ['branding', ['SETTINGS']], ['mills', ['PLATFORM']], ['items', ['INVENTORY']], ['plan', ['PRODUCTION']], ['bank', ['ACCOUNTS']], ['messaging', ['SETTINGS']]];
+ 
+ /** Pages also open to those who do the work elsewhere: production staff report breakdowns (they see machines stop first). */
+ /** Spreadsheet imports and who may run each: whoever approves that kind of record. */
+diff --git a/frontend/src/pages/Messaging.tsx b/frontend/src/pages/Messaging.tsx
+new file mode 100644
+index 0000000..71de05e
+--- /dev/null
++++ b/frontend/src/pages/Messaging.tsx
+@@ -0,0 +1,71 @@
++import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
++import { useEffect, useState } from 'react';
++import { useAuth } from '../auth/auth';
++import { Card, Chip, Skeleton, useToast } from '../components/ui';
++import { useI18n } from '../i18n/i18n';
++import { can } from '../lib/access';
++import { PageHead, usePlant } from '../shell/Shell';
++
++interface Config { serverCanKeepKeys: boolean; provider?: string; enabled?: boolean; senderId?: string | null; template?: string; language?: string; recipients?: string[];
++  dailyAt?: string; keySet?: boolean; keyHint?: string | null; updatedBy?: string }
++interface Sent { to: string; status: 'SENT' | 'FAILED'; httpStatus: number | null; error: string | null }
++interface LogRow { kind: string; provider: string; recipient: string; status: string; http_status: number | null; provider_ref: string | null; error: string | null; text_sent: string; sent_by: string; sent_at: string }
++
++export function Messaging() {
++  const { api } = useAuth();
++  const { plantId, me } = usePlant();
++  const { t, ts } = useI18n();
++  const toast = useToast();
++  const qc = useQueryClient();
++  const owner = can(me.roles, 'SETTINGS', 'APPROVE');
++  const cfg = useQuery({ queryKey: ['messaging'], queryFn: () => api.get<Config>('/api/v1/messaging/config') });
++  const log = useQuery({ queryKey: ['messaging-log'], queryFn: () => api.get<LogRow[]>('/api/v1/messaging/log') });
++  const [f, setF] = useState({ provider: 'WHATSAPP_CLOUD', enabled: false, senderId: '', template: '', language: 'en', recipients: '', dailyAt: '20:00', apiKey: '' });
++  useEffect(() => { const c = cfg.data; if (c?.provider) setF({ provider: c.provider, enabled: !!c.enabled, senderId: c.senderId ?? '', template: c.template ?? '', language: c.language ?? 'en',
++    recipients: (c.recipients ?? []).map((r) => '+' + r).join(', '), dailyAt: c.dailyAt ?? '20:00', apiKey: '' }); }, [cfg.data]);
++  const report = (rs: Sent[]) => { const failed = rs.filter((r) => r.status === 'FAILED');
++    toast(failed.length ? t('{n} of {total} failed: {error}', { n: String(failed.length), total: String(rs.length), error: failed[0].error ?? String(failed[0].httpStatus) }) : t('Sent to {n} numbers', { n: String(rs.length) }), failed.length > 0);
++    qc.invalidateQueries({ queryKey: ['messaging-log'] }); };
++  const save = useMutation({
++    mutationFn: () => api.put<Config>('/api/v1/messaging/config', { ...f, apiKey: f.apiKey || null, recipients: f.recipients.split(/[,\n]/).map((x) => x.trim()).filter(Boolean) }),
++    onSuccess: (c) => { qc.setQueryData(['messaging'], c); setF((x) => ({ ...x, apiKey: '' })); toast(t('Messaging settings saved')); }, onError: (e: Error) => toast(ts(e.message), true),
++  });
++  const test = useMutation({ mutationFn: () => api.post<Sent[]>('/api/v1/messaging/test'), onSuccess: report, onError: (e: Error) => toast(ts(e.message), true) });
++  const daily = useMutation({ mutationFn: () => api.post<Sent[]>(`/api/v1/messaging/plants/${plantId}/daily`), onSuccess: report, onError: (e: Error) => toast(ts(e.message), true) });
++  if (!cfg.data) return <Skeleton />;
++  const c = cfg.data, wa = f.provider === 'WHATSAPP_CLOUD';
++  return (
++    <>
++      <PageHead eyebrow={t('Settings')} title={t('WhatsApp and SMS')} sub={t('The daily summary and alerts through your own WhatsApp Business or SMS account. Your API key is stored encrypted and never shown again.')} />
++      {!c.serverCanKeepKeys && <div className="notice bad">{t('This server is not set up to keep API keys yet (MILLOS_SECRETS_KEY). Ask the platform team; until then keys cannot be saved.')}</div>}
++      <div className="grid2">
++        <Card title={t('Provider')} sub={wa ? t('Meta WhatsApp Cloud API: messages you start must use a template Meta has approved, with one variable {{1}} for the text.') : t('MSG91 SMS: Indian bulk SMS needs a DLT-registered template; give its template ID.')}>
++          <form className="formgrid" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
++            <label className="f">{t('Provider')}<select value={f.provider} disabled={!owner} onChange={(e) => setF({ ...f, provider: e.target.value })}>
++              <option value="WHATSAPP_CLOUD">{t('WhatsApp (Meta Cloud API)')}</option><option value="MSG91">{t('SMS (MSG91)')}</option></select></label>
++            {wa && <label className="f">{t('Phone number ID')}<input value={f.senderId} disabled={!owner} onChange={(e) => setF({ ...f, senderId: e.target.value.trim() })} placeholder="1234567890123456" /></label>}
++            <label className="f">{wa ? t('Approved template name') : t('DLT template ID')}<input value={f.template} disabled={!owner} onChange={(e) => setF({ ...f, template: e.target.value })} placeholder={wa ? 'daily_summary' : '64f0a1b2c3d4'} /></label>
++            <label className="f">{t('Send to (mobile numbers)')}<input value={f.recipients} disabled={!owner} onChange={(e) => setF({ ...f, recipients: e.target.value })} placeholder="+91 98480 22338, +91 98765 01234" /></label>
++            <label className="f">{t('Daily summary at')}<input type="time" value={f.dailyAt} disabled={!owner} onChange={(e) => setF({ ...f, dailyAt: e.target.value })} /></label>
++            <label className="f">{t('API key')}<input type="password" autoComplete="off" value={f.apiKey} disabled={!owner} onChange={(e) => setF({ ...f, apiKey: e.target.value })}
++              placeholder={c.keySet ? t('Saved key ending ••••{hint}; type a new key to replace it', { hint: c.keyHint ?? '' }) : t('Paste the key from your provider')} /></label>
++            <label className="f" style={{ alignSelf: 'end' }}><span><input type="checkbox" style={{ width: 'auto', height: 'auto', marginRight: 6 }} checked={f.enabled} disabled={!owner} onChange={(e) => setF({ ...f, enabled: e.target.checked })} />{t('Send the daily summary automatically')}</span></label>
++            {owner && <div className="actions" style={{ alignSelf: 'end' }}><button className="btn primary" disabled={save.isPending}>{t('Save')}</button>
++              <button type="button" className="btn" disabled={!c.keySet || test.isPending} onClick={() => test.mutate()}>{t('Send test')}</button></div>}
++          </form>
++        </Card>
++        <Card title={t('Send now')} sub={t("Today's summary, the same text as on the owner's report.")}>
++          <button className="btn" disabled={!c.keySet || daily.isPending} onClick={() => daily.mutate()}>{t("Send today's summary now")}</button>
++          {c.keySet && <p className="muted" style={{ fontSize: 12 }}>{c.enabled ? t('Sent automatically every day at {time}.', { time: c.dailyAt ?? '' }) : t('Automatic sending is off.')}</p>}
++        </Card>
++      </div>
++      <Card className="mt" title={t('Messages sent')}>
++        {!log.data ? <Skeleton /> : log.data.length === 0 ? <p className="muted">{t('Nothing sent yet.')}</p> : (
++          <div className="tblwrap"><table className="tbl"><thead><tr><th>{t('When')}</th><th>{t('Kind')}</th><th>{t('To')}</th><th>{t('Status')}</th><th>{t('Message')}</th></tr></thead>
++            <tbody>{log.data.map((r, i) => <tr key={i}><td style={{ whiteSpace: 'nowrap' }}>{new Date(r.sent_at).toLocaleString('en-IN')}</td><td>{r.kind}</td><td>+{r.recipient}</td>
++              <td><Chip tone={r.status === 'SENT' ? 'ok' : 'bad'}>{r.status}</Chip>{r.error && <div className="bad" style={{ fontSize: 12 }}>{r.error.slice(0, 160)}</div>}</td>
++              <td className="muted" style={{ fontSize: 12 }}>{r.text_sent.slice(0, 120)}</td></tr>)}</tbody></table></div>)}
++      </Card>
++    </>
++  );
++}
+diff --git a/frontend/src/shell/Shell.tsx b/frontend/src/shell/Shell.tsx
+index db13f62..433756d 100644
+--- a/frontend/src/shell/Shell.tsx
++++ b/frontend/src/shell/Shell.tsx
+@@ -38,9 +38,10 @@ const NAV: Record<Page, { label: MessageKey; icon: IconName; section: MessageKey
+   items: { label: 'Items and grades', icon: 'stock', section: 'Settings' },
+   plan: { label: 'Production plan', icon: 'production', section: 'Operations' },
+   bank: { label: 'Bank stock statement', icon: 'bill', section: 'Commercial' },
++  messaging: { label: 'WhatsApp and SMS', icon: 'bell', section: 'Settings' },
+   mills: { label: 'Mills on MillOS', icon: 'grid', section: 'Platform' },
+ };
+-const ORDER: Page[] = ['dashboard', 'reports', 'gate', 'plan', 'production', 'qc', 'stock', 'maintenance', 'energy', 'labour', 'purchase', 'sales', 'notes', 'accounts', 'bank', 'gst', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'items', 'mills'];
++const ORDER: Page[] = ['dashboard', 'reports', 'gate', 'plan', 'production', 'qc', 'stock', 'maintenance', 'energy', 'labour', 'purchase', 'sales', 'notes', 'accounts', 'bank', 'gst', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'items', 'messaging', 'mills'];
+ 
+ const PlantCtx = createContext<{ plantId: string; me: Me }>({ plantId: '', me: {} as Me });
+ export const usePlant = () => useContext(PlantCtx);
+diff --git a/infra/terraform/messaging.tf b/infra/terraform/messaging.tf
+new file mode 100644
+index 0000000..dea20fa
+--- /dev/null
++++ b/infra/terraform/messaging.tf
+@@ -0,0 +1,32 @@
++# The server key that encrypts mills' WhatsApp/SMS API keys (AES-256-GCM in the app). Generated here, kept only in
++# Secret Manager, read by the API (saving keys) and the worker (scheduled sends). Rotating it makes stored keys
++# unreadable: mills then re-enter their API keys.
++resource "random_bytes" "secrets_key" {
++  length = 32
++}
++
++resource "google_secret_manager_secret" "secrets_key" {
++  secret_id = "millos-secrets-key"
++  replication {
++    user_managed {
++      replicas { location = var.region }
++    }
++  }
++}
++
++resource "google_secret_manager_secret_version" "secrets_key" {
++  secret      = google_secret_manager_secret.secrets_key.id
++  secret_data = random_bytes.secrets_key.base64
++}
++
++resource "google_secret_manager_secret_iam_member" "api_reads_secrets_key" {
++  secret_id = google_secret_manager_secret.secrets_key.id
++  role      = "roles/secretmanager.secretAccessor"
++  member    = "serviceAccount:${google_service_account.api.email}"
++}
++
++resource "google_secret_manager_secret_iam_member" "worker_reads_secrets_key" {
++  secret_id = google_secret_manager_secret.secrets_key.id
++  role      = "roles/secretmanager.secretAccessor"
++  member    = "serviceAccount:${google_service_account.worker.email}"
++}
+diff --git a/infra/terraform/run.tf b/infra/terraform/run.tf
+index 7f9db89..e9804c3 100644
+--- a/infra/terraform/run.tf
++++ b/infra/terraform/run.tf
+@@ -42,6 +42,15 @@ resource "google_cloud_run_v2_service" "api" {
+           value = env.value
+         }
+       }
++      env {
++        name = "MILLOS_SECRETS_KEY"
++        value_source {
++          secret_key_ref {
++            secret  = google_secret_manager_secret.secrets_key.secret_id
++            version = "latest"
++          }
++        }
++      }
+       startup_probe {
+         http_get { path = "/actuator/health/readiness" }
+         period_seconds    = 3
+@@ -81,12 +90,21 @@ resource "google_cloud_run_v2_service" "worker" {
+         startup_cpu_boost = true
+       }
+       dynamic "env" {
+-        for_each = merge(local.common_env, { DB_PLATFORM_USER = google_sql_user.worker.name, DB_APP_USER = google_sql_user.worker.name, OUTBOX_RELAY = "true", OPS_NIGHTLY = "true" })
++        for_each = merge(local.common_env, { DB_PLATFORM_USER = google_sql_user.worker.name, DB_APP_USER = google_sql_user.worker.name, OUTBOX_RELAY = "true", OPS_NIGHTLY = "true", MESSAGING_SCHEDULER = "true" })
+         content {
+           name  = env.key
+           value = env.value
+         }
+       }
++      env {
++        name = "MILLOS_SECRETS_KEY"
++        value_source {
++          secret_key_ref {
++            secret  = google_secret_manager_secret.secrets_key.secret_id
++            version = "latest"
++          }
++        }
++      }
+       env {
+         name = "DB_OWNER_PASSWORD"
+         value_source {
+-- 
+2.43.0
+

@@ -1,0 +1,73 @@
+From 8bdb84af9e6fcf4b4c55b6492dc93c6824fc74ef Mon Sep 17 00:00:00 2001
+From: MillOS build <millos-dev@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 12:25:30 +0000
+Subject: [PATCH] CI fixes: security chain takes the sign-in converter as a
+ bean; restore drill reports its failure as an annotation
+
+---
+ .../in/millos/app/security/SecurityConfig.java  |  5 +++--
+ backend/tools/restore-drill.sh                  | 17 +++++++++++++----
+ 2 files changed, 16 insertions(+), 6 deletions(-)
+
+diff --git a/backend/millos-app/src/main/java/in/millos/app/security/SecurityConfig.java b/backend/millos-app/src/main/java/in/millos/app/security/SecurityConfig.java
+index e4683cc..52ae5e8 100644
+--- a/backend/millos-app/src/main/java/in/millos/app/security/SecurityConfig.java
++++ b/backend/millos-app/src/main/java/in/millos/app/security/SecurityConfig.java
+@@ -22,7 +22,8 @@ public class SecurityConfig {
+   public static final String ROLES_CLAIM = "millos_roles";
+ 
+   @Bean
+-  SecurityFilterChain api(HttpSecurity http, @org.springframework.beans.factory.annotation.Qualifier("platformJdbc") org.springframework.jdbc.core.simple.JdbcClient platform) throws Exception {
++  SecurityFilterChain api(HttpSecurity http, @org.springframework.beans.factory.annotation.Qualifier("platformJdbc") org.springframework.jdbc.core.simple.JdbcClient platform,
++                         JwtAuthenticationConverter jwtConverter) throws Exception {
+     TenantResolutionFilter tenants = new TenantResolutionFilter();
+     http.csrf(c -> c.disable())
+         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+@@ -32,7 +33,7 @@ public class SecurityConfig {
+             .requestMatchers("/platform/**").hasRole("PLATFORM_ADMIN")
+             .requestMatchers("/actuator/prometheus").hasRole("PLATFORM_ADMIN") // metrics span all mills
+             .anyRequest().authenticated())
+-        .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwtConverter())))
++        .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwtConverter)))
+         .addFilterAfter(tenants, BearerTokenAuthenticationFilter.class)
+         .addFilterAfter(new in.millos.app.tenancy.TenantStatusFilter(platform), TenantResolutionFilter.class);
+     return http.build();
+diff --git a/backend/tools/restore-drill.sh b/backend/tools/restore-drill.sh
+index c3a701f..66f5f46 100755
+--- a/backend/tools/restore-drill.sh
++++ b/backend/tools/restore-drill.sh
+@@ -11,18 +11,27 @@ MODE="${1:?--from-db NAME or --dump FILE}"; SRC="${2:?name or file}"; PORT="${3:
+ HERE="$(cd "$(dirname "$0")" && pwd)"; MIG="$HERE/../millos-app/src/main/resources/db/migration"
+ P=(psql -h localhost -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -X)
+ DRILL=millos_restore_drill; WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
+-fail() { echo "RESTORE DRILL FAILED: $*"; exit 1; }
++fail() {
++  echo "RESTORE DRILL FAILED: $*"
++  # In GitHub Actions, also as an annotation: readable on the job page without signing in.
++  if [ -n "${GITHUB_ACTIONS:-}" ]; then
++    msg="$*"; [ -s "${WORK:-/nonexistent}/err.txt" ] && msg="$msg | $(tail -c 600 "$WORK/err.txt")"
++    echo "::error title=Restore drill::$(printf '%s' "$msg" | tr '\n' ' ' | cut -c1-900)"
++  fi
++  exit 1
++}
+ start=$(date +%s)
+ 
+ if [ "$MODE" = "--from-db" ]; then
+-  pg_dump -h localhost -p "$PORT" -U postgres -Fc -f "$WORK/source.dump" "$SRC" || fail "could not dump $SRC"
++  echo "  pg_dump $(pg_dump --version | awk '{print $NF}'), server $("${P[@]}" -d postgres -Atc 'show server_version')"
++  pg_dump -h localhost -p "$PORT" -U postgres -Fc -f "$WORK/source.dump" "$SRC" 2>"$WORK/err.txt" || fail "could not dump $SRC"
+   DUMP="$WORK/source.dump"; echo "  dumped $SRC ($(du -h "$DUMP" | cut -f1))"
+ else DUMP="$SRC"; [ -f "$DUMP" ] || fail "no such file $DUMP"; fi
+ 
+ "${P[@]}" -d postgres -c "drop database if exists $DRILL" -c "create database $DRILL" >/dev/null
+ case "$DUMP" in
+-  *.sql) "${P[@]}" -d "$DRILL" -f "$DUMP" >/dev/null || fail "restoring the SQL export failed" ;;
+-  *)     pg_restore -h localhost -p "$PORT" -U postgres -d "$DRILL" --no-owner --exit-on-error "$DUMP" || fail "pg_restore failed" ;;
++  *.sql) "${P[@]}" -d "$DRILL" -f "$DUMP" >/dev/null 2>"$WORK/err.txt" || fail "restoring the SQL export failed" ;;
++  *)     pg_restore -h localhost -p "$PORT" -U postgres -d "$DRILL" --no-owner --exit-on-error "$DUMP" 2>"$WORK/err.txt" || fail "pg_restore failed" ;;
+ esac
+ restored=$(date +%s); echo "  restored in $((restored - start)) s"
+ 
+-- 
+2.43.0
+

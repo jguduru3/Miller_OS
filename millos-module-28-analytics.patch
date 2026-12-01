@@ -1,0 +1,1044 @@
+From 7eca5e7ade09585f96f5e08f0690bc0baeb28d50 Mon Sep 17 00:00:00 2001
+From: MillOS build <millos-dev@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 12:02:28 +0000
+Subject: [PATCH] Analytics: weekly trends, arrivals forecast with ranges,
+ paddy cover, performance by shift and machine
+
+Trends (weekly, IST): arrivals, paddy cost, milled, head rice yield, dispatch value, rice price, kWh per tonne. Forecast
+(domain Forecast.holt): next 4 weeks of arrivals with an 80% range widening with distance; none under 8 weeks of history,
+with the reason; paddy cover from the last 14 days' milling, custody paddy excluded. Performance of closed milling lots by
+shift and by machine (lots, tonnes, yield, tonnes per hour). Analytics screen under Overview with SVG charts (no new
+library); mock mirrors the same forecast; 21 strings in ten languages.
+
+Tests: domain 166/166 (trend carried forward, ranges widen, never below zero, too little history, cover); service harness
+401/401 (exact shift and machine figures incl. a night lot crossing midnight; cover 5.8 days with custody excluded;
+counting custody stock caught); SQL contract 456/456; frontend unit 50/50; e2e 53 steps.
+---
+ README.md                                     |   9 ++
+ .../app/analytics/AnalyticsController.java    |  24 ++++
+ .../app/analytics/AnalyticsService.java       | 110 ++++++++++++++++++
+ .../in/millos/domain/analytics/Forecast.java  |  44 +++++++
+ .../millos/domain/analytics/ForecastTest.java |  42 +++++++
+ backend/tools/service-harness/run.sh          |   2 +-
+ .../scenarios/in/millos/app/Harness.java      |   1 +
+ .../app/analytics/AnalyticsScenario.java      |  59 ++++++++++
+ frontend/e2e/run.mjs                          |  10 ++
+ frontend/mock/analytics.mjs                   |  56 +++++++++
+ frontend/mock/server.mjs                      |   2 +
+ frontend/src/App.tsx                          |   2 +
+ frontend/src/i18n/locales/bn.ts               |  22 +++-
+ frontend/src/i18n/locales/gu.ts               |  22 +++-
+ frontend/src/i18n/locales/hi.ts               |  22 +++-
+ frontend/src/i18n/locales/kn.ts               |  22 +++-
+ frontend/src/i18n/locales/ml.ts               |  22 +++-
+ frontend/src/i18n/locales/mr.ts               |  22 +++-
+ frontend/src/i18n/locales/or.ts               |  22 +++-
+ frontend/src/i18n/locales/pa.ts               |  22 +++-
+ frontend/src/i18n/locales/ta.ts               |  22 +++-
+ frontend/src/i18n/locales/te.ts               |  22 +++-
+ frontend/src/i18n/messages.ts                 |  22 +++-
+ frontend/src/lib/access.test.ts               |   6 +-
+ frontend/src/lib/access.ts                    |   4 +-
+ frontend/src/pages/Analytics.tsx              |  86 ++++++++++++++
+ frontend/src/shell/Shell.tsx                  |   3 +-
+ 27 files changed, 684 insertions(+), 18 deletions(-)
+ create mode 100644 backend/millos-app/src/main/java/in/millos/app/analytics/AnalyticsController.java
+ create mode 100644 backend/millos-app/src/main/java/in/millos/app/analytics/AnalyticsService.java
+ create mode 100644 backend/millos-domain/src/main/java/in/millos/domain/analytics/Forecast.java
+ create mode 100644 backend/millos-domain/src/test/java/in/millos/domain/analytics/ForecastTest.java
+ create mode 100644 backend/tools/service-harness/scenarios/in/millos/app/analytics/AnalyticsScenario.java
+ create mode 100644 frontend/mock/analytics.mjs
+ create mode 100644 frontend/src/pages/Analytics.tsx
+
+diff --git a/README.md b/README.md
+index 1dedc49..9a7b1fc 100644
+--- a/README.md
++++ b/README.md
+@@ -357,6 +357,15 @@ the clear), shown only by its last four characters. Send test, send today's summ
+ failed with the provider's reason; the log cannot be changed. Rotating the server key makes stored keys unreadable: mills
+ re-enter them.
+ 
++## Analytics
++
++`/api/v1/analytics/plants/{id}/trends|forecast|performance`, from data the mill already records. Trends: weekly
++(Monday-Sunday, IST) arrivals, paddy cost per quintal, milled tonnes, head rice yield, dispatch value, rice selling price,
++energy per tonne. Forecast: next 4 weeks of paddy arrivals by Holt's linear smoothing with an 80% range widening with
++distance, none with under 8 weeks of history (it says why); paddy cover in days at the last 14 days' milling, custody paddy
++excluded. Performance: closed milling lots by shift (A 06-14, B 14-22, C 22-06 by opening time) and by machine: lots,
++tonnes, head rice yield, tonnes per hour.
++
+ ## Operations
+ 
+ **Upgrading a live system:** read [docs/release-modules-1-12.md](docs/release-modules-1-12.md) first. Before merging a
+diff --git a/backend/millos-app/src/main/java/in/millos/app/analytics/AnalyticsController.java b/backend/millos-app/src/main/java/in/millos/app/analytics/AnalyticsController.java
+new file mode 100644
+index 0000000..b76708b
+--- /dev/null
++++ b/backend/millos-app/src/main/java/in/millos/app/analytics/AnalyticsController.java
+@@ -0,0 +1,24 @@
++package in.millos.app.analytics;
++
++import java.time.LocalDate;
++import java.util.List;
++import java.util.Map;
++import java.util.UUID;
++import org.springframework.security.access.prepost.PreAuthorize;
++import org.springframework.web.bind.annotation.*;
++
++@RestController
++@RequestMapping("/api/v1/analytics/plants/{plantId}")
++public class AnalyticsController {
++  private final AnalyticsService a;
++  public AnalyticsController(AnalyticsService a) { this.a = a; }
++
++  @GetMapping("/trends") @PreAuthorize("@perm.can('REPORTS','VIEW')")
++  public List<Map<String, Object>> trends(@PathVariable UUID plantId, @RequestParam(defaultValue = "26") int weeks) { return a.trends(plantId, weeks); }
++
++  @GetMapping("/forecast") @PreAuthorize("@perm.can('REPORTS','VIEW')")
++  public Map<String, Object> forecast(@PathVariable UUID plantId) { return a.forecast(plantId); }
++
++  @GetMapping("/performance") @PreAuthorize("@perm.can('REPORTS','VIEW')")
++  public Map<String, Object> performance(@PathVariable UUID plantId, @RequestParam LocalDate from, @RequestParam LocalDate to) { return a.performance(plantId, from, to); }
++}
+diff --git a/backend/millos-app/src/main/java/in/millos/app/analytics/AnalyticsService.java b/backend/millos-app/src/main/java/in/millos/app/analytics/AnalyticsService.java
+new file mode 100644
+index 0000000..ebdde6e
+--- /dev/null
++++ b/backend/millos-app/src/main/java/in/millos/app/analytics/AnalyticsService.java
+@@ -0,0 +1,110 @@
++package in.millos.app.analytics;
++
++import in.millos.domain.analytics.Forecast;
++import java.math.BigDecimal;
++import java.sql.Date;
++import java.time.DayOfWeek;
++import java.time.LocalDate;
++import java.time.ZoneId;
++import java.time.temporal.TemporalAdjusters;
++import java.util.ArrayList;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.UUID;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++/**
++ * Analytics from what the mill already records: weekly trends (arrivals, milling, yield, prices, sales, energy), forecasts
++ * (paddy arrivals, stock cover) and performance by shift and machine. Weeks run Monday to Sunday, India time.
++ */
++@Service
++public class AnalyticsService {
++  static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
++  private final JdbcClient jdbc;
++  public AnalyticsService(JdbcClient jdbc) { this.jdbc = jdbc; }
++
++  LocalDate today() { return LocalDate.now(INDIA); }
++
++  @Transactional(readOnly = true)
++  public List<Map<String, Object>> trends(UUID plantId, int weeks) {
++    int w = Math.max(4, Math.min(104, weeks));
++    LocalDate thisMonday = today().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)), first = thisMonday.minusWeeks(w - 1);
++    return jdbc.sql("""
++        with wk as (select generate_series(?::date, ?::date, interval '7 days')::date as week),
++        bills as (select date_trunc('week', created_at at time zone 'Asia/Kolkata')::date as week, sum(payable_qtl) as qtl, sum(paddy_value) as value
++                  from purchase_bill where plant_id = ? and status <> 'CANCELLED' group by 1),
++        milled as (select date_trunc('week', l.opened_at at time zone 'Asia/Kolkata')::date as week, sum(o.kg) as kg
++                   from production_lot l join lot_output o on o.lot_id = l.id and o.fraction = 'INPUT' where l.plant_id = ? and l.kind = 'MILLING' group by 1),
++        yields as (select date_trunc('week', l.closed_at at time zone 'Asia/Kolkata')::date as week,
++                          sum(o.kg) filter (where o.fraction = 'HEAD_RICE') as head, sum(o.kg) filter (where o.fraction = 'INPUT') as input
++                   from production_lot l join lot_output o on o.lot_id = l.id where l.plant_id = ? and l.kind = 'MILLING' and l.status = 'CLOSED' group by 1),
++        sales as (select date_trunc('week', invoice_date)::date as week, sum(total) as value from dispatch where plant_id = ? group by 1),
++        rice as (select date_trunc('week', d.invoice_date)::date as week, sum(l.qty_mt * ol.rate_per_qtl) / nullif(sum(l.qty_mt), 0) as rate
++                 from dispatch d join dispatch_line l on l.dispatch_id = d.id join sales_order_line ol on ol.id = l.order_line_id
++                 where d.plant_id = ? and l.item like 'RICE%' group by 1),
++        power as (select date_trunc('week', reading_date)::date as week, sum(coalesce(grid_kwh, 0) + coalesce(solar_kwh, 0) + coalesce(dg_kwh, 0)) as kwh
++                  from energy_day where plant_id = ? group by 1)
++        select wk.week, round(coalesce(b.qtl, 0) / 10, 1) as arrivals_mt, round(b.value / nullif(b.qtl, 0), 0) as paddy_cost_per_qtl,
++               round(coalesce(m.kg, 0) / 1000, 1) as milled_mt, round(y.head * 100 / nullif(y.input, 0), 1) as head_yield_pct,
++               round(coalesce(s.value, 0), 0) as dispatch_value, round(r.rate, 0) as rice_price_per_qtl,
++               round(p.kwh / nullif(m.kg / 1000, 0), 1) as kwh_per_mt
++        from wk left join bills b on b.week = wk.week left join milled m on m.week = wk.week left join yields y on y.week = wk.week
++             left join sales s on s.week = wk.week left join rice r on r.week = wk.week left join power p on p.week = wk.week
++        order by wk.week""")
++        .params(Date.valueOf(first), Date.valueOf(thisMonday), plantId, plantId, plantId, plantId, plantId, plantId).query().listOfRows();
++  }
++
++  @Transactional(readOnly = true)
++  public Map<String, Object> forecast(UUID plantId) {
++    // Completed weeks only (this week is still filling up), back to the first week with any arrival.
++    List<Map<String, Object>> t = trends(plantId, 53);
++    List<Map<String, Object>> done = t.subList(0, t.size() - 1);
++    int start = 0;
++    while (start < done.size() && ((BigDecimal) done.get(start).get("arrivals_mt")).signum() == 0) start++;
++    List<Double> arrivals = new ArrayList<>();
++    for (Map<String, Object> w : done.subList(start, done.size())) arrivals.add(((BigDecimal) w.get("arrivals_mt")).doubleValue());
++    Forecast.Result f = Forecast.holt(arrivals, 4, 0.4, 0.2);
++    LocalDate nextMonday = today().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
++    List<Map<String, Object>> points = new ArrayList<>();
++    for (Forecast.Point p : f.points()) {
++      Map<String, Object> m = new LinkedHashMap<>();
++      m.put("week", nextMonday.plusWeeks(p.step() - 1).toString()); m.put("arrivals_mt", p.value()); m.put("low", p.low()); m.put("high", p.high());
++      points.add(m);
++    }
++    BigDecimal paddy = jdbc.sql("""
++        select coalesce(sum(qty_mt), 0) from stock_ledger where plant_id = ? and item like 'PADDY%'""").param(plantId).query(BigDecimal.class).single();
++    BigDecimal milled14 = jdbc.sql("""
++        select coalesce(sum(o.kg), 0) / 1000 from production_lot l join lot_output o on o.lot_id = l.id and o.fraction = 'INPUT'
++        where l.plant_id = ? and l.kind = 'MILLING' and l.opened_at >= now() - interval '14 days'""").param(plantId).query(BigDecimal.class).single();
++    double daily = milled14.doubleValue() / 14;
++    Map<String, Object> out = new LinkedHashMap<>();
++    out.put("arrivals", Map.of("enough", f.enough(), "weeksOfHistory", arrivals.size(), "trendPerWeek", f.trendPerStep(), "note", f.note() == null ? "" : f.note(), "points", points));
++    out.put("paddyStockMt", paddy);
++    out.put("dailyMilledMt", Math.round(daily * 10) / 10.0);
++    out.put("daysOfCover", Forecast.daysOfCover(paddy.doubleValue(), daily));
++    return out;
++  }
++
++  @Transactional(readOnly = true)
++  public Map<String, Object> performance(UUID plantId, LocalDate from, LocalDate to) {
++    if (from == null || to == null || from.isAfter(to)) throw new IllegalArgumentException("Choose a period: from on or before to");
++    String base = """
++        with lots as (select l.id, l.machine, extract(hour from l.opened_at at time zone 'Asia/Kolkata') as h,
++                             extract(epoch from (l.closed_at - l.opened_at)) / 3600 as hours,
++                             sum(o.kg) filter (where o.fraction = 'INPUT') as input, sum(o.kg) filter (where o.fraction = 'HEAD_RICE') as head
++                      from production_lot l join lot_output o on o.lot_id = l.id
++                      where l.plant_id = ? and l.kind = 'MILLING' and l.status = 'CLOSED' and (l.closed_at at time zone 'Asia/Kolkata')::date between ? and ?
++                      group by l.id)
++        select %s as name, count(*) as lots, round(sum(input) / 1000, 1) as input_mt, round(sum(head) * 100 / nullif(sum(input), 0), 1) as head_yield_pct,
++               round(sum(input) / 1000 / nullif(sum(hours), 0), 2) as mt_per_hour
++        from lots group by 1 order by 1""";
++    Object[] p = {plantId, Date.valueOf(from), Date.valueOf(to)};
++    Map<String, Object> out = new LinkedHashMap<>();
++    out.put("byShift", jdbc.sql(base.formatted("case when h >= 6 and h < 14 then 'A' when h >= 14 and h < 22 then 'B' else 'C' end")).params(p).query().listOfRows());
++    out.put("byMachine", jdbc.sql(base.formatted("coalesce(machine, 'Not recorded')")).params(p).query().listOfRows());
++    return out;
++  }
++}
+diff --git a/backend/millos-domain/src/main/java/in/millos/domain/analytics/Forecast.java b/backend/millos-domain/src/main/java/in/millos/domain/analytics/Forecast.java
+new file mode 100644
+index 0000000..f990e03
+--- /dev/null
++++ b/backend/millos-domain/src/main/java/in/millos/domain/analytics/Forecast.java
+@@ -0,0 +1,44 @@
++package in.millos.domain.analytics;
++
++import java.util.ArrayList;
++import java.util.List;
++
++/**
++ * Forecasts from a mill's own history, kept simple and explainable: Holt's linear exponential smoothing (a level and a
++ * trend, each updated as new weeks come in). Each forecast comes with an 80% range from the past one-step errors, widening
++ * with distance. With fewer than 8 weeks of history there is no forecast: guessing would mislead more than it helps.
++ */
++public final class Forecast {
++  private Forecast() {}
++  public static final int MIN_HISTORY = 8;
++
++  public record Point(int step, double value, double low, double high) {}
++  public record Result(boolean enough, List<Point> points, double level, double trendPerStep, String note) {}
++
++  public static Result holt(List<Double> series, int horizon, double alpha, double beta) {
++    if (series == null || series.size() < MIN_HISTORY)
++      return new Result(false, List.of(), 0, 0, "Not enough history: at least " + MIN_HISTORY + " weeks are needed for a forecast");
++    double level = series.get(0), trend = series.get(1) - series.get(0), sq = 0; int n = 0;
++    for (int i = 1; i < series.size(); i++) {
++      double predicted = level + trend, actual = series.get(i);
++      if (i >= 2) { sq += (actual - predicted) * (actual - predicted); n++; }
++      double last = level;
++      level = alpha * actual + (1 - alpha) * (level + trend);
++      trend = beta * (level - last) + (1 - beta) * trend;
++    }
++    double sigma = n > 0 ? Math.sqrt(sq / n) : 0;
++    List<Point> pts = new ArrayList<>();
++    for (int h = 1; h <= horizon; h++) {
++      double v = Math.max(0, level + h * trend), spread = 1.2816 * sigma * Math.sqrt(h);
++      pts.add(new Point(h, round(v), round(Math.max(0, v - spread)), round(v + spread)));
++    }
++    return new Result(true, pts, round(level), round(trend), null);
++  }
++
++  /** Days the stock lasts at the recent daily use; null when nothing is being used. */
++  public static Double daysOfCover(double stock, double dailyUse) {
++    return dailyUse <= 0 ? null : round(stock / dailyUse);
++  }
++
++  static double round(double v) { return Math.round(v * 10) / 10.0; }
++}
+diff --git a/backend/millos-domain/src/test/java/in/millos/domain/analytics/ForecastTest.java b/backend/millos-domain/src/test/java/in/millos/domain/analytics/ForecastTest.java
+new file mode 100644
+index 0000000..72a68c5
+--- /dev/null
++++ b/backend/millos-domain/src/test/java/in/millos/domain/analytics/ForecastTest.java
+@@ -0,0 +1,42 @@
++package in.millos.domain.analytics;
++
++import static org.junit.jupiter.api.Assertions.*;
++
++import java.util.List;
++import org.junit.jupiter.api.Test;
++
++class ForecastTest {
++  @Test
++  void steadyGrowthIsCarriedForwardWithANarrowRange() {
++    List<Double> weeks = List.of(100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0, 170.0, 180.0, 190.0);
++    Forecast.Result r = Forecast.holt(weeks, 4, 0.5, 0.3);
++    assertTrue(r.enough());
++    assertEquals(200.0, r.points().get(0).value(), 1.0);   // the next week continues the +10 a week
++    assertEquals(230.0, r.points().get(3).value(), 2.0);
++    assertEquals(r.points().get(0).low(), r.points().get(0).value(), 1.0);   // a perfect line: almost no spread
++  }
++
++  @Test
++  void noisyHistoryGivesAWiderRangeFurtherOut() {
++    List<Double> weeks = List.of(120.0, 60.0, 140.0, 80.0, 150.0, 70.0, 130.0, 90.0, 140.0, 75.0);
++    Forecast.Result r = Forecast.holt(weeks, 4, 0.5, 0.2);
++    Forecast.Point first = r.points().get(0), last = r.points().get(3);
++    assertTrue(first.high() - first.low() > 40, "a noisy history is uncertain");
++    assertTrue(last.high() - last.low() > first.high() - first.low(), "the range widens with distance");
++    assertTrue(first.low() >= 0, "arrivals are never forecast below zero");
++  }
++
++  @Test
++  void tooLittleHistoryGivesNoForecast() {
++    Forecast.Result r = Forecast.holt(List.of(10.0, 12.0, 11.0), 4, 0.5, 0.3);
++    assertFalse(r.enough());
++    assertTrue(r.points().isEmpty());
++    assertTrue(r.note().contains("at least 8 weeks"));
++  }
++
++  @Test
++  void stockCover() {
++    assertEquals(12.5, Forecast.daysOfCover(500, 40));
++    assertNull(Forecast.daysOfCover(500, 0));
++  }
++}
+diff --git a/backend/tools/service-harness/run.sh b/backend/tools/service-harness/run.sh
+index 7dd1cf1..6ee700c 100755
+--- a/backend/tools/service-harness/run.sh
++++ b/backend/tools/service-harness/run.sh
+@@ -15,5 +15,5 @@ APP="$ROOT/millos-app/src/main/java/in/millos/app"
+ rm -rf "$OUT/classes"; mkdir -p "$OUT/classes"
+ javac -nowarn -d "$OUT/classes" -cp "$JAR" $(find "$HERE/stubs" "$HERE/scenarios" "$ROOT/millos-domain/src/main/java" -name '*.java') \
+   "$APP/tenancy/TenantContext.java" "$APP/audit/AuditService.java" "$APP/audit/AuditViewService.java" "$APP/audit/AuditController.java" "$APP"/gate/*.java "$APP"/device/*.java "$APP"/production/*.java "$APP"/qc/*.java \
+-  "$APP"/stock/*.java "$APP"/sales/*.java "$APP"/accounts/*.java "$APP"/admin/*.java "$APP"/reports/*.java "$APP"/cmr/*.java "$APP"/maintenance/*.java "$APP"/energy/*.java "$APP"/labour/*.java "$APP"/gst/*.java "$APP"/importer/*.java "$APP"/branding/*.java "$APP"/items/*.java "$APP"/attachments/*.java "$APP"/messaging/*.java "$APP"/production/PlanService.java "$APP"/production/PlanController.java "$APP"/platform/PlatformService.java "$APP"/ops/EventSink.java "$APP"/ops/LogEventSink.java "$APP"/ops/OutboxRelay.java "$APP"/ops/NightlyOps.java "$APP"/ops/StartupGuard.java "$APP/security/UserDirectory.java" "$APP/web/ApiExceptionHandler.java" 2>&1 | grep -v '^Note' || true
++  "$APP"/stock/*.java "$APP"/sales/*.java "$APP"/accounts/*.java "$APP"/admin/*.java "$APP"/reports/*.java "$APP"/cmr/*.java "$APP"/maintenance/*.java "$APP"/energy/*.java "$APP"/labour/*.java "$APP"/gst/*.java "$APP"/importer/*.java "$APP"/branding/*.java "$APP"/items/*.java "$APP"/attachments/*.java "$APP"/messaging/*.java "$APP"/analytics/*.java "$APP"/production/PlanService.java "$APP"/production/PlanController.java "$APP"/platform/PlatformService.java "$APP"/ops/EventSink.java "$APP"/ops/LogEventSink.java "$APP"/ops/OutboxRelay.java "$APP"/ops/NightlyOps.java "$APP"/ops/StartupGuard.java "$APP/security/UserDirectory.java" "$APP/web/ApiExceptionHandler.java" 2>&1 | grep -v '^Note' || true
+ java -Dstdout.encoding=UTF-8 -cp "$OUT/classes:$JAR" in.millos.app.Harness "jdbc:postgresql://localhost:$PORT/millos_harness" "${MILLOS_ROLE_PASSWORD:-millos}" "${PGPASSWORD:-postgres}" "$@"
+diff --git a/backend/tools/service-harness/scenarios/in/millos/app/Harness.java b/backend/tools/service-harness/scenarios/in/millos/app/Harness.java
+index 5aa11d9..c9fa52f 100644
+--- a/backend/tools/service-harness/scenarios/in/millos/app/Harness.java
++++ b/backend/tools/service-harness/scenarios/in/millos/app/Harness.java
+@@ -105,6 +105,7 @@ public final class Harness {
+     if (only.isEmpty() || only.contains("grades")) scenario("grades", in.millos.app.production.GradeScenario::run);
+     if (only.isEmpty() || only.contains("attachments")) scenario("attachments", in.millos.app.attachments.AttachmentScenario::run);
+     if (only.isEmpty() || only.contains("messaging")) scenario("messaging", () -> { try { in.millos.app.messaging.MessagingScenario.run(); } catch (Exception e) { throw new RuntimeException(e); } });
++    if (only.isEmpty() || only.contains("analytics")) scenario("analytics", in.millos.app.analytics.AnalyticsScenario::run);
+     if (only.isEmpty() || only.contains("audit")) scenario("audit", in.millos.app.audit.AuditScenario::run);
+     System.out.println("\nService scenarios: " + (pass + fail) + "  passed: " + pass + "  failed: " + fail);
+     System.exit(fail == 0 ? 0 : 1);
+diff --git a/backend/tools/service-harness/scenarios/in/millos/app/analytics/AnalyticsScenario.java b/backend/tools/service-harness/scenarios/in/millos/app/analytics/AnalyticsScenario.java
+new file mode 100644
+index 0000000..c93430d
+--- /dev/null
++++ b/backend/tools/service-harness/scenarios/in/millos/app/analytics/AnalyticsScenario.java
+@@ -0,0 +1,59 @@
++package in.millos.app.analytics;
++
++import static in.millos.app.Harness.*;
++
++import java.math.BigDecimal;
++import java.time.LocalDate;
++import java.time.ZoneId;
++import java.util.List;
++import java.util.Map;
++import java.util.UUID;
++import org.springframework.jdbc.core.simple.JdbcClient;
++
++/** Trends, forecasts and performance by shift and machine (real AnalyticsService on a plant of its own). */
++public final class AnalyticsScenario {
++  static BigDecimal d(String s) { return new BigDecimal(s); }
++  static boolean eq(Object v, String s) { return v != null && ((BigDecimal) v).compareTo(d(s)) == 0; }
++
++  @SuppressWarnings("unchecked")
++  public static void run() {
++    System.out.println("\n## Analytics (real AnalyticsService)");
++    JdbcClient jdbc = new JdbcClient();
++    AnalyticsService a = new AnalyticsService(jdbc);
++    UUID plant = UUID.randomUUID();
++    owner("insert into plant(id, tenant_id, code, name) values ('" + plant + "', '" + tenant + "', 'AN', 'Analytics unit')");
++    owner("insert into stock_location(tenant_id, plant_id, code, kind, capacity_mt) values ('" + tenant + "','" + plant + "','Silo AN','SILO',500)");
++    owner("insert into stock_ledger(tenant_id, plant_id, location, item, movement, qty_mt, reference) values ('" + tenant + "','" + plant + "','Silo AN','PADDY-1121','OPENING',10,'t'), ('"
++        + tenant + "','" + plant + "','Silo AN','CUSTODY-PADDY-1121','OPENING',50,'t')");
++    LocalDate y = LocalDate.now(ZoneId.of("Asia/Kolkata")).minusDays(1);
++    // Shift A 07:00-11:00 on Line 1, shift B 15:00-19:00 on Line 2, shift C 23:00-03:00 (next day) on Line 1.
++    String[][] lots = {{"Line 1", y + "T07:00:00+05:30", y + "T11:00:00+05:30", "10000", "6000"}, {"Line 2", y + "T15:00:00+05:30", y + "T19:00:00+05:30", "8000", "4400"},
++        {"Line 1", y.minusDays(1) + "T23:00:00+05:30", y + "T03:00:00+05:30", "6000", "3480"}};
++    int n = 0;
++    for (String[] l : lots) {
++      UUID lot = UUID.randomUUID(); n++;
++      owner("insert into production_lot(id, tenant_id, plant_id, lot_no, kind, variety, machine, status, opened_at, opened_by) values ('" + lot + "','" + tenant + "','" + plant + "','AN-" + n + "-" + System.nanoTime() % 10000 + "','MILLING','1121','" + l[0] + "','OPEN','" + l[1] + "','p')");
++      owner("insert into lot_movement(tenant_id, lot_id, kind, kg, location, item, actor) values ('" + tenant + "','" + lot + "','INPUT'," + l[3] + ",'Silo AN','PADDY-1121','p')");
++      owner("insert into lot_movement(tenant_id, lot_id, kind, fraction, kg, actor) values ('" + tenant + "','" + lot + "','OUTPUT','HEAD_RICE'," + l[4] + ",'p')");
++      owner("update production_lot set status = 'CLOSED', closed_at = '" + l[2] + "', closed_by = 'p' where id = '" + lot + "'");
++    }
++    Map<String, Object> perf = tx(() -> a.performance(plant, y.minusDays(1), y));
++    List<Map<String, Object>> shifts = (List<Map<String, Object>>) perf.get("byShift"), machines = (List<Map<String, Object>>) perf.get("byMachine");
++    java.util.function.BiFunction<List<Map<String, Object>>, String, Map<String, Object>> row = (rs, k) -> rs.stream().filter(r -> k.equals(r.get("name"))).findFirst().orElseThrow();
++    ok("by shift: A 60.0% at 2.5 MT/h, B 55.0% at 2.0, C (the night lot) 58.0% at 1.5",
++        eq(row.apply(shifts, "A").get("head_yield_pct"), "60.0") && eq(row.apply(shifts, "A").get("mt_per_hour"), "2.50") && eq(row.apply(shifts, "B").get("head_yield_pct"), "55.0")
++        && eq(row.apply(shifts, "C").get("head_yield_pct"), "58.0") && eq(row.apply(shifts, "C").get("mt_per_hour"), "1.50"));
++    ok("by machine: Line 1 two lots, 16 MT at 59.3% and 2.0 MT/h; Line 2 one lot at 55.0%",
++        ((Number) row.apply(machines, "Line 1").get("lots")).intValue() == 2 && eq(row.apply(machines, "Line 1").get("input_mt"), "16.0")
++        && eq(row.apply(machines, "Line 1").get("head_yield_pct"), "59.3") && eq(row.apply(machines, "Line 1").get("mt_per_hour"), "2.00") && eq(row.apply(machines, "Line 2").get("head_yield_pct"), "55.0"));
++    Map<String, Object> f = tx(() -> a.forecast(plant));
++    ok("stock cover: 10 MT of the mill's paddy (custody paddy left out) at 24 MT milled in 14 days = 5.8 days",
++        eq(f.get("paddyStockMt"), "10") && Double.valueOf(1.7).equals(f.get("dailyMilledMt")) && Double.valueOf(5.8).equals(f.get("daysOfCover")));
++    Map<String, Object> arr = (Map<String, Object>) f.get("arrivals");
++    ok("no arrivals forecast without 8 weeks of history (it says why)", Boolean.FALSE.equals(arr.get("enough")) && arr.get("note").toString().contains("at least 8 weeks"));
++    List<Map<String, Object>> t = tx(() -> a.trends(plant, 12));
++    BigDecimal milled = t.stream().map(w -> (BigDecimal) w.get("milled_mt")).reduce(BigDecimal.ZERO, BigDecimal::add);
++    ok("weekly trends: 12 weeks, the milled tonnes add up to 24 MT", t.size() == 12 && milled.compareTo(d("24.0")) == 0);
++    refused("a period backwards is refused", IllegalArgumentException.class, "from on or before to", () -> a.performance(plant, y, y.minusDays(3)));
++  }
++}
+diff --git a/frontend/e2e/run.mjs b/frontend/e2e/run.mjs
+index e58a12b..c478251 100644
+--- a/frontend/e2e/run.mjs
++++ b/frontend/e2e/run.mjs
+@@ -868,6 +868,16 @@ try {
+   await page.screenshot({ path: `${OUT}/33-messaging.png`, fullPage: false });
+   step('WhatsApp: provider, template, two numbers and the API key saved; the key shown only as ••••5678 and nowhere in the page; test and daily summary sent and logged');
+ 
++  // Analytics: forecast (or why not yet), paddy cover, weekly trends, performance by shift and machine.
++  await page.goto(BASE + '/analytics');
++  await page.getByRole('heading', { name: 'Analytics' }).waitFor();
++  await page.getByText(/Week of \d{4}-\d{2}-\d{2}|Not enough history: at least 8 weeks/).first().waitFor();
++  await page.getByTestId('cover').getByText(/MT in stock, milling .* MT a day/).waitFor();
++  for (const k of ['arrivals_mt', 'milled_mt', 'head_yield_pct', 'paddy_cost_per_qtl', 'rice_price_per_qtl', 'kwh_per_mt']) await page.getByTestId(`trend-${k}`).waitFor();
++  await page.getByTestId('perf-Line 1').waitFor();
++  await page.screenshot({ path: `${OUT}/34-analytics.png`, fullPage: true });
++  step('analytics: arrivals forecast (or the reason there is none yet), paddy cover, six weekly trends, performance by shift and machine (Line 1)');
++
+ 
+   if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
+   console.log(`\nE2E passed. Screenshots in ${OUT}/`);
+diff --git a/frontend/mock/analytics.mjs b/frontend/mock/analytics.mjs
+new file mode 100644
+index 0000000..b0e2390
+--- /dev/null
++++ b/frontend/mock/analytics.mjs
+@@ -0,0 +1,56 @@
++// Analytics for the mock API (same contract and rules as AnalyticsService and the domain Forecast: Holt's linear
++// smoothing, an 80% range widening with distance, no forecast under 8 weeks; custody paddy not counted as stock).
++const IST = 5.5 * 3600e3, DAY = 864e5;
++const istDate = (iso) => new Date(Date.parse(iso) + IST).toISOString().slice(0, 10);
++const monday = (d) => { const t = new Date(d + 'T00:00:00Z'); const k = (t.getUTCDay() + 6) % 7; return new Date(t - k * DAY).toISOString().slice(0, 10); };
++const r1 = (v) => Math.round(v * 10) / 10;
++
++export function holt(series, horizon, alpha, beta) {
++  if (series.length < 8) return { enough: false, points: [], note: 'Not enough history: at least 8 weeks are needed for a forecast' };
++  let level = series[0], trend = series[1] - series[0], sq = 0, n = 0;
++  for (let i = 1; i < series.length; i++) { const p = level + trend, a = series[i]; if (i >= 2) { sq += (a - p) ** 2; n++; } const last = level;
++    level = alpha * a + (1 - alpha) * (level + trend); trend = beta * (level - last) + (1 - beta) * trend; }
++  const sigma = n ? Math.sqrt(sq / n) : 0;
++  return { enough: true, trend: r1(trend), points: Array.from({ length: horizon }, (_, i) => { const h = i + 1, v = Math.max(0, level + h * trend), s = 1.2816 * sigma * Math.sqrt(h);
++    return { step: h, value: r1(v), low: r1(Math.max(0, v - s)), high: r1(v + s) }; }), note: '' };
++}
++
++function trends(mill, weeks) {
++  const thisMon = monday(istDate(new Date().toISOString()));
++  const out = Array.from({ length: weeks }, (_, i) => ({ week: new Date(Date.parse(thisMon) - (weeks - 1 - i) * 7 * DAY).toISOString().slice(0, 10),
++    arrivals_mt: 0, paddy_cost_per_qtl: null, milled_mt: 0, head_yield_pct: null, dispatch_value: 0, rice_price_per_qtl: null, kwh_per_mt: null, _q: 0, _v: 0, _in: 0, _head: 0, _rq: 0, _rv: 0 }));
++  const at = (d) => out.find((w) => w.week === monday(d));
++  for (const b of mill.bills ?? []) { if (b.status === 'CANCELLED' || !(b.payableQtl > 0)) continue; const w = at(istDate(b.createdAt)); if (w) { w._q += b.payableQtl; w._v += b.paddyValue ?? 0; } }
++  for (const l of mill.lots?.values() ?? []) { if (l.kind !== 'MILLING') continue;
++    const w = at(istDate(l.openedAt)); if (w) w.milled_mt += (l.inputKg ?? 0) / 1000;
++    if (l.status === 'CLOSED' && l.closedAt) { const c = at(istDate(l.closedAt)); if (c) { c._in += l.inputKg ?? 0; c._head += l.outputsKg?.HEAD_RICE ?? 0; } } }
++  for (const d of mill.dispatches ?? []) { const w = at(d.invoiceDate); if (!w) continue; w.dispatch_value += d.total ?? 0;
++    for (const x of d.lines ?? []) if (String(x.item).startsWith('RICE')) { w._rq += x.qtyMt; w._rv += x.qtyMt * (x.ratePerQtl ?? 0); } }
++  return out.map(({ _q, _v, _in, _head, _rq, _rv, ...w }) => ({ ...w, arrivals_mt: r1(_q / 10), paddy_cost_per_qtl: _q ? Math.round(_v / _q) : null, milled_mt: r1(w.milled_mt),
++    head_yield_pct: _in ? r1((_head * 100) / _in) : null, dispatch_value: Math.round(w.dispatch_value), rice_price_per_qtl: _rq ? Math.round(_rv / _rq) : null }));
++}
++
++export function analyticsRoute({ p, m, url, mill }) {
++  const r = p.match(/^\/api\/v1\/analytics\/plants\/[^/]+\/(trends|forecast|performance)$/);
++  if (!r || m !== 'GET') return undefined;
++  if (r[1] === 'trends') return trends(mill, Math.max(4, Math.min(104, Number(url.searchParams.get('weeks') ?? 26))));
++  if (r[1] === 'forecast') {
++    const done = trends(mill, 53).slice(0, -1); let s = 0; while (s < done.length && done[s].arrivals_mt === 0) s++;
++    const series = done.slice(s).map((w) => w.arrivals_mt), f = holt(series, 4, 0.4, 0.2);
++    const next = new Date(Date.parse(monday(istDate(new Date().toISOString()))) + 7 * DAY);
++    const paddy = (mill.stock ?? []).filter((x) => String(x.item).startsWith('PADDY')).reduce((a, x) => a + x.qty_mt, 0);
++    const since = Date.now() - 14 * DAY, milled = [...(mill.lots?.values() ?? [])].filter((l) => l.kind === 'MILLING' && Date.parse(l.openedAt) >= since).reduce((a, l) => a + (l.inputKg ?? 0), 0) / 1000;
++    const daily = milled / 14;
++    return { arrivals: { enough: f.enough, weeksOfHistory: series.length, trendPerWeek: f.trend ?? 0, note: f.note,
++      points: f.points.map((x) => ({ week: new Date(+next + (x.step - 1) * 7 * DAY).toISOString().slice(0, 10), arrivals_mt: x.value, low: x.low, high: x.high })) },
++      paddyStockMt: r1(paddy), dailyMilledMt: r1(daily), daysOfCover: daily > 0 ? r1(paddy / daily) : null };
++  }
++  const from = url.searchParams.get('from'), to = url.searchParams.get('to');
++  const lots = [...(mill.lots?.values() ?? [])].filter((l) => l.kind === 'MILLING' && l.status === 'CLOSED' && l.closedAt && istDate(l.closedAt) >= from && istDate(l.closedAt) <= to);
++  const group = (key) => { const g = new Map(); for (const l of lots) { const k = key(l), e = g.get(k) ?? { name: k, lots: 0, _in: 0, _head: 0, _h: 0 };
++    e.lots++; e._in += l.inputKg ?? 0; e._head += l.outputsKg?.HEAD_RICE ?? 0; e._h += (Date.parse(l.closedAt) - Date.parse(l.openedAt)) / 3600e3; g.set(k, e); }
++    return [...g.values()].sort((a, b) => a.name.localeCompare(b.name)).map((e) => ({ name: e.name, lots: e.lots, input_mt: r1(e._in / 1000), head_yield_pct: e._in ? r1((e._head * 100) / e._in) : null,
++      mt_per_hour: e._h > 0 ? Math.round((e._in / 1000 / e._h) * 100) / 100 : null })); };
++  const hour = (iso) => new Date(Date.parse(iso) + IST).getUTCHours();
++  return { byShift: group((l) => { const h = hour(l.openedAt); return h >= 6 && h < 14 ? 'A' : h >= 14 && h < 22 ? 'B' : 'C'; }), byMachine: group((l) => l.machine || 'Not recorded') };
++}
+diff --git a/frontend/mock/server.mjs b/frontend/mock/server.mjs
+index 589bd5c..d34936a 100644
+--- a/frontend/mock/server.mjs
++++ b/frontend/mock/server.mjs
+@@ -24,6 +24,7 @@ import { planningRoute, seedPlanning } from './planning.mjs';
+ import { bankRoute } from './bank.mjs';
+ import { attachmentsRoute } from './attachments.mjs';
+ import { messagingRoute } from './messaging.mjs';
++import { analyticsRoute } from './analytics.mjs';
+ import { daily as dailySummary } from './reports.mjs';
+ 
+ const PORT = Number(process.env.MOCK_PORT ?? 8090);
+@@ -198,6 +199,7 @@ async function route(req, url, body) {
+   { const out = notesRoute({ p, m, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
+   { const out = auditRoute({ p, m, url, ctx, mill, need }); if (out !== undefined) return out; }
+   { const out = importRoute({ p, m, url, body, ctx, mill, need, Problem }); if (out !== undefined) return out; }
++  { const out = analyticsRoute({ p, m, url, mill }); if (out !== undefined) return out; }
+   { const out = messagingRoute({ p, m, body, ctx, mill, rule, need, dailyText: (x) => dailySummary(x, new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)).text }); if (out !== undefined) return out; }
+   { const out = attachmentsRoute({ p, m, url, body, ctx, mill, rule }); if (out !== undefined) return out; }
+   { const out = bankRoute({ p, m, url, ctx, mill, need }); if (out !== undefined) return out; }
+diff --git a/frontend/src/App.tsx b/frontend/src/App.tsx
+index 8d0dc35..0ca7379 100644
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -29,6 +29,7 @@ import { Items } from './pages/Items';
+ import { Plan } from './pages/Plan';
+ import { Bank } from './pages/Bank';
+ import { Messaging } from './pages/Messaging';
++import { Analytics } from './pages/Analytics';
+ import { Stock } from './pages/Stock';
+ import { Weighbridges } from './pages/Weighbridges';
+ import { Shell } from './shell/Shell';
+@@ -57,6 +58,7 @@ export function App() {
+       <Routes>
+         {pages.includes('dashboard') && <Route path="/dashboard" element={<Dashboard />} />}
+         {pages.includes('items') && <Route path="/items" element={<Items />} />}
++        {pages.includes('analytics') && <Route path="/analytics" element={<Analytics />} />}
+         {pages.includes('messaging') && <Route path="/messaging" element={<Messaging />} />}
+         {pages.includes('bank') && <Route path="/bank" element={<Bank />} />}
+         {pages.includes('plan') && <Route path="/plan" element={<Plan />} />}
+diff --git a/frontend/src/i18n/locales/bn.ts b/frontend/src/i18n/locales/bn.ts
+index e4a59d1..a0396dc 100644
+--- a/frontend/src/i18n/locales/bn.ts
++++ b/frontend/src/i18n/locales/bn.ts
+@@ -1306,6 +1306,26 @@ const bn: Table = {
+   "WhatsApp and SMS": "WhatsApp ও SMS",
+   "{n} of {total} failed: {error}": "{total}-এর মধ্যে {n} ব্যর্থ: {error}",
+   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
+-  "SMS (MSG91)": "SMS (MSG91)"
++  "SMS (MSG91)": "SMS (MSG91)",
++  "4-week average {v}": "4 সপ্তাহের গড় {v}",
++  "Analytics": "বিশ্লেষণ",
++  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "বন্ধ মিলিং লট: লট খোলার সময় অনুযায়ী শিফট (A 06–14, B 14–22, C 22–06); লটে নথিভুক্ত যন্ত্র।",
++  "Energy per tonne": "টন প্রতি শক্তি",
++  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "আপনার নিজের সাপ্তাহিক আমদানি থেকে পূর্বাভাস, 80% পরিসরসহ; ড্যাশ রেখা পূর্বাভাস।",
++  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "গত 14 দিনের মিলিং হারে মজুত ধান কত দিন চলবে। হেফাজতের (CMR) ধান গোনা হয় না।",
++  "Lots": "লট",
++  "MT per hour": "ঘণ্টায় MT",
++  "Paddy arrivals": "ধানের আমদানি",
++  "Paddy arrivals: next 4 weeks": "ধানের আমদানি: পরের 4 সপ্তাহ",
++  "Paddy cover": "ধানের মজুত কত দিন",
++  "Performance": "কার্যকারিতা",
++  "Rice selling price": "চালের বিক্রয় মূল্য",
++  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "গত 26 সপ্তাহ; সংখ্যাটি সর্বশেষ সপ্তাহ, তার আগের 4 সপ্তাহের তুলনায়।",
++  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "মিল যা আগে থেকেই নথিভুক্ত করে তা থেকে প্রবণতা, পূর্বাভাস ও কার্যকারিতা। সপ্তাহ সোমবার থেকে রবিবার।",
++  "Week of {date}": "{date}-এর সপ্তাহ",
++  "Weekly trends": "সাপ্তাহিক প্রবণতা",
++  "{n} days": "{n} দিন",
++  "Weeks of history: {n}": "ইতিহাসের সপ্তাহ: {n}",
++  "{stock} MT in stock, milling {rate} MT a day": "মজুতে {stock} MT, দিনে {rate} MT ভাঙানো"
+ };
+ export default bn;
+diff --git a/frontend/src/i18n/locales/gu.ts b/frontend/src/i18n/locales/gu.ts
+index aa4f5fd..ffb3305 100644
+--- a/frontend/src/i18n/locales/gu.ts
++++ b/frontend/src/i18n/locales/gu.ts
+@@ -1306,6 +1306,26 @@ const gu: Table = {
+   "WhatsApp and SMS": "WhatsApp અને SMS",
+   "{n} of {total} failed: {error}": "{total} માંથી {n} નિષ્ફળ: {error}",
+   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
+-  "SMS (MSG91)": "SMS (MSG91)"
++  "SMS (MSG91)": "SMS (MSG91)",
++  "4-week average {v}": "4 અઠવાડિયાની સરેરાશ {v}",
++  "Analytics": "વિશ્લેષણ",
++  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "બંધ મિલિંગ લૉટ: લૉટ ખૂલ્યાના સમય મુજબ શિફ્ટ (A 06–14, B 14–22, C 22–06); લૉટ પર નોંધાયેલ મશીન.",
++  "Energy per tonne": "ટન દીઠ ઊર્જા",
++  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "તમારી પોતાની સાપ્તાહિક આવક પરથી અનુમાન, 80% શ્રેણી સાથે; તૂટક રેખા અનુમાન છે.",
++  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "છેલ્લા 14 દિવસના મિલિંગ દરે સ્ટોકનું ડાંગર કેટલા દિવસ ચાલશે. કસ્ટડી (CMR) ડાંગર ગણાતું નથી.",
++  "Lots": "લૉટ",
++  "MT per hour": "કલાક દીઠ MT",
++  "Paddy arrivals": "ડાંગરની આવક",
++  "Paddy arrivals: next 4 weeks": "ડાંગરની આવક: આગામી 4 અઠવાડિયા",
++  "Paddy cover": "ડાંગર કેટલા દિવસ",
++  "Performance": "કામગીરી",
++  "Rice selling price": "ચોખાની વેચાણ કિંમત",
++  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "છેલ્લા 26 અઠવાડિયા; આંકડો તાજેતરનું અઠવાડિયું, તે પહેલાંના 4 અઠવાડિયા સામે.",
++  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "મિલ પહેલેથી નોંધે છે તેમાંથી વલણો, અનુમાન અને કામગીરી. અઠવાડિયું સોમવારથી રવિવાર.",
++  "Week of {date}": "{date} નું અઠવાડિયું",
++  "Weekly trends": "સાપ્તાહિક વલણો",
++  "{n} days": "{n} દિવસ",
++  "Weeks of history: {n}": "ઇતિહાસના અઠવાડિયા: {n}",
++  "{stock} MT in stock, milling {rate} MT a day": "સ્ટોકમાં {stock} MT, દરરોજ {rate} MT મિલિંગ"
+ };
+ export default gu;
+diff --git a/frontend/src/i18n/locales/hi.ts b/frontend/src/i18n/locales/hi.ts
+index 4d006ff..5229774 100644
+--- a/frontend/src/i18n/locales/hi.ts
++++ b/frontend/src/i18n/locales/hi.ts
+@@ -1306,6 +1306,26 @@ const hi: Table = {
+   "WhatsApp and SMS": "WhatsApp और SMS",
+   "{n} of {total} failed: {error}": "{total} में से {n} विफल: {error}",
+   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
+-  "SMS (MSG91)": "SMS (MSG91)"
++  "SMS (MSG91)": "SMS (MSG91)",
++  "4-week average {v}": "4 सप्ताह का औसत {v}",
++  "Analytics": "विश्लेषण",
++  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "बंद मिलिंग लॉट: शिफ्ट लॉट खुलने के समय से (A 06–14, B 14–22, C 22–06); मशीन जैसा लॉट पर दर्ज है।",
++  "Energy per tonne": "प्रति टन ऊर्जा",
++  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "आपकी अपनी साप्ताहिक आवक से अनुमान, 80% दायरे के साथ; टूटी रेखा अनुमान है।",
++  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "पिछले 14 दिनों की मिलिंग पर स्टॉक का धान कितने दिन चलेगा। अभिरक्षा (CMR) धान नहीं गिना जाता।",
++  "Lots": "लॉट",
++  "MT per hour": "MT प्रति घंटा",
++  "Paddy arrivals": "धान की आवक",
++  "Paddy arrivals: next 4 weeks": "धान की आवक: अगले 4 सप्ताह",
++  "Paddy cover": "धान का भंडार कितने दिन",
++  "Performance": "प्रदर्शन",
++  "Rice selling price": "चावल बिक्री मूल्य",
++  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "पिछले 26 सप्ताह; आँकड़ा नवीनतम सप्ताह बनाम उससे पहले के 4 सप्ताह।",
++  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "मिल जो पहले से दर्ज करती है उससे रुझान, अनुमान और प्रदर्शन। सप्ताह सोमवार से रविवार।",
++  "Week of {date}": "{date} का सप्ताह",
++  "Weekly trends": "साप्ताहिक रुझान",
++  "{n} days": "{n} दिन",
++  "Weeks of history: {n}": "इतिहास के सप्ताह: {n}",
++  "{stock} MT in stock, milling {rate} MT a day": "स्टॉक में {stock} MT, रोज़ {rate} MT मिलिंग"
+ };
+ export default hi;
+diff --git a/frontend/src/i18n/locales/kn.ts b/frontend/src/i18n/locales/kn.ts
+index 77fae1b..95bc17b 100644
+--- a/frontend/src/i18n/locales/kn.ts
++++ b/frontend/src/i18n/locales/kn.ts
+@@ -1306,6 +1306,26 @@ const kn: Table = {
+   "WhatsApp and SMS": "WhatsApp ಮತ್ತು SMS",
+   "{n} of {total} failed: {error}": "{total} ರಲ್ಲಿ {n} ವಿಫಲ: {error}",
+   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
+-  "SMS (MSG91)": "SMS (MSG91)"
++  "SMS (MSG91)": "SMS (MSG91)",
++  "4-week average {v}": "4 ವಾರಗಳ ಸರಾಸರಿ {v}",
++  "Analytics": "ವಿಶ್ಲೇಷಣೆ",
++  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "ಮುಚ್ಚಿದ ಮಿಲ್ಲಿಂಗ್ ಲಾಟ್‌ಗಳು: ಲಾಟ್ ತೆರೆದ ಸಮಯದ ಪ್ರಕಾರ ಪಾಳಿ (A 06–14, B 14–22, C 22–06); ಲಾಟ್‌ನಲ್ಲಿ ದಾಖಲಾದ ಯಂತ್ರ.",
++  "Energy per tonne": "ಟನ್‌ಗೆ ಶಕ್ತಿ",
++  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "ನಿಮ್ಮದೇ ವಾರದ ಆಗಮನದಿಂದ ಮುನ್ಸೂಚನೆ, 80% ವ್ಯಾಪ್ತಿಯೊಂದಿಗೆ; ಚುಕ್ಕೆ ರೇಖೆ ಮುನ್ಸೂಚನೆ.",
++  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "ಕಳೆದ 14 ದಿನಗಳ ಮಿಲ್ಲಿಂಗ್ ದರದಲ್ಲಿ ದಾಸ್ತಾನು ಭತ್ತ ಎಷ್ಟು ದಿನ ಸಾಕು. ಕಸ್ಟಡಿ (CMR) ಭತ್ತ ಎಣಿಸುವುದಿಲ್ಲ.",
++  "Lots": "ಲಾಟ್‌ಗಳು",
++  "MT per hour": "ಗಂಟೆಗೆ MT",
++  "Paddy arrivals": "ಭತ್ತದ ಆಗಮನ",
++  "Paddy arrivals: next 4 weeks": "ಭತ್ತದ ಆಗಮನ: ಮುಂದಿನ 4 ವಾರಗಳು",
++  "Paddy cover": "ಭತ್ತದ ದಾಸ್ತಾನು ಎಷ್ಟು ದಿನ",
++  "Performance": "ಕಾರ್ಯಕ್ಷಮತೆ",
++  "Rice selling price": "ಅಕ್ಕಿ ಮಾರಾಟ ಬೆಲೆ",
++  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "ಕಳೆದ 26 ವಾರಗಳು; ಅಂಕಿ ಇತ್ತೀಚಿನ ವಾರ, ಅದರ ಹಿಂದಿನ 4 ವಾರಗಳಿಗೆ ಹೋಲಿಸಿ.",
++  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "ಮಿಲ್ ಈಗಾಗಲೇ ದಾಖಲಿಸುವುದರಿಂದ ಪ್ರವೃತ್ತಿಗಳು, ಮುನ್ಸೂಚನೆಗಳು, ಕಾರ್ಯಕ್ಷಮತೆ. ವಾರ ಸೋಮವಾರದಿಂದ ಭಾನುವಾರ.",
++  "Week of {date}": "{date} ವಾರ",
++  "Weekly trends": "ವಾರದ ಪ್ರವೃತ್ತಿಗಳು",
++  "{n} days": "{n} ದಿನಗಳು",
++  "Weeks of history: {n}": "ಇತಿಹಾಸದ ವಾರಗಳು: {n}",
++  "{stock} MT in stock, milling {rate} MT a day": "ದಾಸ್ತಾನಿನಲ್ಲಿ {stock} MT, ದಿನಕ್ಕೆ {rate} MT ಮಿಲ್ಲಿಂಗ್"
+ };
+ export default kn;
+diff --git a/frontend/src/i18n/locales/ml.ts b/frontend/src/i18n/locales/ml.ts
+index 59d2bd0..d06508a 100644
+--- a/frontend/src/i18n/locales/ml.ts
++++ b/frontend/src/i18n/locales/ml.ts
+@@ -1306,6 +1306,26 @@ const ml: Table = {
+   "WhatsApp and SMS": "WhatsApp, SMS",
+   "{n} of {total} failed: {error}": "{total}-ൽ {n} പരാജയപ്പെട്ടു: {error}",
+   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
+-  "SMS (MSG91)": "SMS (MSG91)"
++  "SMS (MSG91)": "SMS (MSG91)",
++  "4-week average {v}": "4 ആഴ്ചത്തെ ശരാശരി {v}",
++  "Analytics": "വിശകലനം",
++  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "അടച്ച മില്ലിംഗ് ലോട്ടുകൾ: ലോട്ട് തുറന്ന സമയം അനുസരിച്ച് ഷിഫ്റ്റ് (A 06–14, B 14–22, C 22–06); ലോട്ടിൽ രേഖപ്പെടുത്തിയ യന്ത്രം.",
++  "Energy per tonne": "ടണ്ണിന് ഊർജം",
++  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "നിങ്ങളുടെ സ്വന്തം പ്രതിവാര വരവിൽ നിന്നുള്ള പ്രവചനം, 80% പരിധിയോടെ; കുത്തുവര പ്രവചനമാണ്.",
++  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "കഴിഞ്ഞ 14 ദിവസത്തെ മില്ലിംഗ് നിരക്കിൽ സ്റ്റോക്കിലെ നെല്ല് എത്ര ദിവസം തികയും. കസ്റ്റഡി (CMR) നെല്ല് കണക്കാക്കില്ല.",
++  "Lots": "ലോട്ടുകൾ",
++  "MT per hour": "മണിക്കൂറിൽ MT",
++  "Paddy arrivals": "നെല്ലിന്റെ വരവ്",
++  "Paddy arrivals: next 4 weeks": "നെല്ലിന്റെ വരവ്: അടുത്ത 4 ആഴ്ച",
++  "Paddy cover": "നെല്ല് എത്ര ദിവസം",
++  "Performance": "പ്രകടനം",
++  "Rice selling price": "അരി വിൽപ്പന വില",
++  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "കഴിഞ്ഞ 26 ആഴ്ച; സംഖ്യ ഏറ്റവും പുതിയ ആഴ്ച, അതിനു മുമ്പുള്ള 4 ആഴ്ചയുമായി താരതമ്യം.",
++  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "മിൽ ഇതിനകം രേഖപ്പെടുത്തുന്നതിൽ നിന്ന് പ്രവണതകൾ, പ്രവചനങ്ങൾ, പ്രകടനം. ആഴ്ച തിങ്കൾ മുതൽ ഞായർ വരെ.",
++  "Week of {date}": "{date} ആഴ്ച",
++  "Weekly trends": "പ്രതിവാര പ്രവണതകൾ",
++  "{n} days": "{n} ദിവസം",
++  "Weeks of history: {n}": "ചരിത്ര ആഴ്ചകൾ: {n}",
++  "{stock} MT in stock, milling {rate} MT a day": "സ്റ്റോക്കിൽ {stock} MT, ദിവസം {rate} MT മില്ലിംഗ്"
+ };
+ export default ml;
+diff --git a/frontend/src/i18n/locales/mr.ts b/frontend/src/i18n/locales/mr.ts
+index 333177f..6d326ad 100644
+--- a/frontend/src/i18n/locales/mr.ts
++++ b/frontend/src/i18n/locales/mr.ts
+@@ -1306,6 +1306,26 @@ const mr: Table = {
+   "WhatsApp and SMS": "WhatsApp आणि SMS",
+   "{n} of {total} failed: {error}": "{total} पैकी {n} अयशस्वी: {error}",
+   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
+-  "SMS (MSG91)": "SMS (MSG91)"
++  "SMS (MSG91)": "SMS (MSG91)",
++  "4-week average {v}": "4 आठवड्यांची सरासरी {v}",
++  "Analytics": "विश्लेषण",
++  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "बंद भरडाई लॉट: लॉट उघडल्याच्या वेळेनुसार पाळी (A 06–14, B 14–22, C 22–06); लॉटवर नोंदलेले यंत्र.",
++  "Energy per tonne": "प्रति टन ऊर्जा",
++  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "तुमच्या स्वतःच्या साप्ताहिक आवकेवरून अंदाज, 80% मर्यादेसह; तुटक रेषा अंदाज आहे.",
++  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "मागील 14 दिवसांच्या भरडाईनुसार साठ्यातील भात किती दिवस पुरेल. ताब्यातील (CMR) भात मोजला जात नाही.",
++  "Lots": "लॉट",
++  "MT per hour": "MT प्रति तास",
++  "Paddy arrivals": "भाताची आवक",
++  "Paddy arrivals: next 4 weeks": "भाताची आवक: पुढील 4 आठवडे",
++  "Paddy cover": "भात किती दिवस पुरेल",
++  "Performance": "कामगिरी",
++  "Rice selling price": "तांदूळ विक्री किंमत",
++  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "मागील 26 आठवडे; आकडा नवीनतम आठवडा, त्याआधीच्या 4 आठवड्यांच्या तुलनेत.",
++  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "मिल आधीच नोंदवते त्यावरून कल, अंदाज आणि कामगिरी. आठवडा सोमवार ते रविवार.",
++  "Week of {date}": "{date} चा आठवडा",
++  "Weekly trends": "साप्ताहिक कल",
++  "{n} days": "{n} दिवस",
++  "Weeks of history: {n}": "इतिहासाचे आठवडे: {n}",
++  "{stock} MT in stock, milling {rate} MT a day": "साठ्यात {stock} MT, दररोज {rate} MT भरडाई"
+ };
+ export default mr;
+diff --git a/frontend/src/i18n/locales/or.ts b/frontend/src/i18n/locales/or.ts
+index 195755f..9681058 100644
+--- a/frontend/src/i18n/locales/or.ts
++++ b/frontend/src/i18n/locales/or.ts
+@@ -1306,6 +1306,26 @@ const or: Table = {
+   "WhatsApp and SMS": "WhatsApp ଓ SMS",
+   "{n} of {total} failed: {error}": "{total} ରୁ {n} ବିଫଳ: {error}",
+   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
+-  "SMS (MSG91)": "SMS (MSG91)"
++  "SMS (MSG91)": "SMS (MSG91)",
++  "4-week average {v}": "4 ସପ୍ତାହର ହାରାହାରି {v}",
++  "Analytics": "ବିଶ୍ଳେଷଣ",
++  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "ବନ୍ଦ ମିଲିଂ ଲଟ: ଲଟ ଖୋଲିବା ସମୟ ଅନୁଯାୟୀ ପାଳି (A 06–14, B 14–22, C 22–06); ଲଟରେ ଲେଖାଥିବା ଯନ୍ତ୍ର।",
++  "Energy per tonne": "ଟନ ପିଛା ଶକ୍ତି",
++  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "ଆପଣଙ୍କ ନିଜ ସାପ୍ତାହିକ ଆମଦାନୀରୁ ପୂର୍ବାନୁମାନ, 80% ପରିସର ସହ; ଡ୍ୟାସ ରେଖା ପୂର୍ବାନୁମାନ।",
++  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "ଗତ 14 ଦିନର ମିଲିଂ ହାରରେ ଷ୍ଟକର ଧାନ କେତେ ଦିନ ଚାଲିବ। ହେପାଜତ (CMR) ଧାନ ଗଣାଯାଏ ନାହିଁ।",
++  "Lots": "ଲଟ",
++  "MT per hour": "ଘଣ୍ଟା ପିଛା MT",
++  "Paddy arrivals": "ଧାନ ଆମଦାନୀ",
++  "Paddy arrivals: next 4 weeks": "ଧାନ ଆମଦାନୀ: ପରବର୍ତ୍ତୀ 4 ସପ୍ତାହ",
++  "Paddy cover": "ଧାନ କେତେ ଦିନ",
++  "Performance": "କାର୍ଯ୍ୟଦକ୍ଷତା",
++  "Rice selling price": "ଚାଉଳ ବିକ୍ରି ମୂଲ୍ୟ",
++  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "ଗତ 26 ସପ୍ତାହ; ସଂଖ୍ୟାଟି ସର୍ବଶେଷ ସପ୍ତାହ, ତା' ପୂର୍ବର 4 ସପ୍ତାହ ତୁଳନାରେ।",
++  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "ମିଲ ପୂର୍ବରୁ ଲେଖୁଥିବା ତଥ୍ୟରୁ ଧାରା, ପୂର୍ବାନୁମାନ ଓ କାର୍ଯ୍ୟଦକ୍ଷତା। ସପ୍ତାହ ସୋମବାରରୁ ରବିବାର।",
++  "Week of {date}": "{date} ସପ୍ତାହ",
++  "Weekly trends": "ସାପ୍ତାହିକ ଧାରା",
++  "{n} days": "{n} ଦିନ",
++  "Weeks of history: {n}": "ଇତିହାସ ସପ୍ତାହ: {n}",
++  "{stock} MT in stock, milling {rate} MT a day": "ଷ୍ଟକରେ {stock} MT, ଦିନକୁ {rate} MT ମିଲିଂ"
+ };
+ export default or;
+diff --git a/frontend/src/i18n/locales/pa.ts b/frontend/src/i18n/locales/pa.ts
+index 92acb88..de26b23 100644
+--- a/frontend/src/i18n/locales/pa.ts
++++ b/frontend/src/i18n/locales/pa.ts
+@@ -1306,6 +1306,26 @@ const pa: Table = {
+   "WhatsApp and SMS": "WhatsApp ਅਤੇ SMS",
+   "{n} of {total} failed: {error}": "{total} ਵਿੱਚੋਂ {n} ਅਸਫਲ: {error}",
+   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
+-  "SMS (MSG91)": "SMS (MSG91)"
++  "SMS (MSG91)": "SMS (MSG91)",
++  "4-week average {v}": "4 ਹਫ਼ਤਿਆਂ ਦੀ ਔਸਤ {v}",
++  "Analytics": "ਵਿਸ਼ਲੇਸ਼ਣ",
++  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "ਬੰਦ ਮਿਲਿੰਗ ਲਾਟਾਂ: ਲਾਟ ਖੁੱਲ੍ਹਣ ਦੇ ਸਮੇਂ ਅਨੁਸਾਰ ਸ਼ਿਫ਼ਟ (A 06–14, B 14–22, C 22–06); ਲਾਟ 'ਤੇ ਦਰਜ ਮਸ਼ੀਨ।",
++  "Energy per tonne": "ਪ੍ਰਤੀ ਟਨ ਊਰਜਾ",
++  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "ਤੁਹਾਡੀ ਆਪਣੀ ਹਫ਼ਤਾਵਾਰੀ ਆਮਦ ਤੋਂ ਅਨੁਮਾਨ, 80% ਦਾਇਰੇ ਨਾਲ; ਟੁੱਟੀ ਲਕੀਰ ਅਨੁਮਾਨ ਹੈ।",
++  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "ਪਿਛਲੇ 14 ਦਿਨਾਂ ਦੀ ਮਿਲਿੰਗ 'ਤੇ ਸਟਾਕ ਦਾ ਝੋਨਾ ਕਿੰਨੇ ਦਿਨ ਚੱਲੇਗਾ। ਹਿਰਾਸਤੀ (CMR) ਝੋਨਾ ਨਹੀਂ ਗਿਣਿਆ ਜਾਂਦਾ।",
++  "Lots": "ਲਾਟਾਂ",
++  "MT per hour": "MT ਪ੍ਰਤੀ ਘੰਟਾ",
++  "Paddy arrivals": "ਝੋਨੇ ਦੀ ਆਮਦ",
++  "Paddy arrivals: next 4 weeks": "ਝੋਨੇ ਦੀ ਆਮਦ: ਅਗਲੇ 4 ਹਫ਼ਤੇ",
++  "Paddy cover": "ਝੋਨੇ ਦਾ ਭੰਡਾਰ ਕਿੰਨੇ ਦਿਨ",
++  "Performance": "ਕਾਰਗੁਜ਼ਾਰੀ",
++  "Rice selling price": "ਚੌਲਾਂ ਦਾ ਵਿਕਰੀ ਮੁੱਲ",
++  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "ਪਿਛਲੇ 26 ਹਫ਼ਤੇ; ਅੰਕੜਾ ਤਾਜ਼ਾ ਹਫ਼ਤਾ, ਉਸ ਤੋਂ ਪਹਿਲਾਂ ਦੇ 4 ਹਫ਼ਤਿਆਂ ਦੇ ਮੁਕਾਬਲੇ।",
++  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "ਮਿੱਲ ਜੋ ਪਹਿਲਾਂ ਹੀ ਦਰਜ ਕਰਦੀ ਹੈ ਉਸ ਤੋਂ ਰੁਝਾਨ, ਅਨੁਮਾਨ ਅਤੇ ਕਾਰਗੁਜ਼ਾਰੀ। ਹਫ਼ਤਾ ਸੋਮਵਾਰ ਤੋਂ ਐਤਵਾਰ।",
++  "Week of {date}": "{date} ਦਾ ਹਫ਼ਤਾ",
++  "Weekly trends": "ਹਫ਼ਤਾਵਾਰੀ ਰੁਝਾਨ",
++  "{n} days": "{n} ਦਿਨ",
++  "Weeks of history: {n}": "ਇਤਿਹਾਸ ਦੇ ਹਫ਼ਤੇ: {n}",
++  "{stock} MT in stock, milling {rate} MT a day": "ਸਟਾਕ ਵਿੱਚ {stock} MT, ਰੋਜ਼ {rate} MT ਮਿਲਿੰਗ"
+ };
+ export default pa;
+diff --git a/frontend/src/i18n/locales/ta.ts b/frontend/src/i18n/locales/ta.ts
+index e6dcb6e..bb80d39 100644
+--- a/frontend/src/i18n/locales/ta.ts
++++ b/frontend/src/i18n/locales/ta.ts
+@@ -1306,6 +1306,26 @@ const ta: Table = {
+   "WhatsApp and SMS": "WhatsApp மற்றும் SMS",
+   "{n} of {total} failed: {error}": "{total} இல் {n} தோல்வி: {error}",
+   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
+-  "SMS (MSG91)": "SMS (MSG91)"
++  "SMS (MSG91)": "SMS (MSG91)",
++  "4-week average {v}": "4 வார சராசரி {v}",
++  "Analytics": "பகுப்பாய்வு",
++  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "மூடிய அரைப்பு லாட்டுகள்: லாட் திறந்த நேரத்தின்படி ஷிப்ட் (A 06–14, B 14–22, C 22–06); லாட்டில் பதிவான இயந்திரம்.",
++  "Energy per tonne": "டன்னுக்கு ஆற்றல்",
++  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "உங்கள் சொந்த வாராந்திர வரவிலிருந்து முன்கணிப்பு, 80% வரம்புடன்; புள்ளிக்கோடு முன்கணிப்பு.",
++  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "கடந்த 14 நாள் அரைப்பு விகிதத்தில் இருப்பு நெல் எத்தனை நாள் போதும். காப்பு (CMR) நெல் கணக்கில் இல்லை.",
++  "Lots": "லாட்டுகள்",
++  "MT per hour": "மணிக்கு MT",
++  "Paddy arrivals": "நெல் வரவு",
++  "Paddy arrivals: next 4 weeks": "நெல் வரவு: அடுத்த 4 வாரங்கள்",
++  "Paddy cover": "நெல் இருப்பு எத்தனை நாள்",
++  "Performance": "செயல்திறன்",
++  "Rice selling price": "அரிசி விற்பனை விலை",
++  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "கடந்த 26 வாரங்கள்; எண் சமீபத்திய வாரம், அதற்கு முந்தைய 4 வாரங்களுடன் ஒப்பிட்டு.",
++  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "ஆலை ஏற்கனவே பதிவு செய்வதிலிருந்து போக்குகள், முன்கணிப்புகள், செயல்திறன். வாரம் திங்கள் முதல் ஞாயிறு.",
++  "Week of {date}": "{date} வாரம்",
++  "Weekly trends": "வாராந்திரப் போக்குகள்",
++  "{n} days": "{n} நாட்கள்",
++  "Weeks of history: {n}": "வரலாற்று வாரங்கள்: {n}",
++  "{stock} MT in stock, milling {rate} MT a day": "இருப்பில் {stock} MT, நாளுக்கு {rate} MT அரைப்பு"
+ };
+ export default ta;
+diff --git a/frontend/src/i18n/locales/te.ts b/frontend/src/i18n/locales/te.ts
+index 22c582a..c31c1a5 100644
+--- a/frontend/src/i18n/locales/te.ts
++++ b/frontend/src/i18n/locales/te.ts
+@@ -1306,6 +1306,26 @@ const te: Table = {
+   "WhatsApp and SMS": "WhatsApp మరియు SMS",
+   "{n} of {total} failed: {error}": "{total} లో {n} విఫలం: {error}",
+   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
+-  "SMS (MSG91)": "SMS (MSG91)"
++  "SMS (MSG91)": "SMS (MSG91)",
++  "4-week average {v}": "4 వారాల సగటు {v}",
++  "Analytics": "విశ్లేషణ",
++  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "మూసిన మిల్లింగ్ లాట్లు: లాట్ తెరిచిన సమయం బట్టి షిఫ్ట్ (A 06–14, B 14–22, C 22–06); లాట్‌పై నమోదైన యంత్రం.",
++  "Energy per tonne": "టన్నుకు శక్తి",
++  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "మీ స్వంత వారపు రాకల నుండి అంచనా, 80% పరిధితో; చుక్కల గీత అంచనా.",
++  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "గత 14 రోజుల మిల్లింగ్ రేటుతో నిల్వలోని వరి ఎన్ని రోజులు సరిపోతుంది. కస్టడీ (CMR) వరి లెక్కించరు.",
++  "Lots": "లాట్లు",
++  "MT per hour": "గంటకు MT",
++  "Paddy arrivals": "వరి రాక",
++  "Paddy arrivals: next 4 weeks": "వరి రాక: తదుపరి 4 వారాలు",
++  "Paddy cover": "వరి నిల్వ ఎన్ని రోజులు",
++  "Performance": "పనితీరు",
++  "Rice selling price": "బియ్యం అమ్మకపు ధర",
++  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "గత 26 వారాలు; సంఖ్య తాజా వారం, దానికి ముందు 4 వారాలతో పోల్చి.",
++  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "మిల్లు ఇప్పటికే నమోదు చేసే దాని నుండి ధోరణులు, అంచనాలు, పనితీరు. వారం సోమవారం నుండి ఆదివారం.",
++  "Week of {date}": "{date} వారం",
++  "Weekly trends": "వారపు ధోరణులు",
++  "{n} days": "{n} రోజులు",
++  "Weeks of history: {n}": "చరిత్ర వారాలు: {n}",
++  "{stock} MT in stock, milling {rate} MT a day": "నిల్వలో {stock} MT, రోజుకు {rate} MT మిల్లింగ్"
+ };
+ export default te;
+diff --git a/frontend/src/i18n/messages.ts b/frontend/src/i18n/messages.ts
+index 8e4a60c..0e63fb5 100644
+--- a/frontend/src/i18n/messages.ts
++++ b/frontend/src/i18n/messages.ts
+@@ -1306,7 +1306,27 @@ export const MESSAGES = [
+   "WhatsApp and SMS",
+   "{n} of {total} failed: {error}",
+   "WhatsApp (Meta Cloud API)",
+-  "SMS (MSG91)"
++  "SMS (MSG91)",
++  "4-week average {v}",
++  "Analytics",
++  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.",
++  "Energy per tonne",
++  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.",
++  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.",
++  "Lots",
++  "MT per hour",
++  "Paddy arrivals",
++  "Paddy arrivals: next 4 weeks",
++  "Paddy cover",
++  "Performance",
++  "Rice selling price",
++  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.",
++  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.",
++  "Week of {date}",
++  "Weekly trends",
++  "{n} days",
++  "Weeks of history: {n}",
++  "{stock} MT in stock, milling {rate} MT a day"
+ ] as const;
+ 
+ export type MessageKey = (typeof MESSAGES)[number];
+diff --git a/frontend/src/lib/access.test.ts b/frontend/src/lib/access.test.ts
+index 67780e4..75aec81 100644
+--- a/frontend/src/lib/access.test.ts
++++ b/frontend/src/lib/access.test.ts
+@@ -5,7 +5,7 @@ describe('access (mirrors the backend AccessPolicy)', () => {
+     expect(navFor(['WEIGHBRIDGE_OPERATOR'])).toEqual(['gate']);
+   });
+   it('owner sees every built module', () => {
+-    expect(navFor(['OWNER'])).toEqual(['dashboard', 'reports', 'gate', 'production', 'qc', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'stock', 'maintenance', 'energy', 'labour', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'items', 'plan', 'bank', 'messaging']);
++    expect(navFor(['OWNER'])).toEqual(['dashboard', 'reports', 'gate', 'production', 'qc', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'stock', 'maintenance', 'energy', 'labour', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'items', 'plan', 'bank', 'messaging', 'analytics']);
+   });
+   it('only the owner manages users and settings; purchase and accounts staff keep the party master', () => {
+     expect(navFor(['MILL_MANAGER'])).not.toContain('users');
+@@ -25,7 +25,7 @@ describe('access (mirrors the backend AccessPolicy)', () => {
+     expect(can(['SALES'], 'SALES', 'CANCEL')).toBe(false);
+   });
+   it('chartered accountant sees the dashboard and accounts, read only, and cannot act at the gate', () => {
+-    expect(navFor(['CA'])).toEqual(['dashboard', 'reports', 'accounts', 'gst', 'parties', 'audit', 'bank']);
++    expect(navFor(['CA'])).toEqual(['dashboard', 'reports', 'accounts', 'gst', 'parties', 'audit', 'bank', 'analytics']);
+     expect(navFor(['ACCOUNTANT'])).toContain('labour');
+     expect(navFor(['CA'])).not.toContain('labour');
+     // Import: whoever approves that kind of record; the page offers only what they may import.
+@@ -48,7 +48,7 @@ describe('access (mirrors the backend AccessPolicy)', () => {
+     expect(can(['QC_MANAGER'], 'GATE', 'CREATE')).toBe(false);
+   });
+   it('roles combine', () => {
+-    expect(navFor(['STORE_MANAGER', 'PURCHASE_MANAGER'])).toEqual(['dashboard', 'reports', 'gate', 'purchase', 'stock', 'labour', 'parties', 'import', 'items']);
++    expect(navFor(['STORE_MANAGER', 'PURCHASE_MANAGER'])).toEqual(['dashboard', 'reports', 'gate', 'purchase', 'stock', 'labour', 'parties', 'import', 'items', 'analytics']);
+   });
+   it('production manager runs lots and approves corrections; only the owner manages weighbridge keys', () => {
+     expect(navFor(['PRODUCTION_MANAGER'])).toEqual(['production', 'qc', 'stock', 'maintenance', 'items', 'plan']);
+diff --git a/frontend/src/lib/access.ts b/frontend/src/lib/access.ts
+index 7c058e0..eae73eb 100644
+--- a/frontend/src/lib/access.ts
++++ b/frontend/src/lib/access.ts
+@@ -2,7 +2,7 @@
+ // The API remains the authority; this only decides what to show.
+ export type Module = 'GATE' | 'PURCHASE' | 'INVENTORY' | 'PRODUCTION' | 'QC' | 'SALES' | 'ACCOUNTS' | 'CMR' | 'MAINTENANCE' | 'ENERGY' | 'LABOUR' | 'REPORTS' | 'AUDIT' | 'SETTINGS' | 'PLATFORM';
+ export type Action = 'VIEW' | 'CREATE' | 'EDIT' | 'APPROVE' | 'CANCEL' | 'EXPORT';
+-export type Page = 'dashboard' | 'reports' | 'gate' | 'production' | 'qc' | 'purchase' | 'sales' | 'notes' | 'accounts' | 'gst' | 'stock' | 'maintenance' | 'energy' | 'labour' | 'cmr' | 'parties' | 'users' | 'settings' | 'weighbridges' | 'audit' | 'import' | 'branding' | 'mills' | 'items' | 'plan' | 'bank' | 'messaging';
++export type Page = 'dashboard' | 'reports' | 'gate' | 'production' | 'qc' | 'purchase' | 'sales' | 'notes' | 'accounts' | 'gst' | 'stock' | 'maintenance' | 'energy' | 'labour' | 'cmr' | 'parties' | 'users' | 'settings' | 'weighbridges' | 'audit' | 'import' | 'branding' | 'mills' | 'items' | 'plan' | 'bank' | 'messaging' | 'analytics';
+ 
+ const ALL: Action[] = ['VIEW', 'CREATE', 'EDIT', 'APPROVE', 'CANCEL', 'EXPORT'];
+ const READ: Action[] = ['VIEW', 'EXPORT'];
+@@ -31,7 +31,7 @@ export function can(roles: string[] | undefined, m: Module, a: Action): boolean
+ 
+ /** A page shows when the user may view any one of its modules. */
+ const PAGE_NEEDS: [Page, Module[]][] = [['dashboard', ['REPORTS']], ['reports', ['REPORTS']], ['gate', ['GATE']], ['production', ['PRODUCTION']], ['qc', ['QC']], ['purchase', ['PURCHASE']], ['sales', ['SALES']], ['notes', ['SALES']],
+-  ['accounts', ['ACCOUNTS']], ['gst', ['ACCOUNTS']], ['stock', ['INVENTORY']], ['maintenance', ['MAINTENANCE']], ['energy', ['ENERGY']], ['labour', ['LABOUR']], ['cmr', ['CMR']], ['parties', ['PURCHASE', 'ACCOUNTS', 'SETTINGS']], ['users', ['SETTINGS']], ['settings', ['SETTINGS']], ['weighbridges', ['SETTINGS']], ['audit', ['AUDIT']], ['import', []], ['branding', ['SETTINGS']], ['mills', ['PLATFORM']], ['items', ['INVENTORY']], ['plan', ['PRODUCTION']], ['bank', ['ACCOUNTS']], ['messaging', ['SETTINGS']]];
++  ['accounts', ['ACCOUNTS']], ['gst', ['ACCOUNTS']], ['stock', ['INVENTORY']], ['maintenance', ['MAINTENANCE']], ['energy', ['ENERGY']], ['labour', ['LABOUR']], ['cmr', ['CMR']], ['parties', ['PURCHASE', 'ACCOUNTS', 'SETTINGS']], ['users', ['SETTINGS']], ['settings', ['SETTINGS']], ['weighbridges', ['SETTINGS']], ['audit', ['AUDIT']], ['import', []], ['branding', ['SETTINGS']], ['mills', ['PLATFORM']], ['items', ['INVENTORY']], ['plan', ['PRODUCTION']], ['bank', ['ACCOUNTS']], ['messaging', ['SETTINGS']], ['analytics', ['REPORTS']]];
+ 
+ /** Pages also open to those who do the work elsewhere: production staff report breakdowns (they see machines stop first). */
+ /** Spreadsheet imports and who may run each: whoever approves that kind of record. */
+diff --git a/frontend/src/pages/Analytics.tsx b/frontend/src/pages/Analytics.tsx
+new file mode 100644
+index 0000000..0ff047e
+--- /dev/null
++++ b/frontend/src/pages/Analytics.tsx
+@@ -0,0 +1,86 @@
++import { useQuery } from '@tanstack/react-query';
++import { useState } from 'react';
++import { useAuth } from '../auth/auth';
++import { Card, Skeleton } from '../components/ui';
++import { useI18n } from '../i18n/i18n';
++import type { MessageKey } from '../i18n/messages';
++import { num } from '../lib/format';
++import { PageHead, usePlant } from '../shell/Shell';
++
++type Week = { week: string; arrivals_mt: number; paddy_cost_per_qtl: number | null; milled_mt: number; head_yield_pct: number | null; dispatch_value: number;
++  rice_price_per_qtl: number | null; kwh_per_mt: number | null };
++interface Fc { arrivals: { enough: boolean; weeksOfHistory: number; trendPerWeek: number; note: string; points: { week: string; arrivals_mt: number; low: number; high: number }[] };
++  paddyStockMt: number; dailyMilledMt: number; daysOfCover: number | null }
++interface PerfRow { name: string; lots: number; input_mt: number; head_yield_pct: number | null; mt_per_hour: number | null }
++const istDay = (o = 0) => new Date(Date.now() + 5.5 * 3600e3 + o * 864e5).toISOString().slice(0, 10);
++
++/** A small line chart in SVG: the series, gaps where a week has no value, and an optional shaded range after it. */
++function Line({ values, band, height = 70 }: { values: (number | null)[]; band?: { low: number; high: number; v: number }[]; height?: number }) {
++  const all = [...values.filter((v): v is number => v != null), ...(band ?? []).flatMap((b) => [b.low, b.high])];
++  if (all.length === 0) return <div className="muted" style={{ height, fontSize: 12 }}>—</div>;
++  const n = values.length + (band?.length ?? 0), w = 300, max = Math.max(...all), min = Math.min(0, ...all), span = max - min || 1;
++  const x = (i: number) => (i * w) / Math.max(1, n - 1), y = (v: number) => height - 4 - ((v - min) * (height - 8)) / span;
++  let d = '', pen = false;
++  values.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)} `; pen = true; });
++  const off = values.length;
++  const area = band?.length ? `M${band.map((b, i) => `${x(off + i).toFixed(1)},${y(b.high).toFixed(1)}`).join(' L')} L${[...band].reverse().map((b, i) => `${x(off + band.length - 1 - i).toFixed(1)},${y(b.low).toFixed(1)}`).join(' L')} Z` : '';
++  const fline = band?.length ? band.map((b, i) => `${i ? 'L' : 'M'}${x(off + i).toFixed(1)},${y(b.v).toFixed(1)}`).join(' ') : '';
++  return (
++    <svg viewBox={`0 0 ${w} ${height}`} width="100%" height={height} role="img" preserveAspectRatio="none">
++      {area && <path d={area} fill="var(--blue-050)" />}
++      <path d={d} fill="none" stroke="var(--blue)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
++      {fline && <path d={fline} fill="none" stroke="var(--blue)" strokeWidth="2" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />}
++    </svg>);
++}
++
++const SERIES: [keyof Week, MessageKey, string][] = [['arrivals_mt', 'Paddy arrivals', 'MT'], ['milled_mt', 'Paddy milled', 'MT'], ['head_yield_pct', 'Head rice yield', '%'],
++  ['paddy_cost_per_qtl', 'Paddy cost', '₹/qtl'], ['rice_price_per_qtl', 'Rice selling price', '₹/qtl'], ['kwh_per_mt', 'Energy per tonne', 'kWh/MT']];
++
++export function Analytics() {
++  const { api } = useAuth();
++  const { plantId } = usePlant();
++  const { t } = useI18n();
++  const [period, setPeriod] = useState({ from: istDay(-30), to: istDay(0) });
++  const trends = useQuery({ queryKey: ['an-trends', plantId], queryFn: () => api.get<Week[]>(`/api/v1/analytics/plants/${plantId}/trends?weeks=26`) });
++  const fc = useQuery({ queryKey: ['an-forecast', plantId], queryFn: () => api.get<Fc>(`/api/v1/analytics/plants/${plantId}/forecast`) });
++  const perf = useQuery({ queryKey: ['an-perf', plantId, period], queryFn: () => api.get<{ byShift: PerfRow[]; byMachine: PerfRow[] }>(`/api/v1/analytics/plants/${plantId}/performance?from=${period.from}&to=${period.to}`) });
++  const weeks = trends.data ?? [];
++  const recent = weeks.slice(-12).map((w) => Number(w.arrivals_mt));
++  const table = (rows: PerfRow[], label: MessageKey) => (
++    <div className="tblwrap"><table className="tbl"><thead><tr><th>{t(label)}</th><th className="num">{t('Lots')}</th><th className="num">MT</th><th className="num">{t('Head rice yield')}</th><th className="num">{t('MT per hour')}</th></tr></thead>
++      <tbody>{rows.map((r) => <tr key={r.name} data-testid={`perf-${r.name}`}><td>{label === 'Shift' ? t('Shift {s}', { s: r.name }) : r.name}</td><td className="num">{r.lots}</td><td className="num">{num(Number(r.input_mt), 1)}</td>
++        <td className="num">{r.head_yield_pct != null ? `${num(Number(r.head_yield_pct), 1)}%` : '—'}</td><td className="num">{r.mt_per_hour != null ? num(Number(r.mt_per_hour), 2) : '—'}</td></tr>)}</tbody></table></div>);
++  return (
++    <>
++      <PageHead eyebrow={t('Overview')} title={t('Analytics')} sub={t('Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.')} />
++      <div className="grid2">
++        <Card title={t('Paddy arrivals: next 4 weeks')} sub={t('Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.')}>
++          {!fc.data ? <Skeleton /> : !fc.data.arrivals.enough ? <div className="notice" data-testid="forecast-note">{fc.data.arrivals.note} ({t('Weeks of history: {n}', { n: String(fc.data.arrivals.weeksOfHistory) })})</div> : <>
++            <Line values={recent} band={fc.data.arrivals.points.map((p) => ({ low: p.low, high: p.high, v: p.arrivals_mt }))} height={110} />
++            <table className="tbl mt"><tbody>{fc.data.arrivals.points.map((p) => <tr key={p.week}><td>{t('Week of {date}', { date: p.week })}</td>
++              <td className="num"><b>{num(p.arrivals_mt, 1)} MT</b></td><td className="num muted">{num(p.low, 1)}–{num(p.high, 1)}</td></tr>)}</tbody></table></>}
++        </Card>
++        <Card title={t('Paddy cover')} sub={t('How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.')}>
++          {!fc.data ? <Skeleton /> : <div data-testid="cover">
++            <div style={{ fontSize: 34, fontWeight: 600 }}>{fc.data.daysOfCover != null ? t('{n} days', { n: num(fc.data.daysOfCover, 1) }) : '—'}</div>
++            <div className="muted">{t('{stock} MT in stock, milling {rate} MT a day', { stock: num(Number(fc.data.paddyStockMt), 1), rate: num(fc.data.dailyMilledMt, 1) })}</div></div>}
++        </Card>
++      </div>
++      <Card className="mt" title={t('Weekly trends')} sub={t('The last 26 weeks; the figure is the latest week against the 4 weeks before it.')}>
++        {!trends.data ? <Skeleton /> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
++          {SERIES.map(([k, label, unit]) => {
++            const vals = weeks.map((w) => (w[k] == null ? null : Number(w[k]))), last = [...vals].reverse().find((v) => v != null) ?? null;
++            const prev = vals.slice(-5, -1).filter((v): v is number => v != null), avg = prev.length ? prev.reduce((a, b) => a + b, 0) / prev.length : null;
++            return <div key={k} data-testid={`trend-${k}`}><div className="muted" style={{ fontSize: 12 }}>{t(label)}</div>
++              <div><b>{last != null ? `${num(last, unit === '₹/qtl' ? 0 : 1)} ${unit}` : '—'}</b>{last != null && avg ? <span className="muted" style={{ fontSize: 12 }}> · {t('4-week average {v}', { v: num(avg, unit === '₹/qtl' ? 0 : 1) })}</span> : null}</div>
++              <Line values={vals} /></div>;
++          })}</div>}
++      </Card>
++      <Card className="mt" title={t('Performance')} right={<div className="actions"><input type="date" aria-label={t('From')} value={period.from} onChange={(e) => setPeriod({ ...period, from: e.target.value })} style={{ width: 'auto' }} />
++        <input type="date" aria-label={t('To')} value={period.to} onChange={(e) => setPeriod({ ...period, to: e.target.value })} style={{ width: 'auto' }} /></div>}
++        sub={t('Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.')}>
++        {!perf.data ? <Skeleton /> : perf.data.byShift.length === 0 ? <p className="muted">{t('No milling lots closed in this period.')}</p> : <div className="grid2">{table(perf.data.byShift, 'Shift')}{table(perf.data.byMachine, 'Machine')}</div>}
++      </Card>
++    </>
++  );
++}
+diff --git a/frontend/src/shell/Shell.tsx b/frontend/src/shell/Shell.tsx
+index 433756d..a51650d 100644
+--- a/frontend/src/shell/Shell.tsx
++++ b/frontend/src/shell/Shell.tsx
+@@ -39,9 +39,10 @@ const NAV: Record<Page, { label: MessageKey; icon: IconName; section: MessageKey
+   plan: { label: 'Production plan', icon: 'production', section: 'Operations' },
+   bank: { label: 'Bank stock statement', icon: 'bill', section: 'Commercial' },
+   messaging: { label: 'WhatsApp and SMS', icon: 'bell', section: 'Settings' },
++  analytics: { label: 'Analytics', icon: 'chart', section: 'Overview' },
+   mills: { label: 'Mills on MillOS', icon: 'grid', section: 'Platform' },
+ };
+-const ORDER: Page[] = ['dashboard', 'reports', 'gate', 'plan', 'production', 'qc', 'stock', 'maintenance', 'energy', 'labour', 'purchase', 'sales', 'notes', 'accounts', 'bank', 'gst', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'items', 'messaging', 'mills'];
++const ORDER: Page[] = ['dashboard', 'reports', 'analytics', 'gate', 'plan', 'production', 'qc', 'stock', 'maintenance', 'energy', 'labour', 'purchase', 'sales', 'notes', 'accounts', 'bank', 'gst', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'items', 'messaging', 'mills'];
+ 
+ const PlantCtx = createContext<{ plantId: string; me: Me }>({ plantId: '', me: {} as Me });
+ export const usePlant = () => useContext(PlantCtx);
+-- 
+2.43.0
+
