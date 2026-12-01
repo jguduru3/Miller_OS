@@ -1258,6 +1258,7 @@ const or: Table = {
   "Bank margin on stock (%)": "ଷ୍ଟକରେ ବ୍ୟାଙ୍କ ମାର୍ଜିନ (%)",
   "Bank margin on receivables (%)": "ପ୍ରାପ୍ୟରେ ବ୍ୟାଙ୍କ ମାର୍ଜିନ (%)",
   "Receivables counted for drawing power: up to (days old)": "ଡ୍ରଇଂ ପାୱାର ପାଇଁ ଗଣାଯାଉଥିବା ପ୍ରାପ୍ୟ: ସର୍ବାଧିକ (ଦିନ ପୁରୁଣା)",
-  "Sanctioned cash-credit limit (₹; 0 = not set)": "ମଞ୍ଜୁର କ୍ୟାଶ-କ୍ରେଡିଟ ସୀମା (₹; 0 = ସ୍ଥିର ନୁହେଁ)"
+  "Sanctioned cash-credit limit (₹; 0 = not set)": "ମଞ୍ଜୁର କ୍ୟାଶ-କ୍ରେଡିଟ ସୀମା (₹; 0 = ସ୍ଥିର ନୁହେଁ)",
+  "PDF / Share": "PDF / ସେୟାର"
 };
 export default or;

@@ -1258,6 +1258,7 @@ const pa: Table = {
   "Bank margin on stock (%)": "ਸਟਾਕ 'ਤੇ ਬੈਂਕ ਮਾਰਜਿਨ (%)",
   "Bank margin on receivables (%)": "ਲੈਣਿਆਂ 'ਤੇ ਬੈਂਕ ਮਾਰਜਿਨ (%)",
   "Receivables counted for drawing power: up to (days old)": "ਡਰਾਇੰਗ ਪਾਵਰ ਲਈ ਗਿਣੇ ਲੈਣੇ: ਵੱਧ ਤੋਂ ਵੱਧ (ਦਿਨ ਪੁਰਾਣੇ)",
-  "Sanctioned cash-credit limit (₹; 0 = not set)": "ਮਨਜ਼ੂਰ ਕੈਸ਼-ਕ੍ਰੈਡਿਟ ਸੀਮਾ (₹; 0 = ਤੈਅ ਨਹੀਂ)"
+  "Sanctioned cash-credit limit (₹; 0 = not set)": "ਮਨਜ਼ੂਰ ਕੈਸ਼-ਕ੍ਰੈਡਿਟ ਸੀਮਾ (₹; 0 = ਤੈਅ ਨਹੀਂ)",
+  "PDF / Share": "PDF / ਸਾਂਝਾ ਕਰੋ"
 };
 export default pa;

@@ -1258,6 +1258,7 @@ const kn: Table = {
   "Bank margin on stock (%)": "ದಾಸ್ತಾನಿನ ಮೇಲೆ ಬ್ಯಾಂಕ್ ಮಾರ್ಜಿನ್ (%)",
   "Bank margin on receivables (%)": "ಸ್ವೀಕಾರ್ಯದ ಮೇಲೆ ಬ್ಯಾಂಕ್ ಮಾರ್ಜಿನ್ (%)",
   "Receivables counted for drawing power: up to (days old)": "ಡ್ರಾಯಿಂಗ್ ಪವರ್‌ಗೆ ಎಣಿಸುವ ಸ್ವೀಕಾರ್ಯ: ಗರಿಷ್ಠ (ದಿನ ಹಳೆಯವು)",
-  "Sanctioned cash-credit limit (₹; 0 = not set)": "ಮಂಜೂರಾದ ಕ್ಯಾಶ್-ಕ್ರೆಡಿಟ್ ಮಿತಿ (₹; 0 = ನಿಗದಿಯಾಗಿಲ್ಲ)"
+  "Sanctioned cash-credit limit (₹; 0 = not set)": "ಮಂಜೂರಾದ ಕ್ಯಾಶ್-ಕ್ರೆಡಿಟ್ ಮಿತಿ (₹; 0 = ನಿಗದಿಯಾಗಿಲ್ಲ)",
+  "PDF / Share": "PDF / ಹಂಚಿ"
 };
 export default kn;

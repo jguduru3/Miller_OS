@@ -17,6 +17,8 @@
   "dependencies": {
     "@heroicons/react": "^2.2.0",
     "@tanstack/react-query": "^5.108.4",
+    "jspdf": "4.2.1",
+    "jspdf-autotable": "5.0.8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"
@@ -32,9 +34,9 @@
     "concurrently": "^10.0.7",
     "cross-env": "^10.1.0",
     "jsdom": "^31.0.1",
+    "playwright": "^1.56.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.0",
-    "vitest": "^5.1.2",
-    "playwright": "^1.56.0"
+    "vitest": "^5.1.2"
   }
 }

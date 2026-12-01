@@ -1258,6 +1258,7 @@ const ta: Table = {
   "Bank margin on stock (%)": "இருப்பின் மீது வங்கி விளிம்பு (%)",
   "Bank margin on receivables (%)": "வரவுகள் மீது வங்கி விளிம்பு (%)",
   "Receivables counted for drawing power: up to (days old)": "பணம் எடுக்கும் வரம்புக்குக் கணக்கிடும் வரவுகள்: அதிகபட்சம் (நாள் பழையவை)",
-  "Sanctioned cash-credit limit (₹; 0 = not set)": "அனுமதிக்கப்பட்ட கேஷ்-கிரெடிட் வரம்பு (₹; 0 = அமைக்கவில்லை)"
+  "Sanctioned cash-credit limit (₹; 0 = not set)": "அனுமதிக்கப்பட்ட கேஷ்-கிரெடிட் வரம்பு (₹; 0 = அமைக்கவில்லை)",
+  "PDF / Share": "PDF / பகிர்"
 };
 export default ta;

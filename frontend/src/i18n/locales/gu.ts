@@ -1258,6 +1258,7 @@ const gu: Table = {
   "Bank margin on stock (%)": "સ્ટોક પર બેંક માર્જિન (%)",
   "Bank margin on receivables (%)": "લેણી પર બેંક માર્જિન (%)",
   "Receivables counted for drawing power: up to (days old)": "ડ્રોઇંગ પાવર માટે ગણાતી લેણી: વધુમાં વધુ (દિવસ જૂની)",
-  "Sanctioned cash-credit limit (₹; 0 = not set)": "મંજૂર કૅશ-ક્રેડિટ મર્યાદા (₹; 0 = નક્કી નથી)"
+  "Sanctioned cash-credit limit (₹; 0 = not set)": "મંજૂર કૅશ-ક્રેડિટ મર્યાદા (₹; 0 = નક્કી નથી)",
+  "PDF / Share": "PDF / શેર"
 };
 export default gu;
