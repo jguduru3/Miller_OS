@@ -1258,6 +1258,7 @@ const mr: Table = {
   "Bank margin on stock (%)": "साठ्यावर बँक मार्जिन (%)",
   "Bank margin on receivables (%)": "येण्यांवर बँक मार्जिन (%)",
   "Receivables counted for drawing power: up to (days old)": "ड्रॉइंग पॉवरसाठी मोजली जाणारी येणी: कमाल (दिवस जुनी)",
-  "Sanctioned cash-credit limit (₹; 0 = not set)": "मंजूर कॅश-क्रेडिट मर्यादा (₹; 0 = ठरवलेली नाही)"
+  "Sanctioned cash-credit limit (₹; 0 = not set)": "मंजूर कॅश-क्रेडिट मर्यादा (₹; 0 = ठरवलेली नाही)",
+  "PDF / Share": "PDF / शेअर"
 };
 export default mr;

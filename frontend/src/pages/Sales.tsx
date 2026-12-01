@@ -227,7 +227,10 @@ function InvoiceDrawer({ id, onClose }: { id: string; onClose: () => void }) {
             <tr><td><b>{t('Invoice total')}</b></td><td className="num"><b>{rupees(Number(v.total))}</b></td></tr>
           </tbody></table>
           {v.irn && <p className="muted" style={{ fontSize: 12, wordBreak: 'break-all' }}>IRN {v.irn}</p>}
-          <div className="actions"><button className="btn primary" onClick={() => window.print()}>{t('Print')}</button></div>
+          <div className="actions"><button className="btn primary" onClick={() => window.print()}>{t('Print')}</button>
+            <button className="btn" onClick={async () => { const { invoicePdf, shareOrSave } = await import('../lib/pdf');
+              await shareOrSave(invoicePdf(v), `Invoice-${v.invoiceNo.replace(/\//g, '-')}.pdf`, `${v.seller}: invoice ${v.invoiceNo}`); }}>{t('PDF / Share')}</button>
+            <a className="btn" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${v.seller}\nInvoice ${v.invoiceNo} dated ${v.invoiceDate}\n${v.buyer}\nAmount: Rs. ${Number(v.total).toLocaleString('en-IN', { minimumFractionDigits: 2 })}\nVehicle ${v.vehicleNo}${v.ewayBillNo ? `, e-way bill ${v.ewayBillNo}` : ''}`)}`}>{t('Send on WhatsApp')}</a></div>
         </div>)}
     </Drawer>
   );

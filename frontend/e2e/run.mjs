@@ -280,6 +280,13 @@ try {
   await inv.getByText('IGST', { exact: true }).waitFor();
   await inv.getByText('2302').waitFor();
   await page.screenshot({ path: `${OUT}/12-sales-invoice.png`, fullPage: false });
+  // The invoice as a PDF (desktop: downloaded; on Android it goes to the share sheet, e.g. WhatsApp).
+  const [pdf] = await Promise.all([page.waitForEvent('download'), inv.getByRole('button', { name: 'PDF / Share' }).click()]);
+  const pdfText = (await (await import('node:fs/promises')).readFile(await pdf.path())).toString('latin1');
+  if (!pdfText.startsWith('%PDF-') || !pdfText.includes('TAX INVOICE') || !pdfText.includes('IGST') || !/Rupees .* Only/.test(pdfText)) throw new Error('invoice PDF incomplete');
+  if (!/^Invoice-U1-\d{2}-\d{2}-00001\.pdf$/.test(pdf.suggestedFilename())) throw new Error('PDF name: ' + pdf.suggestedFilename());
+  const waInvoice = await inv.getByRole('link', { name: 'Send on WhatsApp' }).getAttribute('href');
+  if (!waInvoice?.startsWith('https://wa.me/?text=') || !decodeURIComponent(waInvoice).includes('Invoice U1/')) throw new Error('WhatsApp link: ' + waInvoice);
   step("'tgfhg', a missing e-way bill and 20 bags for 10 MT refused; tax invoice raised with 200 bags, IGST, HSN 2302 and the vehicle normalised");
   await inv.getByRole('button', { name: 'Close' }).first().click();
 

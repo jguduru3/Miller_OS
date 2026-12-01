@@ -1258,7 +1258,8 @@ export const MESSAGES = [
   "Bank margin on stock (%)",
   "Bank margin on receivables (%)",
   "Receivables counted for drawing power: up to (days old)",
-  "Sanctioned cash-credit limit (₹; 0 = not set)"
+  "Sanctioned cash-credit limit (₹; 0 = not set)",
+  "PDF / Share"
 ] as const;
 
 export type MessageKey = (typeof MESSAGES)[number];
