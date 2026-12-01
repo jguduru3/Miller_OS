@@ -287,7 +287,33 @@ try {
   if (!/^Invoice-U1-\d{2}-\d{2}-00001\.pdf$/.test(pdf.suggestedFilename())) throw new Error('PDF name: ' + pdf.suggestedFilename());
   const waInvoice = await inv.getByRole('link', { name: 'Send on WhatsApp' }).getAttribute('href');
   if (!waInvoice?.startsWith('https://wa.me/?text=') || !decodeURIComponent(waInvoice).includes('Invoice U1/')) throw new Error('WhatsApp link: ' + waInvoice);
-  step("'tgfhg', a missing e-way bill and 20 bags for 10 MT refused; tax invoice raised with 200 bags, IGST, HSN 2302 and the vehicle normalised");
+  // Attach the signed delivery copy: the photo stays in this browser; the record, its number and fingerprint go to the server.
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8DwnwEJMCFzQBwYAwBlAwQAyb3E9QAAAABJRU5ErkJggg==', 'base64');
+  const att = inv.getByTestId('attachments');
+  await att.getByLabel('Photo or PDF').setInputFiles({ name: 'delivery-copy.png', mimeType: 'image/png', buffer: png });
+  await att.getByLabel('Title').fill('Signed delivery copy');
+  await att.getByLabel('Document number').fill('LR-55120');
+  await att.getByRole('button', { name: 'Attach' }).click();
+  await page.getByText('Attached; the file stays on this device').first().waitFor();
+  const item = att.getByTestId('att-Signed delivery copy');
+  await item.getByText('on this device').waitFor();
+  await item.locator('img').waitFor();
+  // Still there after a reload (device storage persists) ...
+  await page.reload();
+  await page.locator('tr', { hasText: /U1\/\d{2}-\d{2}\/00001/ }).first().getByRole('button', { name: 'Invoice' }).click();
+  await page.getByTestId('att-Signed delivery copy').locator('img').waitFor();
+  // ... and on another device (a separate browser) the record and its number show, the photo does not.
+  const otherTok = (await (await fetch(BASE + '/dev/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ millCode: 'DEMO', role: 'OWNER' }) })).json()).token;
+  const other = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await other.addInitScript((tk) => localStorage.setItem('millos.token', tk), otherTok);
+  await other.goto(BASE + '/sales');
+  await other.locator('tr', { hasText: /U1\/\d{2}-\d{2}\/00001/ }).first().getByRole('button', { name: 'Invoice' }).click();
+  const elsewhere = other.getByTestId('att-Signed delivery copy');
+  await elsewhere.getByText(/kept on .* \(another device\)/).waitFor();
+  await elsewhere.getByText(/LR-55120/).waitFor();
+  if (await elsewhere.locator('img').count() !== 0) throw new Error('the photo appeared on another device');
+  await other.close();
+  step("'tgfhg', a missing e-way bill and 20 bags for 10 MT refused; tax invoice raised (IGST, HSN 2302); PDF and WhatsApp; signed copy attached, kept on this device only");
   await inv.getByRole('button', { name: 'Close' }).first().click();
 
   await orderForm.getByLabel('Customer').selectOption({ label: 'Gulf Star Imports · 27' });

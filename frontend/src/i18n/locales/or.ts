@@ -1259,6 +1259,24 @@ const or: Table = {
   "Bank margin on receivables (%)": "ପ୍ରାପ୍ୟରେ ବ୍ୟାଙ୍କ ମାର୍ଜିନ (%)",
   "Receivables counted for drawing power: up to (days old)": "ଡ୍ରଇଂ ପାୱାର ପାଇଁ ଗଣାଯାଉଥିବା ପ୍ରାପ୍ୟ: ସର୍ବାଧିକ (ଦିନ ପୁରୁଣା)",
   "Sanctioned cash-credit limit (₹; 0 = not set)": "ମଞ୍ଜୁର କ୍ୟାଶ-କ୍ରେଡିଟ ସୀମା (₹; 0 = ସ୍ଥିର ନୁହେଁ)",
-  "PDF / Share": "PDF / ସେୟାର"
+  "PDF / Share": "PDF / ସେୟାର",
+  "Attach": "ସଂଲଗ୍ନ କରନ୍ତୁ",
+  "Attached; the file stays on this device": "ସଂଲଗ୍ନ ହେଲା; ଫାଇଲ ଏହି ଡିଭାଇସରେ ରହେ",
+  "Attachments": "ସଂଲଗ୍ନ",
+  "Document number": "ଦଲିଲ ନମ୍ବର",
+  "Files stay on the device that attached them; the record, its numbers and a fingerprint are saved for everyone.": "ଫାଇଲ ଯୋଡିଥିବା ଡିଭାଇସରେ ହିଁ ରହେ; ରେକର୍ଡ, ତାର ସଂଖ୍ୟା ଓ ଫିଙ୍ଗରପ୍ରିଣ୍ଟ ସମସ୍ତଙ୍କ ପାଇଁ ସଞ୍ଚିତ ହୁଏ।",
+  "Nothing attached yet.": "ଏପର୍ଯ୍ୟନ୍ତ କିଛି ସଂଲଗ୍ନ ହୋଇନାହିଁ।",
+  "Open / Share": "ଖୋଲନ୍ତୁ / ସେୟାର",
+  "Photo or PDF": "ଫଟୋ ବା PDF",
+  "Removed": "ହଟାଗଲା",
+  "Signed delivery copy": "ସ୍ୱାକ୍ଷରିତ ଡେଲିଭରି କପି",
+  "This copy does not match the original (fingerprint differs).": "ଏହି କପି ମୂଳ ସହ ମେଳ ଖାଉନାହିଁ (ଫିଙ୍ଗରପ୍ରିଣ୍ଟ ଭିନ୍ନ)।",
+  "Title": "ଶୀର୍ଷକ",
+  "Valid until": "ପର୍ଯ୍ୟନ୍ତ ବୈଧ",
+  "Weighbridge slip": "ଓଜନ ସେତୁ ସ୍ଲିପ",
+  "Why remove it?": "ଏହାକୁ କାହିଁକି ହଟାଇବେ?",
+  "kept on {device} (another device)": "{device} ରେ ଅଛି (ଅନ୍ୟ ଡିଭାଇସ)",
+  "on this device": "ଏହି ଡିଭାଇସରେ",
+  "valid until {date}": "{date} ପର୍ଯ୍ୟନ୍ତ ବୈଧ"
 };
 export default or;

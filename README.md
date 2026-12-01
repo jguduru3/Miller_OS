@@ -337,6 +337,16 @@ not guessed); custody (CMR) stock apart; receivables up to the bank's age; sundr
 margin + receivables less margin − creditors, never below zero, capped at the sanctioned limit. Margins, receivables age
 and the limit are mill settings (`bank`), from the sanction letter.
 
+## PDFs, sharing and attachments
+
+Tax invoices and bank stock statements are made as PDFs in the browser (jsPDF, pinned) and go to the phone's share sheet
+(WhatsApp) where files can be shared, or download. Attachments (`/api/v1/attachments`, V29): photos and PDFs stay on the
+device that took them (IndexedDB, stored as bytes, photos shrunk to 1600 px; the browser is asked to keep the storage);
+the server keeps the record: what it belongs to, title, document number, dates, amount, the SHA-256 fingerprint and the
+device. Others see the record and where the file is; a copy that does not match its fingerprint is flagged. Records are
+never changed or deleted, only removed with a reason. A device lost or cleared loses its files: share or download what
+must be kept elsewhere.
+
 ## Operations
 
 **Upgrading a live system:** read [docs/release-modules-1-12.md](docs/release-modules-1-12.md) first. Before merging a
