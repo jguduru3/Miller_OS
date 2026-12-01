@@ -23,6 +23,8 @@ import { platformRoute } from './platform.mjs';
 import { planningRoute, seedPlanning } from './planning.mjs';
 import { bankRoute } from './bank.mjs';
 import { attachmentsRoute } from './attachments.mjs';
+import { messagingRoute } from './messaging.mjs';
+import { daily as dailySummary } from './reports.mjs';
 
 const PORT = Number(process.env.MOCK_PORT ?? 8090);
 const SETTINGS = { moistureStandardPct: 17, moistureRejectPct: 21, foreignMatterStandardPct: 1, bagWeightKg: 0.65, hamaliPerBag: 6, hamaliBorneBy: 'MILL', brokerCommissionPct: 2.5 };
@@ -196,6 +198,7 @@ async function route(req, url, body) {
   { const out = notesRoute({ p, m, body, ctx, mill, rule, need, Problem }); if (out !== undefined) return out; }
   { const out = auditRoute({ p, m, url, ctx, mill, need }); if (out !== undefined) return out; }
   { const out = importRoute({ p, m, url, body, ctx, mill, need, Problem }); if (out !== undefined) return out; }
+  { const out = messagingRoute({ p, m, body, ctx, mill, rule, need, dailyText: (x) => dailySummary(x, new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)).text }); if (out !== undefined) return out; }
   { const out = attachmentsRoute({ p, m, url, body, ctx, mill, rule }); if (out !== undefined) return out; }
   { const out = bankRoute({ p, m, url, ctx, mill, need }); if (out !== undefined) return out; }
   { const out = planningRoute({ p, m, url, body, ctx, mill, rule, need }); if (out !== undefined) return out; }

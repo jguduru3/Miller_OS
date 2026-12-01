@@ -849,6 +849,25 @@ try {
   await page.screenshot({ path: `${OUT}/32-bank.png`, fullPage: false });
   step(`grades: ${gv} lot milled into full grain, Dubar 9% and Mongra (Dubar refused as head rice); grade-wise yield shown; bank statement with drawing power, Dubar flagged without a rate`);
 
+  // WhatsApp and SMS: the owner enters the provider details and API key; the key is never shown again; a test is sent.
+  await page.goto(BASE + '/messaging');
+  await page.getByLabel('Phone number ID').fill('123456789012345');
+  await page.getByLabel('Approved template name').fill('daily_summary');
+  await page.getByLabel('Send to (mobile numbers)').fill('+91 98480 22338, 09876501234');
+  await page.getByLabel('API key').fill('EAAGmocksecretvalue-5678');
+  await page.getByLabel(/Send the daily summary automatically/).check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByText('Messaging settings saved').first().waitFor();
+  if (await page.getByLabel('API key').inputValue() !== '') throw new Error('the key stayed in the field');
+  if (!(await page.getByLabel('API key').getAttribute('placeholder'))?.includes('••••5678')) throw new Error('key hint not shown');
+  if ((await page.content()).includes('EAAGmocksecretvalue')) throw new Error('the API key appears in the page');
+  await page.getByRole('button', { name: 'Send test' }).click();
+  await page.getByText('Sent to 2 numbers').first().waitFor();
+  await page.getByRole('button', { name: "Send today's summary now" }).click();
+  await page.locator('tr', { hasText: 'DAILY' }).first().getByText('SENT').waitFor();
+  await page.screenshot({ path: `${OUT}/33-messaging.png`, fullPage: false });
+  step('WhatsApp: provider, template, two numbers and the API key saved; the key shown only as ••••5678 and nowhere in the page; test and daily summary sent and logged');
+
 
   if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
   console.log(`\nE2E passed. Screenshots in ${OUT}/`);
