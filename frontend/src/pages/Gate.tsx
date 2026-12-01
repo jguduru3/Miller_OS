@@ -1,3 +1,4 @@
+import { Attachments } from '../components/Attachments';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { CmrAgreementRow, BoardCard, PurchaseBill, Stage, TokenDetail, TokenView } from '../api/types';
@@ -187,6 +188,7 @@ function TokenDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           <li key={i}><b>{EVENT_LABEL[e.type] ? t(EVENT_LABEL[e.type]) : e.type}</b> · {e.actor}<small>{time(e.at)}{e.detail ? ` · ${e.detail}` : ''}</small></li>))}</ul>
         {d.events.length === 0 && <p className="muted">{t('No events recorded yet.')}</p>}
       </div>
+      <Attachments recordType="GATE_TOKEN" recordId={String(d.tokenNo)} titleHint={t('Weighbridge slip')} />
     </Drawer>
   );
 }

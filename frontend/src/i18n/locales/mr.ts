@@ -1259,6 +1259,24 @@ const mr: Table = {
   "Bank margin on receivables (%)": "येण्यांवर बँक मार्जिन (%)",
   "Receivables counted for drawing power: up to (days old)": "ड्रॉइंग पॉवरसाठी मोजली जाणारी येणी: कमाल (दिवस जुनी)",
   "Sanctioned cash-credit limit (₹; 0 = not set)": "मंजूर कॅश-क्रेडिट मर्यादा (₹; 0 = ठरवलेली नाही)",
-  "PDF / Share": "PDF / शेअर"
+  "PDF / Share": "PDF / शेअर",
+  "Attach": "जोडा",
+  "Attached; the file stays on this device": "जोडले; फाइल याच उपकरणावर राहते",
+  "Attachments": "जोडलेल्या फाइल्स",
+  "Document number": "दस्तऐवज क्रमांक",
+  "Files stay on the device that attached them; the record, its numbers and a fingerprint are saved for everyone.": "फाइल्स जोडणाऱ्या उपकरणावरच राहतात; नोंद, तिचे आकडे आणि फिंगरप्रिंट सर्वांसाठी जतन होतात.",
+  "Nothing attached yet.": "अजून काहीही जोडलेले नाही.",
+  "Open / Share": "उघडा / शेअर",
+  "Photo or PDF": "फोटो किंवा PDF",
+  "Removed": "काढले",
+  "Signed delivery copy": "सही केलेली डिलिव्हरी प्रत",
+  "This copy does not match the original (fingerprint differs).": "ही प्रत मूळशी जुळत नाही (फिंगरप्रिंट वेगळा).",
+  "Title": "शीर्षक",
+  "Valid until": "पर्यंत वैध",
+  "Weighbridge slip": "वजनकाटा पावती",
+  "Why remove it?": "हे का काढायचे?",
+  "kept on {device} (another device)": "{device} वर आहे (दुसरे उपकरण)",
+  "on this device": "या उपकरणावर",
+  "valid until {date}": "{date} पर्यंत वैध"
 };
 export default mr;

@@ -1259,6 +1259,24 @@ const ta: Table = {
   "Bank margin on receivables (%)": "வரவுகள் மீது வங்கி விளிம்பு (%)",
   "Receivables counted for drawing power: up to (days old)": "பணம் எடுக்கும் வரம்புக்குக் கணக்கிடும் வரவுகள்: அதிகபட்சம் (நாள் பழையவை)",
   "Sanctioned cash-credit limit (₹; 0 = not set)": "அனுமதிக்கப்பட்ட கேஷ்-கிரெடிட் வரம்பு (₹; 0 = அமைக்கவில்லை)",
-  "PDF / Share": "PDF / பகிர்"
+  "PDF / Share": "PDF / பகிர்",
+  "Attach": "இணை",
+  "Attached; the file stays on this device": "இணைக்கப்பட்டது; கோப்பு இந்தச் சாதனத்திலேயே இருக்கும்",
+  "Attachments": "இணைப்புகள்",
+  "Document number": "ஆவண எண்",
+  "Files stay on the device that attached them; the record, its numbers and a fingerprint are saved for everyone.": "கோப்புகள் இணைத்த சாதனத்திலேயே இருக்கும்; பதிவு, அதன் எண்கள், கைரேகை அனைவருக்கும் சேமிக்கப்படும்.",
+  "Nothing attached yet.": "இன்னும் எதுவும் இணைக்கப்படவில்லை.",
+  "Open / Share": "திற / பகிர்",
+  "Photo or PDF": "புகைப்படம் அல்லது PDF",
+  "Removed": "நீக்கப்பட்டது",
+  "Signed delivery copy": "கையொப்பமிட்ட விநியோக நகல்",
+  "This copy does not match the original (fingerprint differs).": "இந்த நகல் மூலத்துடன் பொருந்தவில்லை (கைரேகை வேறு).",
+  "Title": "தலைப்பு",
+  "Valid until": "வரை செல்லுபடி",
+  "Weighbridge slip": "எடைமேடைச் சீட்டு",
+  "Why remove it?": "இதை ஏன் நீக்க வேண்டும்?",
+  "kept on {device} (another device)": "{device} இல் உள்ளது (வேறு சாதனம்)",
+  "on this device": "இந்தச் சாதனத்தில்",
+  "valid until {date}": "{date} வரை செல்லுபடி"
 };
 export default ta;

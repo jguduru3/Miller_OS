@@ -1259,6 +1259,24 @@ const pa: Table = {
   "Bank margin on receivables (%)": "ਲੈਣਿਆਂ 'ਤੇ ਬੈਂਕ ਮਾਰਜਿਨ (%)",
   "Receivables counted for drawing power: up to (days old)": "ਡਰਾਇੰਗ ਪਾਵਰ ਲਈ ਗਿਣੇ ਲੈਣੇ: ਵੱਧ ਤੋਂ ਵੱਧ (ਦਿਨ ਪੁਰਾਣੇ)",
   "Sanctioned cash-credit limit (₹; 0 = not set)": "ਮਨਜ਼ੂਰ ਕੈਸ਼-ਕ੍ਰੈਡਿਟ ਸੀਮਾ (₹; 0 = ਤੈਅ ਨਹੀਂ)",
-  "PDF / Share": "PDF / ਸਾਂਝਾ ਕਰੋ"
+  "PDF / Share": "PDF / ਸਾਂਝਾ ਕਰੋ",
+  "Attach": "ਨੱਥੀ ਕਰੋ",
+  "Attached; the file stays on this device": "ਨੱਥੀ ਹੋਇਆ; ਫ਼ਾਈਲ ਇਸੇ ਡਿਵਾਈਸ 'ਤੇ ਰਹਿੰਦੀ ਹੈ",
+  "Attachments": "ਨੱਥੀਆਂ",
+  "Document number": "ਦਸਤਾਵੇਜ਼ ਨੰਬਰ",
+  "Files stay on the device that attached them; the record, its numbers and a fingerprint are saved for everyone.": "ਫ਼ਾਈਲਾਂ ਉਸੇ ਡਿਵਾਈਸ 'ਤੇ ਰਹਿੰਦੀਆਂ ਹਨ ਜਿਸ ਨੇ ਜੋੜੀਆਂ; ਰਿਕਾਰਡ, ਉਸਦੇ ਨੰਬਰ ਅਤੇ ਫਿੰਗਰਪ੍ਰਿੰਟ ਸਭ ਲਈ ਸੰਭਾਲੇ ਜਾਂਦੇ ਹਨ।",
+  "Nothing attached yet.": "ਅਜੇ ਕੁਝ ਨੱਥੀ ਨਹੀਂ।",
+  "Open / Share": "ਖੋਲ੍ਹੋ / ਸਾਂਝਾ ਕਰੋ",
+  "Photo or PDF": "ਫ਼ੋਟੋ ਜਾਂ PDF",
+  "Removed": "ਹਟਾਇਆ",
+  "Signed delivery copy": "ਦਸਤਖ਼ਤ ਵਾਲੀ ਡਿਲਿਵਰੀ ਕਾਪੀ",
+  "This copy does not match the original (fingerprint differs).": "ਇਹ ਕਾਪੀ ਮੂਲ ਨਾਲ ਮੇਲ ਨਹੀਂ ਖਾਂਦੀ (ਫਿੰਗਰਪ੍ਰਿੰਟ ਵੱਖਰਾ)।",
+  "Title": "ਸਿਰਲੇਖ",
+  "Valid until": "ਤੱਕ ਯੋਗ",
+  "Weighbridge slip": "ਕੰਡਾ ਪਰਚੀ",
+  "Why remove it?": "ਇਸਨੂੰ ਕਿਉਂ ਹਟਾਉਣਾ ਹੈ?",
+  "kept on {device} (another device)": "{device} 'ਤੇ ਹੈ (ਹੋਰ ਡਿਵਾਈਸ)",
+  "on this device": "ਇਸ ਡਿਵਾਈਸ 'ਤੇ",
+  "valid until {date}": "{date} ਤੱਕ ਯੋਗ"
 };
 export default pa;

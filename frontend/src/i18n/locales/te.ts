@@ -1259,6 +1259,24 @@ const te: Table = {
   "Bank margin on receivables (%)": "బకాయిలపై బ్యాంకు మార్జిన్ (%)",
   "Receivables counted for drawing power: up to (days old)": "డ్రాయింగ్ పవర్‌కు లెక్కించే బకాయిలు: గరిష్ఠం (రోజుల పాతవి)",
   "Sanctioned cash-credit limit (₹; 0 = not set)": "మంజూరైన క్యాష్-క్రెడిట్ పరిమితి (₹; 0 = నిర్ణయించలేదు)",
-  "PDF / Share": "PDF / షేర్"
+  "PDF / Share": "PDF / షేర్",
+  "Attach": "జత చేయి",
+  "Attached; the file stays on this device": "జత చేయబడింది; ఫైల్ ఈ పరికరంలోనే ఉంటుంది",
+  "Attachments": "జతపరచినవి",
+  "Document number": "పత్రం సంఖ్య",
+  "Files stay on the device that attached them; the record, its numbers and a fingerprint are saved for everyone.": "ఫైళ్లు జత చేసిన పరికరంలోనే ఉంటాయి; రికార్డు, దాని సంఖ్యలు, వేలిముద్ర అందరికీ సేవ్ అవుతాయి.",
+  "Nothing attached yet.": "ఇంకా ఏదీ జత చేయలేదు.",
+  "Open / Share": "తెరువు / షేర్",
+  "Photo or PDF": "ఫోటో లేదా PDF",
+  "Removed": "తొలగించబడింది",
+  "Signed delivery copy": "సంతకం చేసిన డెలివరీ కాపీ",
+  "This copy does not match the original (fingerprint differs).": "ఈ కాపీ మూలంతో సరిపోలదు (వేలిముద్ర వేరు).",
+  "Title": "శీర్షిక",
+  "Valid until": "వరకు చెల్లుతుంది",
+  "Weighbridge slip": "వేబ్రిడ్జ్ స్లిప్",
+  "Why remove it?": "దీన్ని ఎందుకు తొలగించాలి?",
+  "kept on {device} (another device)": "{device} లో ఉంది (మరొక పరికరం)",
+  "on this device": "ఈ పరికరంలో",
+  "valid until {date}": "{date} వరకు చెల్లుతుంది"
 };
 export default te;

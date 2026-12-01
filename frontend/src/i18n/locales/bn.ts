@@ -1259,6 +1259,24 @@ const bn: Table = {
   "Bank margin on receivables (%)": "প্রাপ্যে ব্যাংক মার্জিন (%)",
   "Receivables counted for drawing power: up to (days old)": "ড্রয়িং পাওয়ারে গোনা প্রাপ্য: সর্বোচ্চ (দিন পুরনো)",
   "Sanctioned cash-credit limit (₹; 0 = not set)": "অনুমোদিত ক্যাশ-ক্রেডিট সীমা (₹; 0 = নির্ধারিত নয়)",
-  "PDF / Share": "PDF / শেয়ার"
+  "PDF / Share": "PDF / শেয়ার",
+  "Attach": "সংযুক্ত করুন",
+  "Attached; the file stays on this device": "সংযুক্ত হয়েছে; ফাইল এই ডিভাইসেই থাকে",
+  "Attachments": "সংযুক্তি",
+  "Document number": "নথি নম্বর",
+  "Files stay on the device that attached them; the record, its numbers and a fingerprint are saved for everyone.": "ফাইল যে ডিভাইস যুক্ত করেছে সেখানেই থাকে; রেকর্ড, তার সংখ্যা ও ফিঙ্গারপ্রিন্ট সবার জন্য সংরক্ষিত হয়।",
+  "Nothing attached yet.": "এখনো কিছু সংযুক্ত হয়নি।",
+  "Open / Share": "খুলুন / শেয়ার",
+  "Photo or PDF": "ছবি বা PDF",
+  "Removed": "সরানো হয়েছে",
+  "Signed delivery copy": "স্বাক্ষরিত ডেলিভারি কপি",
+  "This copy does not match the original (fingerprint differs).": "এই কপি মূলের সঙ্গে মেলে না (ফিঙ্গারপ্রিন্ট আলাদা)।",
+  "Title": "শিরোনাম",
+  "Valid until": "পর্যন্ত বৈধ",
+  "Weighbridge slip": "ওজনসেতুর স্লিপ",
+  "Why remove it?": "কেন সরাবেন?",
+  "kept on {device} (another device)": "{device}-এ আছে (অন্য ডিভাইস)",
+  "on this device": "এই ডিভাইসে",
+  "valid until {date}": "{date} পর্যন্ত বৈধ"
 };
 export default bn;

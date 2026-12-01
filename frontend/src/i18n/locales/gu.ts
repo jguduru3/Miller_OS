@@ -1259,6 +1259,24 @@ const gu: Table = {
   "Bank margin on receivables (%)": "લેણી પર બેંક માર્જિન (%)",
   "Receivables counted for drawing power: up to (days old)": "ડ્રોઇંગ પાવર માટે ગણાતી લેણી: વધુમાં વધુ (દિવસ જૂની)",
   "Sanctioned cash-credit limit (₹; 0 = not set)": "મંજૂર કૅશ-ક્રેડિટ મર્યાદા (₹; 0 = નક્કી નથી)",
-  "PDF / Share": "PDF / શેર"
+  "PDF / Share": "PDF / શેર",
+  "Attach": "જોડો",
+  "Attached; the file stays on this device": "જોડાયું; ફાઇલ આ જ ઉપકરણ પર રહે છે",
+  "Attachments": "જોડાણો",
+  "Document number": "દસ્તાવેજ નંબર",
+  "Files stay on the device that attached them; the record, its numbers and a fingerprint are saved for everyone.": "ફાઇલો જોડનાર ઉપકરણ પર જ રહે છે; રેકોર્ડ, તેના આંકડા અને ફિંગરપ્રિન્ટ બધા માટે સચવાય છે.",
+  "Nothing attached yet.": "હજી કંઈ જોડાયું નથી.",
+  "Open / Share": "ખોલો / શેર",
+  "Photo or PDF": "ફોટો અથવા PDF",
+  "Removed": "દૂર કર્યું",
+  "Signed delivery copy": "સહી કરેલી ડિલિવરી નકલ",
+  "This copy does not match the original (fingerprint differs).": "આ નકલ મૂળ સાથે મેળ ખાતી નથી (ફિંગરપ્રિન્ટ જુદું).",
+  "Title": "શીર્ષક",
+  "Valid until": "સુધી માન્ય",
+  "Weighbridge slip": "વજનકાંટા સ્લિપ",
+  "Why remove it?": "આ કેમ દૂર કરવું?",
+  "kept on {device} (another device)": "{device} પર છે (બીજું ઉપકરણ)",
+  "on this device": "આ ઉપકરણ પર",
+  "valid until {date}": "{date} સુધી માન્ય"
 };
 export default gu;
