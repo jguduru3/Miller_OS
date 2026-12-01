@@ -785,6 +785,37 @@ try {
   if (await page.getByTestId(`plan-${tomorrow}-A-1121`).count() !== 0) throw new Error('removed plan still shown');
   step("production plan: tomorrow's shift A for 1121 (60 MT, 62%); a second plan for the shift refused; changed to 65 MT; removed");
 
+  // Grades in production (through the API, as the floor's tablet would), then grade-wise yield and the bank statement.
+  const otok = await tokenFor('OWNER');
+  const api = async (method, path, body) => { const r = await fetch(BASE + path, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + otok }, body: body ? JSON.stringify(body) : undefined });
+    const t = await r.text(); return { status: r.status, body: t ? JSON.parse(t) : null }; };
+  const me = (await api('GET', '/api/v1/me')).body, plantId = me.plants[0].id;
+  const paddy = (await api('GET', `/api/v1/stock/plants/${plantId}/balance`)).body.find((x) => x.item.startsWith('PADDY') && x.qty_mt >= 1);
+  if (!paddy) throw new Error('no paddy in stock for the grades step');
+  const gv = 'PB1509';   // a variety only this step mills, so its yield is this lot's alone (yield pools a variety's lots)
+  await api('POST', '/api/v1/items/presets', { variety: gv, process: 'RAW', basmati: true });
+  const glot = (await api('POST', '/api/v1/production/lots', { plantId, kind: 'MILLING', variety: gv, plannedMt: 1, machine: 'Line 1' })).body;
+  await api('POST', `/api/v1/production/lots/${glot.id}/inputs`, { location: paddy.location, item: paddy.item, kg: 1000 });
+  const wrongGrade = await api('POST', `/api/v1/production/lots/${glot.id}/outputs`, { fraction: 'HEAD_RICE', kg: 100, location: 'Godown A', item: `RICE-${gv}-DUBAR` });
+  if (wrongGrade.status !== 422 || !/cannot record head rice/.test(wrongGrade.body.detail)) throw new Error('Dubar accepted as head rice: ' + JSON.stringify(wrongGrade.body));
+  for (const [fraction, kg, item] of [['HEAD_RICE', 600, `RICE-${gv}-FULL`], ['BROKEN', 90, `RICE-${gv}-DUBAR`], ['BROKEN', 40, `RICE-${gv}-MONGRA`], ['BRAN', 80, null], ['HUSK', 180, null]]) {
+    const r = await api('POST', `/api/v1/production/lots/${glot.id}/outputs`, { fraction, kg, location: 'Godown A', item });
+    if (r.status !== 200) throw new Error(`output ${fraction} refused: ` + JSON.stringify(r.body));
+  }
+  const closedG = await api('POST', `/api/v1/production/lots/${glot.id}/close`, {});
+  if (closedG.status !== 200) throw new Error('grade lot not closed: ' + JSON.stringify(closedG.body));
+  await page.goto(BASE + '/reports');
+  await page.getByLabel('From', { exact: true }).first().fill(ist(30));
+  const dubarRow = page.getByTestId(`grade-${gv}-RICE-${gv}-DUBAR`);
+  await dubarRow.getByText('9.0%').waitFor();
+  await page.getByText('Grade-wise yield').first().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${OUT}/31-grade-yield.png`, fullPage: false });
+  await page.goto(BASE + '/bank');
+  await page.getByTestId('drawing-power').waitFor();
+  await page.locator('tr', { hasText: `RICE-${gv}-DUBAR` }).getByText('no rate').waitFor();
+  await page.screenshot({ path: `${OUT}/32-bank.png`, fullPage: false });
+  step(`grades: ${gv} lot milled into full grain, Dubar 9% and Mongra (Dubar refused as head rice); grade-wise yield shown; bank statement with drawing power, Dubar flagged without a rate`);
+
 
   if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
   console.log(`\nE2E passed. Screenshots in ${OUT}/`);

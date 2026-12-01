@@ -102,6 +102,7 @@ public final class Harness {
     if (only.isEmpty() || only.contains("import")) scenario("import", in.millos.app.importer.ImportScenario::run);
     if (only.isEmpty() || only.contains("platform")) scenario("platform", in.millos.app.platform.PlatformScenario::run);
     if (only.isEmpty() || only.contains("plans")) scenario("plans", in.millos.app.production.PlanScenario::run);
+    if (only.isEmpty() || only.contains("grades")) scenario("grades", in.millos.app.production.GradeScenario::run);
     if (only.isEmpty() || only.contains("audit")) scenario("audit", in.millos.app.audit.AuditScenario::run);
     System.out.println("\nService scenarios: " + (pass + fail) + "  passed: " + pass + "  failed: " + fail);
     System.exit(fail == 0 ? 0 : 1);

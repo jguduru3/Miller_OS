@@ -31,6 +31,11 @@ public class ReportsController {
   }
 
   /** Margins show costs, so they are for those who see the accounts (owner, mill manager, accountant, CA). */
+  @GetMapping("/plants/{plantId}/grade-yield") @PreAuthorize("@perm.can('PRODUCTION','VIEW') or @perm.can('ACCOUNTS','VIEW')")
+  public List<Map<String, Object>> gradeYield(@PathVariable UUID plantId, @RequestParam LocalDate from, @RequestParam LocalDate to) {
+    return reports.gradeYield(plantId, from, to);
+  }
+
   @GetMapping("/plants/{plantId}/lot-margins") @PreAuthorize("@perm.can('ACCOUNTS','VIEW')")
   public List<Map<String, Object>> lotMargins(@PathVariable UUID plantId, @RequestParam LocalDate from, @RequestParam LocalDate to) {
     return reports.lotMargins(plantId, from, to);

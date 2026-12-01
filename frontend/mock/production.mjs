@@ -109,7 +109,15 @@ export function productionRoute({ p, m, url, body, ctx, mill, rule, need, Proble
     rule(body.kg > 0, 'Output quantity must be positive'); rule(l.inputKg > 0, `Issue material into lot ${l.lotNo} before recording output`);
     const total = Object.values(l.outputsKg).reduce((a, b) => a + b, 0) + body.kg;
     rule(total <= l.inputKg, `Outputs of lot ${l.lotNo} would be ${total} kg, more than the ${l.inputKg} kg issued in; check the entry or issue more material`);
-    const item = itemFor(body.fraction, l.variety, l.custody);
+    let item = itemFor(body.fraction, l.variety, l.custody);
+    if (body.item) {   // a catalogue grade instead of the standard item (as OutputItems.fits)
+      const code = String(body.item).trim().toUpperCase(), c = (mill.items ?? []).find((i) => i.code === code && i.active !== false);
+      rule(!l.custody, "A custody lot's output stays custody rice; it does not take a grade");
+      rule(c, `${code} is not in the item catalogue; add it under Items and grades`);
+      const fits = { HEAD_RICE: ['RICE'], BROKEN: ['BROKEN'], REJECTION: ['BROKEN'], BRAN: ['BYPRODUCT'], HUSK: ['BYPRODUCT'], OTHER: ['OTHER', 'BYPRODUCT'] }[body.fraction] ?? [];
+      rule(fits.includes(c.kind), `${code} is a ${c.kind.toLowerCase()} item and cannot record ${body.fraction.toLowerCase().replace('_', ' ')}`);
+      item = code;
+    }
     if (item) { rule(body.location, `Choose where the ${body.fraction} was stored`); move(body.location, item, body.kg / 1000); }
     l.outputsKg[body.fraction] = r3((l.outputsKg[body.fraction] ?? 0) + body.kg);
     record(l, { kind: 'OUTPUT', fraction: body.fraction, kg: body.kg, location: item ? body.location : null, item });

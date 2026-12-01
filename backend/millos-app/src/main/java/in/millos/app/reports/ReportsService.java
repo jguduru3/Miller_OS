@@ -147,6 +147,45 @@ public class ReportsService {
 
   /** Gross margin of milling lots closed in the period: outputs at recent selling prices against paddy at recent landed cost. */
   @Transactional(readOnly = true)
+  /**
+   * Grade-wise yield: for milling lots closed in the period, each output item's share of the paddy put in, by variety
+   * (reversed outputs netted off). Items are the grades recorded at output (for example RICE-1121-DUBAR), or the fraction's
+   * standard item.
+   */
+  public List<Map<String, Object>> gradeYield(UUID plantId, LocalDate from, LocalDate to) {
+    if (from == null || to == null || from.isAfter(to)) throw new ReportRuleViolation("Choose a period: from date on or before to date");
+    if (java.time.temporal.ChronoUnit.DAYS.between(from, to) > 366) throw new ReportRuleViolation("Choose at most one year at a time");
+    List<Map<String, Object>> rows = jdbc.sql("""
+        with lots as (select id, upper(trim(variety)) as variety from production_lot where plant_id = ? and kind = 'MILLING' and status = 'CLOSED'
+                      and (closed_at at time zone 'Asia/Kolkata')::date between ? and ?),
+             outs as (select m.lot_id, coalesce(m.item, m.fraction) as item, m.fraction, m.kg from lot_movement m join lots l on l.id = m.lot_id where m.kind = 'OUTPUT'
+                      union all
+                      select o.lot_id, coalesce(o.item, o.fraction), o.fraction, -r.kg from lot_movement r join lots l on l.id = r.lot_id
+                      join lot_movement o on o.tenant_id = r.tenant_id and o.id = r.reverses_id where r.kind = 'REVERSAL' and o.kind = 'OUTPUT'),
+             inp as (select l.variety, sum(lo.kg) as kg, count(*) as lots from lots l join lot_output lo on lo.lot_id = l.id and lo.fraction = 'INPUT' group by l.variety)
+        select i.variety, i.kg as input_kg, i.lots, o.fraction, o.item, sum(o.kg) as kg, max(im.name) as name, max(im.grade) as grade
+        from outs o join lots l on l.id = o.lot_id join inp i on i.variety = l.variety
+        left join item_master im on im.tenant_id = current_tenant() and im.code = o.item
+        group by i.variety, i.kg, i.lots, o.fraction, o.item having sum(o.kg) > 0
+        order by i.variety, array_position(array['HEAD_RICE','BROKEN','REJECTION','BRAN','HUSK','OTHER','MOISTURE_LOSS'], o.fraction), sum(o.kg) desc""")
+        .params(plantId, java.sql.Date.valueOf(from), java.sql.Date.valueOf(to)).query().listOfRows();
+    Map<String, Map<String, Object>> byVariety = new java.util.LinkedHashMap<>();
+    for (Map<String, Object> r : rows) {
+      Map<String, Object> v = byVariety.computeIfAbsent((String) r.get("variety"), k -> {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("variety", k); m.put("lots", r.get("lots")); m.put("inputKg", r.get("input_kg")); m.put("grades", new ArrayList<Map<String, Object>>());
+        return m;
+      });
+      BigDecimal kg = (BigDecimal) r.get("kg"), input = (BigDecimal) r.get("input_kg");
+      Map<String, Object> g = new java.util.LinkedHashMap<>();
+      g.put("item", r.get("item")); g.put("name", r.get("name")); g.put("grade", r.get("grade")); g.put("fraction", r.get("fraction")); g.put("kg", kg);
+      g.put("pct", kg.multiply(BigDecimal.valueOf(100)).divide(input, 2, java.math.RoundingMode.HALF_UP));
+      @SuppressWarnings("unchecked") List<Map<String, Object>> gs = (List<Map<String, Object>>) v.get("grades");
+      gs.add(g);
+    }
+    return new ArrayList<>(byVariety.values());
+  }
+
   public List<Map<String, Object>> lotMargins(UUID plantId, LocalDate from, LocalDate to) {
     if (from == null || to == null || from.isAfter(to)) throw new ReportRuleViolation("Choose a period: from date on or before to date");
     if (java.time.temporal.ChronoUnit.DAYS.between(from, to) > 366) throw new ReportRuleViolation("Choose at most one year at a time");

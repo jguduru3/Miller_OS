@@ -43,6 +43,8 @@ export function AlertList({ alerts, limit }: { alerts: AlertRow[]; limit?: numbe
   );
 }
 
+interface GradeYield { variety: string; lots: number; inputKg: number; grades: { item: string; name: string | null; grade: string | null; fraction: string; kg: number; pct: number }[] }
+
 export function Reports() {
   const { api } = useAuth();
   const { plantId, me } = usePlant();
@@ -51,6 +53,7 @@ export function Reports() {
   const [day, setDay] = useState(today());
   const [period, setPeriod] = useState({ from: today().slice(0, 8) + '01', to: today() });
   const daily = useQuery({ queryKey: ['daily', plantId, day], queryFn: () => api.get<{ summary: DailySummaryView; text: string }>(`/api/v1/reports/plants/${plantId}/daily?date=${day}`), enabled: !!plantId });
+  const gradeYield = useQuery({ queryKey: ['grade-yield', plantId, period.from, period.to], queryFn: () => api.get<GradeYield[]>(`/api/v1/reports/plants/${plantId}/grade-yield?from=${period.from}&to=${period.to}`) });
   const margins = useQuery({ queryKey: ['lot-margins', plantId, period.from, period.to], queryFn: () => api.get<LotMarginRow[]>(`/api/v1/reports/plants/${plantId}/lot-margins?from=${period.from}&to=${period.to}`),
     enabled: !!plantId && can(me.roles, 'ACCOUNTS', 'VIEW') });
   const s = daily.data?.summary;
@@ -114,6 +117,16 @@ export function Reports() {
               })}</tbody>
             </table></div></>)}
         </Card>)}
+        <Card className="mt" title={t('Grade-wise yield')} sub={t('Each output grade as a share of the paddy milled, for milling lots closed in the period.')}>
+          {!gradeYield.data ? <Skeleton /> : gradeYield.data.length === 0 ? <p className="muted">{t('No milling lots closed in this period.')}</p> : gradeYield.data.map((v) => (
+            <div key={v.variety} className="mt">
+              <b>{v.variety}</b> <span className="muted">· {t('{n} lots, {mt} MT paddy', { n: String(v.lots), mt: num(Number(v.inputKg) / 1000, 1) })}</span>
+              <div className="tblwrap"><table className="tbl"><tbody>{v.grades.map((g) => (
+                <tr key={g.item} data-testid={`grade-${v.variety}-${g.item}`}><td>{g.name ?? g.item}</td>
+                  <td style={{ width: '45%' }}><div style={{ background: 'var(--blue-050)', height: 8, borderRadius: 4 }}><div style={{ width: `${Math.min(100, Number(g.pct))}%`, background: 'var(--blue)', height: 8, borderRadius: 4 }} /></div></td>
+                  <td className="num">{num(Number(g.pct), 1)}%</td><td className="num muted">{num(Number(g.kg))} kg</td></tr>))}</tbody></table></div>
+            </div>))}
+        </Card>
     </>
   );
 }

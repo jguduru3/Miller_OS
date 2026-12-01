@@ -59,7 +59,7 @@ public final class AdminScenario {
     refused("nor can she switch herself off", AdminRuleViolation.class, "switch yourself off", () -> a.setActive(lakshmi, false, "going on leave", LAKSHMI));
 
     List<Map<String, Object>> settings = tx(() -> a.settings());
-    ok("27 settings listed with defaults (payment approval ₹1,00,000)", settings.size() == 27 && settings.stream()
+    ok("31 settings listed with defaults (payment approval ₹1,00,000)", settings.size() == 31 && settings.stream()
         .anyMatch(s -> "paymentApprovalInr".equals(s.get("key")) && new BigDecimal("100000").compareTo((BigDecimal) s.get("value")) == 0));
     refused("raising the payment approval limit needs a reason", AdminRuleViolation.class, "Give the reason", () -> a.setSetting("accounts", "paymentApprovalInr", new SettingRequest("250000", null), LAKSHMI));
     refused("a value outside the limits is refused", AdminRuleViolation.class, "between 0.1 and 5", () -> a.setSetting("production", "massBalanceTolerancePct", new SettingRequest("12", "testing"), LAKSHMI));

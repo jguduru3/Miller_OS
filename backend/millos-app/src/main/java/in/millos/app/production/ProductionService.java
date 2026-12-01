@@ -44,7 +44,10 @@ public class ProductionService {
 
   public record OpenLotRequest(UUID plantId, String kind, String variety, BigDecimal plannedMt, String machine) {}
   public record IssueRequest(String location, String item, BigDecimal kg, UUID sourceLotId) {}
-  public record OutputRequest(String fraction, BigDecimal kg, String location) {}
+  /** item: optionally a catalogue grade (for example RICE-1121-DUBAR) instead of the fraction's standard item. */
+  public record OutputRequest(String fraction, BigDecimal kg, String location, String item) {
+    public OutputRequest(String fraction, BigDecimal kg, String location) { this(fraction, kg, location, null); }
+  }
   public record ReverseRequest(Long movementId, String reason) {}
   public record ReasonRequest(String reason) {}
   public record LotView(UUID id, String lotNo, String kind, String status, Boolean custody, BigDecimal inputKg, Map<String, BigDecimal> outputsKg,
@@ -111,6 +114,14 @@ public class ProductionService {
     Fraction f = fraction(r.fraction());
     s.lot().recordOutput(f, r.kg(), op);
     var item = OutputItems.itemFor(f, s.variety(), Boolean.TRUE.equals(s.lot().custody()));
+    if (r.item() != null && !r.item().isBlank()) {
+      String code = r.item().trim().toUpperCase();
+      if (Boolean.TRUE.equals(s.lot().custody())) throw new ProductionRuleViolation("A custody lot's output stays custody rice; it does not take a grade");
+      String kind = jdbc.sql("select kind from item_master where tenant_id = current_tenant() and code = ? and active").param(code).query(String.class).optional()
+          .orElseThrow(() -> new ProductionRuleViolation(code + " is not in the item catalogue; add it under Items and grades"));
+      if (!OutputItems.fits(f, kind)) throw new ProductionRuleViolation(code + " is a " + kind.toLowerCase() + " item and cannot record " + f.name().toLowerCase().replace('_', ' '));
+      item = java.util.Optional.of(code);
+    }
     if (item.isPresent()) {
       if (r.location() == null || r.location().isBlank()) throw new ProductionRuleViolation("Choose where the " + f + " was stored");
       stock(s, r.location(), item.get(), "OUTPUT", r.kg(), "Output of " + s.lot().lotNo());

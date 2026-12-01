@@ -31,7 +31,9 @@ export function Sales() {
   const approver = me.roles.some((r) => r === 'OWNER' || r === 'MILL_MANAGER');
   const custs = customers.data ?? [];
   const rows = orders.data ?? [];
-  const items = [...new Set((stock.data ?? []).map((s) => s.item))];
+  const catalogue = useQuery({ queryKey: ['items'], queryFn: () => api.get<{ code: string; kind: string; active: boolean }[]>('/api/v1/items') });
+  // Stock items and the catalogue's saleable items (rice grades, broken, by-products), for the order lines.
+  const items = [...new Set([...(stock.data ?? []).map((s) => s.item), ...(catalogue.data ?? []).filter((c) => c.active && c.kind !== 'PADDY').map((c) => c.code)])];
   const [cust, setCust] = useState({ name: '', gstin: '', stateCode: '', creditLimitInr: '' });
   const [order, setOrder] = useState({ customerId: '', quotation: false });
   const [lines, setLines] = useState<Line[]>([{ item: '', qtyMt: '', ratePerQtl: '', gstPct: '5' }]);

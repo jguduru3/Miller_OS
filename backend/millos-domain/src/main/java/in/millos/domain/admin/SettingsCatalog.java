@@ -56,6 +56,10 @@ public final class SettingsCatalog {
     num("labour", "esiEmployeePct", "0", "5", "0.75", "ESI: employee share (%)", true);
     num("labour", "esiEmployerPct", "0", "10", "3.25", "ESI: employer share (%)", true);
     num("labour", "esiWageLimitMonthly", "0", "100000", "21000", "ESI: covers wages up to (₹ per month)", true);
+    num("bank", "stockMarginPct", "0", "75", "25", "Bank margin on stock (%)", true);
+    num("bank", "receivablesMarginPct", "0", "75", "40", "Bank margin on receivables (%)", true);
+    num("bank", "receivableMaxAgeDays", "30", "180", "90", "Receivables counted for drawing power: up to (days old)", true);
+    num("bank", "sanctionedLimitInr", "0", "10000000000", "0", "Sanctioned cash-credit limit (₹; 0 = not set)", true);
   }
 
   private SettingsCatalog() {}

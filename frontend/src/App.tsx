@@ -27,6 +27,7 @@ import { Branding } from './pages/Branding';
 import { Platform } from './pages/Platform';
 import { Items } from './pages/Items';
 import { Plan } from './pages/Plan';
+import { Bank } from './pages/Bank';
 import { Stock } from './pages/Stock';
 import { Weighbridges } from './pages/Weighbridges';
 import { Shell } from './shell/Shell';
@@ -55,6 +56,7 @@ export function App() {
       <Routes>
         {pages.includes('dashboard') && <Route path="/dashboard" element={<Dashboard />} />}
         {pages.includes('items') && <Route path="/items" element={<Items />} />}
+        {pages.includes('bank') && <Route path="/bank" element={<Bank />} />}
         {pages.includes('plan') && <Route path="/plan" element={<Plan />} />}
         {pages.includes('branding') && <Route path="/branding" element={<Branding />} />}
         {/* /mills, not /platform: /platform/** is the platform API's path */}

@@ -14,6 +14,9 @@ const KINDS: { kind: string; label: MessageKey }[] = [
   { kind: 'MILLING', label: 'Milling' }, { kind: 'PARBOIL', label: 'Parboiling' }, { kind: 'SORTEX', label: 'Sortex' }, { kind: 'PACKING', label: 'Packing' },
 ];
 const KIND_LABEL: Record<string, MessageKey> = Object.fromEntries(KINDS.map((k) => [k.kind, k.label]));
+interface CatalogueItem { code: string; name: string; kind: string; variety: string | null; active: boolean }
+/** Which catalogue kind records each fraction (as OutputItems.fits on the server). */
+const GRADE_KIND: Partial<Record<Fraction, string>> = { HEAD_RICE: 'RICE', BROKEN: 'BROKEN', REJECTION: 'BROKEN', BRAN: 'BYPRODUCT', HUSK: 'BYPRODUCT', OTHER: 'OTHER' };
 const FRACTIONS: { f: Fraction; label: MessageKey; colour: string }[] = [
   { f: 'HEAD_RICE', label: 'Head rice', colour: 'var(--c1)' }, { f: 'BROKEN', label: 'Broken', colour: 'var(--c2)' },
   { f: 'REJECTION', label: 'Rejection', colour: 'var(--c3)' }, { f: 'BRAN', label: 'Bran', colour: 'var(--c4)' },
@@ -100,6 +103,7 @@ function LotDrawer({ id, lots, onClose }: { id: string; lots: LotRow[]; onClose:
   const q = useQuery({ queryKey: ['lot', id], queryFn: () => api.get<LotDetail>(`/api/v1/production/lots/${id}`) });
   const qcState = useQuery({ queryKey: ['qc-lot', id], queryFn: () => api.get<QcLotStatus>(`/api/v1/qc/lots/${id}/status`) });
   const stock = useQuery({ queryKey: ['stock', plantId], queryFn: () => api.get<StockRow[]>(`/api/v1/stock/plants/${plantId}/balance`), enabled: !!plantId });
+  const catalogue = useQuery({ queryKey: ['items'], queryFn: () => api.get<CatalogueItem[]>('/api/v1/items') });
   const refresh = () => { qc.invalidateQueries({ queryKey: ['lot', id] }); qc.invalidateQueries({ queryKey: ['lots'] }); qc.invalidateQueries({ queryKey: ['stock'] }); };
   const act = useMutation({
     mutationFn: ({ path, body }: { path: string; body: unknown }) => api.post<LotView>(`/api/v1/production/lots/${id}/${path}`, body),
@@ -107,7 +111,7 @@ function LotDrawer({ id, lots, onClose }: { id: string; lots: LotRow[]; onClose:
     onError: (e: Error) => toast(ts(e.message), true),
   });
   const [issue, setIssue] = useState({ from: '', kg: '', sourceLotId: '' });
-  const [output, setOutput] = useState({ fraction: 'HEAD_RICE' as Fraction, kg: '', location: 'Godown A' });
+  const [output, setOutput] = useState({ fraction: 'HEAD_RICE' as Fraction, kg: '', location: 'Godown A', item: '' });
   const [closeReason, setCloseReason] = useState('');
   const [reopenReason, setReopenReason] = useState('');
   const [reverse, setReverse] = useState<{ id: number; reason: string } | null>(null);
@@ -163,10 +167,13 @@ function LotDrawer({ id, lots, onClose }: { id: string; lots: LotRow[]; onClose:
         <div className="card" style={{ padding: 16 }}>
           <div className="eyebrow">{t('Record output')}</div>
           <form className="formgrid" onSubmit={(e) => { e.preventDefault();
-            act.mutate({ path: 'outputs', body: { fraction: output.fraction, kg: Number(output.kg), location: output.fraction === 'MOISTURE_LOSS' ? null : output.location } }, { onSuccess: () => setOutput({ ...output, kg: '' }) }); }}>
-            <label className="f">{t('Fraction')}<select value={output.fraction} onChange={(e) => setOutput({ ...output, fraction: e.target.value as Fraction })}>{FRACTIONS.map((x) => <option key={x.f} value={x.f}>{t(x.label)}</option>)}</select></label>
+            act.mutate({ path: 'outputs', body: { fraction: output.fraction, kg: Number(output.kg), location: output.fraction === 'MOISTURE_LOSS' ? null : output.location, item: output.item || null } }, { onSuccess: () => setOutput({ ...output, kg: '' }) }); }}>
+            <label className="f">{t('Fraction')}<select value={output.fraction} onChange={(e) => setOutput({ ...output, fraction: e.target.value as Fraction, item: '' })}>{FRACTIONS.map((x) => <option key={x.f} value={x.f}>{t(x.label)}</option>)}</select></label>
             <label className="f">{t('Quantity (kg)')}<input required type="number" min="1" step="1" value={output.kg} onChange={(e) => setOutput({ ...output, kg: e.target.value })} /></label>
             {output.fraction !== 'MOISTURE_LOSS' && <label className="f">{t('Stored at')}<select value={output.location} onChange={(e) => setOutput({ ...output, location: e.target.value })}>{STORES.map((s) => <option key={s}>{s}</option>)}</select></label>}
+            {(() => { const grades = (catalogue.data ?? []).filter((c) => c.active && c.kind === GRADE_KIND[output.fraction] && (!c.variety || c.variety === (d.variety ?? '').toUpperCase()));
+              return !d.custody && grades.length > 0 && <label className="f">{t('Grade')}<select value={output.item} onChange={(e) => setOutput({ ...output, item: e.target.value })}>
+                <option value="">{t('Standard item')}</option>{grades.map((g) => <option key={g.code} value={g.code}>{g.name}</option>)}</select></label>; })()}
             <div style={{ alignSelf: 'end' }}><button className="btn primary" disabled={act.isPending}>{t('Record')}</button></div>
           </form>
         </div>)}

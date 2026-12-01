@@ -27,4 +27,18 @@ public final class OutputItems {
 
   /** Material from a custody item (CMR or job work) makes the lot a custody lot. */
   public static boolean isCustodyItem(String item) { return item != null && item.toUpperCase().startsWith("CUSTODY-"); }
+
+  /**
+   * Whether a catalogue item of this kind can record this fraction: head rice as full grain (RICE), broken and
+   * rejection as a broken grade (BROKEN), bran and husk as by-products, anything as OTHER only for OTHER.
+   */
+  public static boolean fits(Fraction f, String kind) {
+    if (kind == null) return false;
+    return switch (f) {
+      case HEAD_RICE -> kind.equals("RICE");
+      case BROKEN, REJECTION -> kind.equals("BROKEN");
+      case BRAN, HUSK -> kind.equals("BYPRODUCT");
+      default -> kind.equals("OTHER") || kind.equals("BYPRODUCT");
+    };
+  }
 }

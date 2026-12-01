@@ -324,6 +324,19 @@ C 22-06 the next morning, India time) and variety, with a target head rice yield
 variety opened during the shift; a shift is MET at 95% of plan, a yield more than 2 points under target is flagged. A plan
 cannot be made for a shift already over, nor changed or removed once its shift has ended (V28 trigger).
 
+## Grades in production, grade-wise yield and the bank stock statement
+
+A lot output may name a catalogue grade (`item` on `/outputs`): head rice takes a RICE item, broken and rejection a
+BROKEN grade (Dubar, Mongra...), bran and husk a by-product; custody lots never take a grade. `GET
+/api/v1/reports/plants/{id}/grade-yield?from&to`: per variety, each output item's share of the paddy milled in lots
+closed in the period, reversed outputs netted off.
+
+`GET /api/v1/accounts/plants/{id}/bank-statement?asOf=`: stock on the date valued item by item (paddy at the last 90 days'
+landed cost, rice and by-products at the last 90 days' selling price, else the opening rate; items without a rate named,
+not guessed); custody (CMR) stock apart; receivables up to the bank's age; sundry creditors; drawing power = stock less
+margin + receivables less margin − creditors, never below zero, capped at the sanctioned limit. Margins, receivables age
+and the limit are mill settings (`bank`), from the sanction letter.
+
 ## Operations
 
 **Upgrading a live system:** read [docs/release-modules-1-12.md](docs/release-modules-1-12.md) first. Before merging a

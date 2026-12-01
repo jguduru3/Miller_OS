@@ -32,6 +32,10 @@ const SETTINGS = [
   ['labour', 'esiEmployeePct', 'NUMBER', 0, 5, 0.75, 'ESI: employee share (%)', true],
   ['labour', 'esiEmployerPct', 'NUMBER', 0, 10, 3.25, 'ESI: employer share (%)', true],
   ['labour', 'esiWageLimitMonthly', 'NUMBER', 0, 100000, 21000, 'ESI: covers wages up to (₹ per month)', true],
+  ['bank', 'stockMarginPct', 'NUMBER', 0, 75, 25, 'Bank margin on stock (%)', true],
+  ['bank', 'receivablesMarginPct', 'NUMBER', 0, 75, 40, 'Bank margin on receivables (%)', true],
+  ['bank', 'receivableMaxAgeDays', 'NUMBER', 30, 180, 90, 'Receivables counted for drawing power: up to (days old)', true],
+  ['bank', 'sanctionedLimitInr', 'NUMBER', 0, 10000000000, 0, 'Sanctioned cash-credit limit (₹; 0 = not set)', true],
 ].map((a) => a[2] === 'CHOICE' ? { group: a[0], key: a[1], type: a[2], choices: a[3], min: null, max: null, default: a[5], label: a[6], sensitive: a[7] }
   : { group: a[0], key: a[1], type: a[2], choices: [], min: a[3], max: a[4], default: a[5], label: a[6], sensitive: a[7] });
 

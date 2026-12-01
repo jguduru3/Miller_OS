@@ -5,7 +5,7 @@ describe('access (mirrors the backend AccessPolicy)', () => {
     expect(navFor(['WEIGHBRIDGE_OPERATOR'])).toEqual(['gate']);
   });
   it('owner sees every built module', () => {
-    expect(navFor(['OWNER'])).toEqual(['dashboard', 'reports', 'gate', 'production', 'qc', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'stock', 'maintenance', 'energy', 'labour', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'items', 'plan']);
+    expect(navFor(['OWNER'])).toEqual(['dashboard', 'reports', 'gate', 'production', 'qc', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'stock', 'maintenance', 'energy', 'labour', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'items', 'plan', 'bank']);
   });
   it('only the owner manages users and settings; purchase and accounts staff keep the party master', () => {
     expect(navFor(['MILL_MANAGER'])).not.toContain('users');
@@ -25,7 +25,7 @@ describe('access (mirrors the backend AccessPolicy)', () => {
     expect(can(['SALES'], 'SALES', 'CANCEL')).toBe(false);
   });
   it('chartered accountant sees the dashboard and accounts, read only, and cannot act at the gate', () => {
-    expect(navFor(['CA'])).toEqual(['dashboard', 'reports', 'accounts', 'gst', 'parties', 'audit']);
+    expect(navFor(['CA'])).toEqual(['dashboard', 'reports', 'accounts', 'gst', 'parties', 'audit', 'bank']);
     expect(navFor(['ACCOUNTANT'])).toContain('labour');
     expect(navFor(['CA'])).not.toContain('labour');
     // Import: whoever approves that kind of record; the page offers only what they may import.

@@ -19,8 +19,14 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/accounts")
 public class AccountsController {
+
+  /** The monthly stock statement for the bank, with the drawing power on the cash-credit limit. */
+  @GetMapping("/plants/{plantId}/bank-statement") @PreAuthorize("@perm.can('ACCOUNTS','VIEW')")
+  public Map<String, Object> bankStatement(@PathVariable UUID plantId, @RequestParam java.time.LocalDate asOf) { return bank.statement(plantId, asOf); }
+
   private final AccountsService accounts;
-  public AccountsController(AccountsService accounts) { this.accounts = accounts; }
+  private final BankStatementService bank;
+  public AccountsController(AccountsService accounts, BankStatementService bank) { this.accounts = accounts; this.bank = bank; }
 
   public record ReceiptBody(@NotNull UUID plantId, @NotNull UUID customerId, @NotNull BigDecimal amount, @NotBlank String mode, String reference, LocalDate receivedOn) {}
   public record PaymentBody(@NotNull UUID plantId, @NotEmpty List<UUID> billIds, @NotNull BigDecimal amount, @NotBlank String mode, String reference) {}
