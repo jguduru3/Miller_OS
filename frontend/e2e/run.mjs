@@ -676,7 +676,7 @@ try {
   await stranger.goto(BASE + '/dashboard'); await stranger.getByText('No access to Demo Rice Mill').waitFor(); await stranger.screenshot({ path: `${OUT}/17-not-a-user.png` });
   if (await stranger.getByRole('link', { name: 'Sales & dispatch' }).count() > 0) throw new Error('a token not on the list still opened Sales');
   const acct = await as('ACCOUNTANT');
-  await acct.goto(BASE + '/accounts'); await acct.getByRole('link', { name: 'Accounts' }).waitFor();
+  await acct.goto(BASE + '/accounts'); await acct.getByRole('link', { name: 'Accounts', exact: true }).waitFor();
   await page.reload(); await page.locator('tr', { hasText: 'Lakshmi' }).getByText('Active', { exact: true }).waitFor();
   step('accountant invited and linked at first sign-in; a token not on the list opens nothing');
 
@@ -685,7 +685,7 @@ try {
   await page.getByRole('button', { name: 'Switch off' }).last().click();
   await page.getByText('Lakshmi is switched off').first().waitFor();
   await acct.reload(); await acct.getByText(/this mill has not given you a role/).waitFor();
-  if (await acct.getByRole('link', { name: 'Accounts' }).count() > 0) throw new Error('switched-off user still sees Accounts');
+  if (await acct.getByRole('link', { name: 'Accounts', exact: true }).count() > 0) throw new Error('switched-off user still sees Accounts');
   await page.locator('tr', { hasText: 'owner@demo.millos.test' }).getByRole('button', { name: 'Change roles' }).click();
   const editor = page.locator('div', { has: page.getByText(/^Roles for /) }).filter({ has: page.getByRole('button', { name: 'Save roles' }) }).last();
   await editor.getByLabel('Owner', { exact: true }).uncheck();
@@ -815,7 +815,7 @@ try {
   await page.screenshot({ path: `${OUT}/30-plan.png`, fullPage: false });
   await cell.getByRole('button', { name: 'Remove' }).click();
   await page.getByText('Plan removed').first().waitFor();
-  if (await page.getByTestId(`plan-${tomorrow}-A-1121`).count() !== 0) throw new Error('removed plan still shown');
+  await page.getByTestId(`plan-${tomorrow}-A-1121`).waitFor({ state: 'detached', timeout: 10000 }).catch(() => { throw new Error('removed plan still shown'); });
   step("production plan: tomorrow's shift A for 1121 (60 MT, 62%); a second plan for the shift refused; changed to 65 MT; removed");
 
   // Grades in production (through the API, as the floor's tablet would), then grade-wise yield and the bank statement.
@@ -877,6 +877,36 @@ try {
   await page.getByTestId('perf-Line 1').waitFor();
   await page.screenshot({ path: `${OUT}/34-analytics.png`, fullPage: true });
   step('analytics: arrivals forecast (or the reason there is none yet), paddy cover, six weekly trends, performance by shift and machine (Line 1)');
+
+  // Final accounts: P&L, a balanced balance sheet and trial balance; the mill's own Rent account; a rent journal lowers profit by its amount.
+  await page.goto(BASE + '/ledger');
+  const profitOf = async () => Number((await page.getByTestId('net-profit').innerText()).replace(/[^0-9.-]/g, ''));
+  const before = await (async () => { await page.getByTestId('net-profit').waitFor(); return profitOf(); })();
+  await page.getByRole('button', { name: 'Balance sheet' }).click();
+  await page.getByTestId('bs-check').getByText('Balanced: assets equal liabilities and capital.').waitFor();
+  await page.getByRole('button', { name: 'Trial balance' }).click();
+  await page.getByTestId('tb-check').getByText('Debits equal credits.').waitFor();
+  await page.getByRole('button', { name: 'Chart of accounts' }).click();
+  await page.getByLabel('Code').fill('6100'); await page.getByLabel('Name', { exact: true }).fill('Rent'); await page.getByLabel('Kind').selectOption('EXPENSE');
+  await page.getByRole('button', { name: 'Add account' }).click();
+  await page.getByText('Account 6100 added').first().waitFor();
+  await page.getByRole('button', { name: 'Journal', exact: true }).click();
+  await page.getByLabel('Narration').fill('Rent for November');
+  await page.getByLabel('Account on line 1').selectOption('6100'); await page.getByLabel('Debit on line 1').fill('25000');
+  await page.getByLabel('Account on line 2').selectOption('1110'); await page.getByLabel('Credit on line 2').fill('20000');
+  if (await page.getByRole('button', { name: 'Post entry' }).isEnabled()) throw new Error('an unbalanced journal could be posted');
+  await page.getByLabel('Credit on line 2').fill('25000');
+  await page.getByRole('button', { name: 'Post entry' }).click();
+  await page.getByText(/Journal JV-\d{5} posted/).first().waitFor();
+  await page.getByRole('button', { name: 'Profit and loss' }).click();
+  await page.getByRole('cell', { name: /^Rent/ }).first().waitFor();   // the cell reads 'Rent' with its group under it
+  const after = await profitOf();
+  if (Math.round((before - after) * 100) !== 2500000) throw new Error(`profit moved by ${before - after}, not 25,000`);
+  await page.getByRole('button', { name: 'Balance sheet' }).click();
+  await page.getByTestId('bs-check').getByText('Balanced: assets equal liabilities and capital.').waitFor();
+  await page.getByTestId('advance-1210').getByText(/advances paid were not recorded in MillOS/).waitFor();   // the demo adjusts advances it never recorded paying
+  await page.screenshot({ path: `${OUT}/35-final-accounts.png`, fullPage: false });
+  step('final accounts: balance sheet and trial balance balanced; Rent account added; an unbalanced journal cannot be posted; ₹25,000 rent lowers profit by exactly that and the books still balance');
 
 
   if (errors.length) throw new Error('page errors: ' + errors.join(' | '));

@@ -366,6 +366,17 @@ distance, none with under 8 weeks of history (it says why); paddy cover in days 
 excluded. Performance: closed milling lots by shift (A 06-14, B 14-22, C 22-06 by opening time) and by machine: lots,
 tonnes, head rice yield, tonnes per hour.
 
+## Final accounts
+
+`/api/v1/ledger` (V31): management accounts per plant. The ledger is derived from MillOS's records, each a balanced
+voucher: sales invoices and notes (debtors, sales, output GST), receipts and paid payments (cash or bank), purchase bills
+(paddy purchases against the seller, advances adjusted and hamali recovered; brokerage payable), approved wage sheets
+(wages against wages, PF and ESI payable and advances recovered), wage payments, worker advances, and valued opening
+stock (against opening balances). Journal entries (balanced at commit, never changed: reverse with another entry) add
+what MillOS does not record; mills add accounts 6000-9999. Trial balance, profit and loss (with the change in stock) and
+balance sheet (stock valued as on the bank statement, custody excluded, unpriced items named); PDFs. Advances paid to
+sellers outside MillOS show as a negative advance balance until journalled. Statutory accounts stay with the CA (Tally).
+
 ## Operations
 
 **Upgrading a live system:** read [docs/release-modules-1-12.md](docs/release-modules-1-12.md) first. Before merging a
