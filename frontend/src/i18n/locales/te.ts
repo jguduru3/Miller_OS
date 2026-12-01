@@ -1306,6 +1306,26 @@ const te: Table = {
   "WhatsApp and SMS": "WhatsApp మరియు SMS",
   "{n} of {total} failed: {error}": "{total} లో {n} విఫలం: {error}",
   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
-  "SMS (MSG91)": "SMS (MSG91)"
+  "SMS (MSG91)": "SMS (MSG91)",
+  "4-week average {v}": "4 వారాల సగటు {v}",
+  "Analytics": "విశ్లేషణ",
+  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "మూసిన మిల్లింగ్ లాట్లు: లాట్ తెరిచిన సమయం బట్టి షిఫ్ట్ (A 06–14, B 14–22, C 22–06); లాట్‌పై నమోదైన యంత్రం.",
+  "Energy per tonne": "టన్నుకు శక్తి",
+  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "మీ స్వంత వారపు రాకల నుండి అంచనా, 80% పరిధితో; చుక్కల గీత అంచనా.",
+  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "గత 14 రోజుల మిల్లింగ్ రేటుతో నిల్వలోని వరి ఎన్ని రోజులు సరిపోతుంది. కస్టడీ (CMR) వరి లెక్కించరు.",
+  "Lots": "లాట్లు",
+  "MT per hour": "గంటకు MT",
+  "Paddy arrivals": "వరి రాక",
+  "Paddy arrivals: next 4 weeks": "వరి రాక: తదుపరి 4 వారాలు",
+  "Paddy cover": "వరి నిల్వ ఎన్ని రోజులు",
+  "Performance": "పనితీరు",
+  "Rice selling price": "బియ్యం అమ్మకపు ధర",
+  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "గత 26 వారాలు; సంఖ్య తాజా వారం, దానికి ముందు 4 వారాలతో పోల్చి.",
+  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "మిల్లు ఇప్పటికే నమోదు చేసే దాని నుండి ధోరణులు, అంచనాలు, పనితీరు. వారం సోమవారం నుండి ఆదివారం.",
+  "Week of {date}": "{date} వారం",
+  "Weekly trends": "వారపు ధోరణులు",
+  "{n} days": "{n} రోజులు",
+  "Weeks of history: {n}": "చరిత్ర వారాలు: {n}",
+  "{stock} MT in stock, milling {rate} MT a day": "నిల్వలో {stock} MT, రోజుకు {rate} MT మిల్లింగ్"
 };
 export default te;

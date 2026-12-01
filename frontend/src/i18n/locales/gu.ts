@@ -1306,6 +1306,26 @@ const gu: Table = {
   "WhatsApp and SMS": "WhatsApp અને SMS",
   "{n} of {total} failed: {error}": "{total} માંથી {n} નિષ્ફળ: {error}",
   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
-  "SMS (MSG91)": "SMS (MSG91)"
+  "SMS (MSG91)": "SMS (MSG91)",
+  "4-week average {v}": "4 અઠવાડિયાની સરેરાશ {v}",
+  "Analytics": "વિશ્લેષણ",
+  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "બંધ મિલિંગ લૉટ: લૉટ ખૂલ્યાના સમય મુજબ શિફ્ટ (A 06–14, B 14–22, C 22–06); લૉટ પર નોંધાયેલ મશીન.",
+  "Energy per tonne": "ટન દીઠ ઊર્જા",
+  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "તમારી પોતાની સાપ્તાહિક આવક પરથી અનુમાન, 80% શ્રેણી સાથે; તૂટક રેખા અનુમાન છે.",
+  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "છેલ્લા 14 દિવસના મિલિંગ દરે સ્ટોકનું ડાંગર કેટલા દિવસ ચાલશે. કસ્ટડી (CMR) ડાંગર ગણાતું નથી.",
+  "Lots": "લૉટ",
+  "MT per hour": "કલાક દીઠ MT",
+  "Paddy arrivals": "ડાંગરની આવક",
+  "Paddy arrivals: next 4 weeks": "ડાંગરની આવક: આગામી 4 અઠવાડિયા",
+  "Paddy cover": "ડાંગર કેટલા દિવસ",
+  "Performance": "કામગીરી",
+  "Rice selling price": "ચોખાની વેચાણ કિંમત",
+  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "છેલ્લા 26 અઠવાડિયા; આંકડો તાજેતરનું અઠવાડિયું, તે પહેલાંના 4 અઠવાડિયા સામે.",
+  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "મિલ પહેલેથી નોંધે છે તેમાંથી વલણો, અનુમાન અને કામગીરી. અઠવાડિયું સોમવારથી રવિવાર.",
+  "Week of {date}": "{date} નું અઠવાડિયું",
+  "Weekly trends": "સાપ્તાહિક વલણો",
+  "{n} days": "{n} દિવસ",
+  "Weeks of history: {n}": "ઇતિહાસના અઠવાડિયા: {n}",
+  "{stock} MT in stock, milling {rate} MT a day": "સ્ટોકમાં {stock} MT, દરરોજ {rate} MT મિલિંગ"
 };
 export default gu;

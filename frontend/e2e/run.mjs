@@ -868,6 +868,16 @@ try {
   await page.screenshot({ path: `${OUT}/33-messaging.png`, fullPage: false });
   step('WhatsApp: provider, template, two numbers and the API key saved; the key shown only as ••••5678 and nowhere in the page; test and daily summary sent and logged');
 
+  // Analytics: forecast (or why not yet), paddy cover, weekly trends, performance by shift and machine.
+  await page.goto(BASE + '/analytics');
+  await page.getByRole('heading', { name: 'Analytics' }).waitFor();
+  await page.getByText(/Week of \d{4}-\d{2}-\d{2}|Not enough history: at least 8 weeks/).first().waitFor();
+  await page.getByTestId('cover').getByText(/MT in stock, milling .* MT a day/).waitFor();
+  for (const k of ['arrivals_mt', 'milled_mt', 'head_yield_pct', 'paddy_cost_per_qtl', 'rice_price_per_qtl', 'kwh_per_mt']) await page.getByTestId(`trend-${k}`).waitFor();
+  await page.getByTestId('perf-Line 1').waitFor();
+  await page.screenshot({ path: `${OUT}/34-analytics.png`, fullPage: true });
+  step('analytics: arrivals forecast (or the reason there is none yet), paddy cover, six weekly trends, performance by shift and machine (Line 1)');
+
 
   if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
   console.log(`\nE2E passed. Screenshots in ${OUT}/`);

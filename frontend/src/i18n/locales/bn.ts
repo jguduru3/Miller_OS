@@ -1306,6 +1306,26 @@ const bn: Table = {
   "WhatsApp and SMS": "WhatsApp ও SMS",
   "{n} of {total} failed: {error}": "{total}-এর মধ্যে {n} ব্যর্থ: {error}",
   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
-  "SMS (MSG91)": "SMS (MSG91)"
+  "SMS (MSG91)": "SMS (MSG91)",
+  "4-week average {v}": "4 সপ্তাহের গড় {v}",
+  "Analytics": "বিশ্লেষণ",
+  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "বন্ধ মিলিং লট: লট খোলার সময় অনুযায়ী শিফট (A 06–14, B 14–22, C 22–06); লটে নথিভুক্ত যন্ত্র।",
+  "Energy per tonne": "টন প্রতি শক্তি",
+  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "আপনার নিজের সাপ্তাহিক আমদানি থেকে পূর্বাভাস, 80% পরিসরসহ; ড্যাশ রেখা পূর্বাভাস।",
+  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "গত 14 দিনের মিলিং হারে মজুত ধান কত দিন চলবে। হেফাজতের (CMR) ধান গোনা হয় না।",
+  "Lots": "লট",
+  "MT per hour": "ঘণ্টায় MT",
+  "Paddy arrivals": "ধানের আমদানি",
+  "Paddy arrivals: next 4 weeks": "ধানের আমদানি: পরের 4 সপ্তাহ",
+  "Paddy cover": "ধানের মজুত কত দিন",
+  "Performance": "কার্যকারিতা",
+  "Rice selling price": "চালের বিক্রয় মূল্য",
+  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "গত 26 সপ্তাহ; সংখ্যাটি সর্বশেষ সপ্তাহ, তার আগের 4 সপ্তাহের তুলনায়।",
+  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "মিল যা আগে থেকেই নথিভুক্ত করে তা থেকে প্রবণতা, পূর্বাভাস ও কার্যকারিতা। সপ্তাহ সোমবার থেকে রবিবার।",
+  "Week of {date}": "{date}-এর সপ্তাহ",
+  "Weekly trends": "সাপ্তাহিক প্রবণতা",
+  "{n} days": "{n} দিন",
+  "Weeks of history: {n}": "ইতিহাসের সপ্তাহ: {n}",
+  "{stock} MT in stock, milling {rate} MT a day": "মজুতে {stock} MT, দিনে {rate} MT ভাঙানো"
 };
 export default bn;

@@ -39,9 +39,10 @@ const NAV: Record<Page, { label: MessageKey; icon: IconName; section: MessageKey
   plan: { label: 'Production plan', icon: 'production', section: 'Operations' },
   bank: { label: 'Bank stock statement', icon: 'bill', section: 'Commercial' },
   messaging: { label: 'WhatsApp and SMS', icon: 'bell', section: 'Settings' },
+  analytics: { label: 'Analytics', icon: 'chart', section: 'Overview' },
   mills: { label: 'Mills on MillOS', icon: 'grid', section: 'Platform' },
 };
-const ORDER: Page[] = ['dashboard', 'reports', 'gate', 'plan', 'production', 'qc', 'stock', 'maintenance', 'energy', 'labour', 'purchase', 'sales', 'notes', 'accounts', 'bank', 'gst', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'items', 'messaging', 'mills'];
+const ORDER: Page[] = ['dashboard', 'reports', 'analytics', 'gate', 'plan', 'production', 'qc', 'stock', 'maintenance', 'energy', 'labour', 'purchase', 'sales', 'notes', 'accounts', 'bank', 'gst', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'items', 'messaging', 'mills'];
 
 const PlantCtx = createContext<{ plantId: string; me: Me }>({ plantId: '', me: {} as Me });
 export const usePlant = () => useContext(PlantCtx);

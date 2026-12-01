@@ -1306,6 +1306,26 @@ const mr: Table = {
   "WhatsApp and SMS": "WhatsApp आणि SMS",
   "{n} of {total} failed: {error}": "{total} पैकी {n} अयशस्वी: {error}",
   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
-  "SMS (MSG91)": "SMS (MSG91)"
+  "SMS (MSG91)": "SMS (MSG91)",
+  "4-week average {v}": "4 आठवड्यांची सरासरी {v}",
+  "Analytics": "विश्लेषण",
+  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "बंद भरडाई लॉट: लॉट उघडल्याच्या वेळेनुसार पाळी (A 06–14, B 14–22, C 22–06); लॉटवर नोंदलेले यंत्र.",
+  "Energy per tonne": "प्रति टन ऊर्जा",
+  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "तुमच्या स्वतःच्या साप्ताहिक आवकेवरून अंदाज, 80% मर्यादेसह; तुटक रेषा अंदाज आहे.",
+  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "मागील 14 दिवसांच्या भरडाईनुसार साठ्यातील भात किती दिवस पुरेल. ताब्यातील (CMR) भात मोजला जात नाही.",
+  "Lots": "लॉट",
+  "MT per hour": "MT प्रति तास",
+  "Paddy arrivals": "भाताची आवक",
+  "Paddy arrivals: next 4 weeks": "भाताची आवक: पुढील 4 आठवडे",
+  "Paddy cover": "भात किती दिवस पुरेल",
+  "Performance": "कामगिरी",
+  "Rice selling price": "तांदूळ विक्री किंमत",
+  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "मागील 26 आठवडे; आकडा नवीनतम आठवडा, त्याआधीच्या 4 आठवड्यांच्या तुलनेत.",
+  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "मिल आधीच नोंदवते त्यावरून कल, अंदाज आणि कामगिरी. आठवडा सोमवार ते रविवार.",
+  "Week of {date}": "{date} चा आठवडा",
+  "Weekly trends": "साप्ताहिक कल",
+  "{n} days": "{n} दिवस",
+  "Weeks of history: {n}": "इतिहासाचे आठवडे: {n}",
+  "{stock} MT in stock, milling {rate} MT a day": "साठ्यात {stock} MT, दररोज {rate} MT भरडाई"
 };
 export default mr;

@@ -1306,6 +1306,26 @@ const or: Table = {
   "WhatsApp and SMS": "WhatsApp ଓ SMS",
   "{n} of {total} failed: {error}": "{total} ରୁ {n} ବିଫଳ: {error}",
   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
-  "SMS (MSG91)": "SMS (MSG91)"
+  "SMS (MSG91)": "SMS (MSG91)",
+  "4-week average {v}": "4 ସପ୍ତାହର ହାରାହାରି {v}",
+  "Analytics": "ବିଶ୍ଳେଷଣ",
+  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "ବନ୍ଦ ମିଲିଂ ଲଟ: ଲଟ ଖୋଲିବା ସମୟ ଅନୁଯାୟୀ ପାଳି (A 06–14, B 14–22, C 22–06); ଲଟରେ ଲେଖାଥିବା ଯନ୍ତ୍ର।",
+  "Energy per tonne": "ଟନ ପିଛା ଶକ୍ତି",
+  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "ଆପଣଙ୍କ ନିଜ ସାପ୍ତାହିକ ଆମଦାନୀରୁ ପୂର୍ବାନୁମାନ, 80% ପରିସର ସହ; ଡ୍ୟାସ ରେଖା ପୂର୍ବାନୁମାନ।",
+  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "ଗତ 14 ଦିନର ମିଲିଂ ହାରରେ ଷ୍ଟକର ଧାନ କେତେ ଦିନ ଚାଲିବ। ହେପାଜତ (CMR) ଧାନ ଗଣାଯାଏ ନାହିଁ।",
+  "Lots": "ଲଟ",
+  "MT per hour": "ଘଣ୍ଟା ପିଛା MT",
+  "Paddy arrivals": "ଧାନ ଆମଦାନୀ",
+  "Paddy arrivals: next 4 weeks": "ଧାନ ଆମଦାନୀ: ପରବର୍ତ୍ତୀ 4 ସପ୍ତାହ",
+  "Paddy cover": "ଧାନ କେତେ ଦିନ",
+  "Performance": "କାର୍ଯ୍ୟଦକ୍ଷତା",
+  "Rice selling price": "ଚାଉଳ ବିକ୍ରି ମୂଲ୍ୟ",
+  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "ଗତ 26 ସପ୍ତାହ; ସଂଖ୍ୟାଟି ସର୍ବଶେଷ ସପ୍ତାହ, ତା' ପୂର୍ବର 4 ସପ୍ତାହ ତୁଳନାରେ।",
+  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "ମିଲ ପୂର୍ବରୁ ଲେଖୁଥିବା ତଥ୍ୟରୁ ଧାରା, ପୂର୍ବାନୁମାନ ଓ କାର୍ଯ୍ୟଦକ୍ଷତା। ସପ୍ତାହ ସୋମବାରରୁ ରବିବାର।",
+  "Week of {date}": "{date} ସପ୍ତାହ",
+  "Weekly trends": "ସାପ୍ତାହିକ ଧାରା",
+  "{n} days": "{n} ଦିନ",
+  "Weeks of history: {n}": "ଇତିହାସ ସପ୍ତାହ: {n}",
+  "{stock} MT in stock, milling {rate} MT a day": "ଷ୍ଟକରେ {stock} MT, ଦିନକୁ {rate} MT ମିଲିଂ"
 };
 export default or;

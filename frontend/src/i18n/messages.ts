@@ -1306,7 +1306,27 @@ export const MESSAGES = [
   "WhatsApp and SMS",
   "{n} of {total} failed: {error}",
   "WhatsApp (Meta Cloud API)",
-  "SMS (MSG91)"
+  "SMS (MSG91)",
+  "4-week average {v}",
+  "Analytics",
+  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.",
+  "Energy per tonne",
+  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.",
+  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.",
+  "Lots",
+  "MT per hour",
+  "Paddy arrivals",
+  "Paddy arrivals: next 4 weeks",
+  "Paddy cover",
+  "Performance",
+  "Rice selling price",
+  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.",
+  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.",
+  "Week of {date}",
+  "Weekly trends",
+  "{n} days",
+  "Weeks of history: {n}",
+  "{stock} MT in stock, milling {rate} MT a day"
 ] as const;
 
 export type MessageKey = (typeof MESSAGES)[number];

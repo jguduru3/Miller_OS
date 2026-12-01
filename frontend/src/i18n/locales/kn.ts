@@ -1306,6 +1306,26 @@ const kn: Table = {
   "WhatsApp and SMS": "WhatsApp ಮತ್ತು SMS",
   "{n} of {total} failed: {error}": "{total} ರಲ್ಲಿ {n} ವಿಫಲ: {error}",
   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
-  "SMS (MSG91)": "SMS (MSG91)"
+  "SMS (MSG91)": "SMS (MSG91)",
+  "4-week average {v}": "4 ವಾರಗಳ ಸರಾಸರಿ {v}",
+  "Analytics": "ವಿಶ್ಲೇಷಣೆ",
+  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "ಮುಚ್ಚಿದ ಮಿಲ್ಲಿಂಗ್ ಲಾಟ್‌ಗಳು: ಲಾಟ್ ತೆರೆದ ಸಮಯದ ಪ್ರಕಾರ ಪಾಳಿ (A 06–14, B 14–22, C 22–06); ಲಾಟ್‌ನಲ್ಲಿ ದಾಖಲಾದ ಯಂತ್ರ.",
+  "Energy per tonne": "ಟನ್‌ಗೆ ಶಕ್ತಿ",
+  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "ನಿಮ್ಮದೇ ವಾರದ ಆಗಮನದಿಂದ ಮುನ್ಸೂಚನೆ, 80% ವ್ಯಾಪ್ತಿಯೊಂದಿಗೆ; ಚುಕ್ಕೆ ರೇಖೆ ಮುನ್ಸೂಚನೆ.",
+  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "ಕಳೆದ 14 ದಿನಗಳ ಮಿಲ್ಲಿಂಗ್ ದರದಲ್ಲಿ ದಾಸ್ತಾನು ಭತ್ತ ಎಷ್ಟು ದಿನ ಸಾಕು. ಕಸ್ಟಡಿ (CMR) ಭತ್ತ ಎಣಿಸುವುದಿಲ್ಲ.",
+  "Lots": "ಲಾಟ್‌ಗಳು",
+  "MT per hour": "ಗಂಟೆಗೆ MT",
+  "Paddy arrivals": "ಭತ್ತದ ಆಗಮನ",
+  "Paddy arrivals: next 4 weeks": "ಭತ್ತದ ಆಗಮನ: ಮುಂದಿನ 4 ವಾರಗಳು",
+  "Paddy cover": "ಭತ್ತದ ದಾಸ್ತಾನು ಎಷ್ಟು ದಿನ",
+  "Performance": "ಕಾರ್ಯಕ್ಷಮತೆ",
+  "Rice selling price": "ಅಕ್ಕಿ ಮಾರಾಟ ಬೆಲೆ",
+  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "ಕಳೆದ 26 ವಾರಗಳು; ಅಂಕಿ ಇತ್ತೀಚಿನ ವಾರ, ಅದರ ಹಿಂದಿನ 4 ವಾರಗಳಿಗೆ ಹೋಲಿಸಿ.",
+  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "ಮಿಲ್ ಈಗಾಗಲೇ ದಾಖಲಿಸುವುದರಿಂದ ಪ್ರವೃತ್ತಿಗಳು, ಮುನ್ಸೂಚನೆಗಳು, ಕಾರ್ಯಕ್ಷಮತೆ. ವಾರ ಸೋಮವಾರದಿಂದ ಭಾನುವಾರ.",
+  "Week of {date}": "{date} ವಾರ",
+  "Weekly trends": "ವಾರದ ಪ್ರವೃತ್ತಿಗಳು",
+  "{n} days": "{n} ದಿನಗಳು",
+  "Weeks of history: {n}": "ಇತಿಹಾಸದ ವಾರಗಳು: {n}",
+  "{stock} MT in stock, milling {rate} MT a day": "ದಾಸ್ತಾನಿನಲ್ಲಿ {stock} MT, ದಿನಕ್ಕೆ {rate} MT ಮಿಲ್ಲಿಂಗ್"
 };
 export default kn;

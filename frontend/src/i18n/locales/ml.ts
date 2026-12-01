@@ -1306,6 +1306,26 @@ const ml: Table = {
   "WhatsApp and SMS": "WhatsApp, SMS",
   "{n} of {total} failed: {error}": "{total}-ൽ {n} പരാജയപ്പെട്ടു: {error}",
   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
-  "SMS (MSG91)": "SMS (MSG91)"
+  "SMS (MSG91)": "SMS (MSG91)",
+  "4-week average {v}": "4 ആഴ്ചത്തെ ശരാശരി {v}",
+  "Analytics": "വിശകലനം",
+  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "അടച്ച മില്ലിംഗ് ലോട്ടുകൾ: ലോട്ട് തുറന്ന സമയം അനുസരിച്ച് ഷിഫ്റ്റ് (A 06–14, B 14–22, C 22–06); ലോട്ടിൽ രേഖപ്പെടുത്തിയ യന്ത്രം.",
+  "Energy per tonne": "ടണ്ണിന് ഊർജം",
+  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "നിങ്ങളുടെ സ്വന്തം പ്രതിവാര വരവിൽ നിന്നുള്ള പ്രവചനം, 80% പരിധിയോടെ; കുത്തുവര പ്രവചനമാണ്.",
+  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "കഴിഞ്ഞ 14 ദിവസത്തെ മില്ലിംഗ് നിരക്കിൽ സ്റ്റോക്കിലെ നെല്ല് എത്ര ദിവസം തികയും. കസ്റ്റഡി (CMR) നെല്ല് കണക്കാക്കില്ല.",
+  "Lots": "ലോട്ടുകൾ",
+  "MT per hour": "മണിക്കൂറിൽ MT",
+  "Paddy arrivals": "നെല്ലിന്റെ വരവ്",
+  "Paddy arrivals: next 4 weeks": "നെല്ലിന്റെ വരവ്: അടുത്ത 4 ആഴ്ച",
+  "Paddy cover": "നെല്ല് എത്ര ദിവസം",
+  "Performance": "പ്രകടനം",
+  "Rice selling price": "അരി വിൽപ്പന വില",
+  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "കഴിഞ്ഞ 26 ആഴ്ച; സംഖ്യ ഏറ്റവും പുതിയ ആഴ്ച, അതിനു മുമ്പുള്ള 4 ആഴ്ചയുമായി താരതമ്യം.",
+  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "മിൽ ഇതിനകം രേഖപ്പെടുത്തുന്നതിൽ നിന്ന് പ്രവണതകൾ, പ്രവചനങ്ങൾ, പ്രകടനം. ആഴ്ച തിങ്കൾ മുതൽ ഞായർ വരെ.",
+  "Week of {date}": "{date} ആഴ്ച",
+  "Weekly trends": "പ്രതിവാര പ്രവണതകൾ",
+  "{n} days": "{n} ദിവസം",
+  "Weeks of history: {n}": "ചരിത്ര ആഴ്ചകൾ: {n}",
+  "{stock} MT in stock, milling {rate} MT a day": "സ്റ്റോക്കിൽ {stock} MT, ദിവസം {rate} MT മില്ലിംഗ്"
 };
 export default ml;

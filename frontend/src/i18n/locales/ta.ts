@@ -1306,6 +1306,26 @@ const ta: Table = {
   "WhatsApp and SMS": "WhatsApp மற்றும் SMS",
   "{n} of {total} failed: {error}": "{total} இல் {n} தோல்வி: {error}",
   "WhatsApp (Meta Cloud API)": "WhatsApp (Meta Cloud API)",
-  "SMS (MSG91)": "SMS (MSG91)"
+  "SMS (MSG91)": "SMS (MSG91)",
+  "4-week average {v}": "4 வார சராசரி {v}",
+  "Analytics": "பகுப்பாய்வு",
+  "Closed milling lots: shift by the time the lot opened (A 06–14, B 14–22, C 22–06); machine as recorded on the lot.": "மூடிய அரைப்பு லாட்டுகள்: லாட் திறந்த நேரத்தின்படி ஷிப்ட் (A 06–14, B 14–22, C 22–06); லாட்டில் பதிவான இயந்திரம்.",
+  "Energy per tonne": "டன்னுக்கு ஆற்றல்",
+  "Forecast from your own weekly arrivals, with an 80% range; the dashed line is the forecast.": "உங்கள் சொந்த வாராந்திர வரவிலிருந்து முன்கணிப்பு, 80% வரம்புடன்; புள்ளிக்கோடு முன்கணிப்பு.",
+  "How long the paddy in stock lasts at the last 14 days’ milling. Custody (CMR) paddy is not counted.": "கடந்த 14 நாள் அரைப்பு விகிதத்தில் இருப்பு நெல் எத்தனை நாள் போதும். காப்பு (CMR) நெல் கணக்கில் இல்லை.",
+  "Lots": "லாட்டுகள்",
+  "MT per hour": "மணிக்கு MT",
+  "Paddy arrivals": "நெல் வரவு",
+  "Paddy arrivals: next 4 weeks": "நெல் வரவு: அடுத்த 4 வாரங்கள்",
+  "Paddy cover": "நெல் இருப்பு எத்தனை நாள்",
+  "Performance": "செயல்திறன்",
+  "Rice selling price": "அரிசி விற்பனை விலை",
+  "The last 26 weeks; the figure is the latest week against the 4 weeks before it.": "கடந்த 26 வாரங்கள்; எண் சமீபத்திய வாரம், அதற்கு முந்தைய 4 வாரங்களுடன் ஒப்பிட்டு.",
+  "Trends, forecasts and performance from what the mill already records. Weeks run Monday to Sunday.": "ஆலை ஏற்கனவே பதிவு செய்வதிலிருந்து போக்குகள், முன்கணிப்புகள், செயல்திறன். வாரம் திங்கள் முதல் ஞாயிறு.",
+  "Week of {date}": "{date} வாரம்",
+  "Weekly trends": "வாராந்திரப் போக்குகள்",
+  "{n} days": "{n} நாட்கள்",
+  "Weeks of history: {n}": "வரலாற்று வாரங்கள்: {n}",
+  "{stock} MT in stock, milling {rate} MT a day": "இருப்பில் {stock} MT, நாளுக்கு {rate} MT அரைப்பு"
 };
 export default ta;

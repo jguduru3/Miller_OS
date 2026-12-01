@@ -357,6 +357,15 @@ the clear), shown only by its last four characters. Send test, send today's summ
 failed with the provider's reason; the log cannot be changed. Rotating the server key makes stored keys unreadable: mills
 re-enter them.
 
+## Analytics
+
+`/api/v1/analytics/plants/{id}/trends|forecast|performance`, from data the mill already records. Trends: weekly
+(Monday-Sunday, IST) arrivals, paddy cost per quintal, milled tonnes, head rice yield, dispatch value, rice selling price,
+energy per tonne. Forecast: next 4 weeks of paddy arrivals by Holt's linear smoothing with an 80% range widening with
+distance, none with under 8 weeks of history (it says why); paddy cover in days at the last 14 days' milling, custody paddy
+excluded. Performance: closed milling lots by shift (A 06-14, B 14-22, C 22-06 by opening time) and by machine: lots,
+tonnes, head rice yield, tonnes per hour.
+
 ## Operations
 
 **Upgrading a live system:** read [docs/release-modules-1-12.md](docs/release-modules-1-12.md) first. Before merging a

@@ -29,6 +29,7 @@ import { Items } from './pages/Items';
 import { Plan } from './pages/Plan';
 import { Bank } from './pages/Bank';
 import { Messaging } from './pages/Messaging';
+import { Analytics } from './pages/Analytics';
 import { Stock } from './pages/Stock';
 import { Weighbridges } from './pages/Weighbridges';
 import { Shell } from './shell/Shell';
@@ -57,6 +58,7 @@ export function App() {
       <Routes>
         {pages.includes('dashboard') && <Route path="/dashboard" element={<Dashboard />} />}
         {pages.includes('items') && <Route path="/items" element={<Items />} />}
+        {pages.includes('analytics') && <Route path="/analytics" element={<Analytics />} />}
         {pages.includes('messaging') && <Route path="/messaging" element={<Messaging />} />}
         {pages.includes('bank') && <Route path="/bank" element={<Bank />} />}
         {pages.includes('plan') && <Route path="/plan" element={<Plan />} />}
