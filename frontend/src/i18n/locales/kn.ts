@@ -1259,6 +1259,24 @@ const kn: Table = {
   "Bank margin on receivables (%)": "ಸ್ವೀಕಾರ್ಯದ ಮೇಲೆ ಬ್ಯಾಂಕ್ ಮಾರ್ಜಿನ್ (%)",
   "Receivables counted for drawing power: up to (days old)": "ಡ್ರಾಯಿಂಗ್ ಪವರ್‌ಗೆ ಎಣಿಸುವ ಸ್ವೀಕಾರ್ಯ: ಗರಿಷ್ಠ (ದಿನ ಹಳೆಯವು)",
   "Sanctioned cash-credit limit (₹; 0 = not set)": "ಮಂಜೂರಾದ ಕ್ಯಾಶ್-ಕ್ರೆಡಿಟ್ ಮಿತಿ (₹; 0 = ನಿಗದಿಯಾಗಿಲ್ಲ)",
-  "PDF / Share": "PDF / ಹಂಚಿ"
+  "PDF / Share": "PDF / ಹಂಚಿ",
+  "Attach": "ಲಗತ್ತಿಸಿ",
+  "Attached; the file stays on this device": "ಲಗತ್ತಿಸಲಾಗಿದೆ; ಫೈಲ್ ಈ ಸಾಧನದಲ್ಲೇ ಇರುತ್ತದೆ",
+  "Attachments": "ಲಗತ್ತುಗಳು",
+  "Document number": "ದಾಖಲೆ ಸಂಖ್ಯೆ",
+  "Files stay on the device that attached them; the record, its numbers and a fingerprint are saved for everyone.": "ಫೈಲ್‌ಗಳು ಲಗತ್ತಿಸಿದ ಸಾಧನದಲ್ಲೇ ಇರುತ್ತವೆ; ದಾಖಲೆ, ಅದರ ಸಂಖ್ಯೆಗಳು ಮತ್ತು ಫಿಂಗರ್‌ಪ್ರಿಂಟ್ ಎಲ್ಲರಿಗೂ ಉಳಿಸಲಾಗುತ್ತದೆ.",
+  "Nothing attached yet.": "ಇನ್ನೂ ಏನೂ ಲಗತ್ತಿಸಿಲ್ಲ.",
+  "Open / Share": "ತೆರೆ / ಹಂಚಿ",
+  "Photo or PDF": "ಫೋಟೋ ಅಥವಾ PDF",
+  "Removed": "ತೆಗೆದುಹಾಕಲಾಗಿದೆ",
+  "Signed delivery copy": "ಸಹಿ ಮಾಡಿದ ವಿತರಣಾ ಪ್ರತಿ",
+  "This copy does not match the original (fingerprint differs).": "ಈ ಪ್ರತಿ ಮೂಲಕ್ಕೆ ಹೊಂದುವುದಿಲ್ಲ (ಫಿಂಗರ್‌ಪ್ರಿಂಟ್ ಬೇರೆ).",
+  "Title": "ಶೀರ್ಷಿಕೆ",
+  "Valid until": "ವರೆಗೆ ಮಾನ್ಯ",
+  "Weighbridge slip": "ತೂಕಸೇತುವೆ ಚೀಟಿ",
+  "Why remove it?": "ಇದನ್ನು ಏಕೆ ತೆಗೆಯಬೇಕು?",
+  "kept on {device} (another device)": "{device} ನಲ್ಲಿದೆ (ಬೇರೆ ಸಾಧನ)",
+  "on this device": "ಈ ಸಾಧನದಲ್ಲಿ",
+  "valid until {date}": "{date} ವರೆಗೆ ಮಾನ್ಯ"
 };
 export default kn;

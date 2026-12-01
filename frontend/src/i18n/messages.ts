@@ -1259,7 +1259,25 @@ export const MESSAGES = [
   "Bank margin on receivables (%)",
   "Receivables counted for drawing power: up to (days old)",
   "Sanctioned cash-credit limit (₹; 0 = not set)",
-  "PDF / Share"
+  "PDF / Share",
+  "Attach",
+  "Attached; the file stays on this device",
+  "Attachments",
+  "Document number",
+  "Files stay on the device that attached them; the record, its numbers and a fingerprint are saved for everyone.",
+  "Nothing attached yet.",
+  "Open / Share",
+  "Photo or PDF",
+  "Removed",
+  "Signed delivery copy",
+  "This copy does not match the original (fingerprint differs).",
+  "Title",
+  "Valid until",
+  "Weighbridge slip",
+  "Why remove it?",
+  "kept on {device} (another device)",
+  "on this device",
+  "valid until {date}"
 ] as const;
 
 export type MessageKey = (typeof MESSAGES)[number];

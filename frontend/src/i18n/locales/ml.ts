@@ -1259,6 +1259,24 @@ const ml: Table = {
   "Bank margin on receivables (%)": "ലഭിക്കാനുള്ളവയിൽ ബാങ്ക് മാർജിൻ (%)",
   "Receivables counted for drawing power: up to (days old)": "ഡ്രോയിംഗ് പവറിന് കണക്കാക്കുന്ന ലഭിക്കാനുള്ളവ: പരമാവധി (ദിവസം പഴക്കം)",
   "Sanctioned cash-credit limit (₹; 0 = not set)": "അനുവദിച്ച ക്യാഷ്-ക്രെഡിറ്റ് പരിധി (₹; 0 = നിശ്ചയിച്ചിട്ടില്ല)",
-  "PDF / Share": "PDF / പങ്കിടുക"
+  "PDF / Share": "PDF / പങ്കിടുക",
+  "Attach": "ചേർക്കുക",
+  "Attached; the file stays on this device": "ചേർത്തു; ഫയൽ ഈ ഉപകരണത്തിൽ തന്നെ തുടരും",
+  "Attachments": "അറ്റാച്ച്മെന്റുകൾ",
+  "Document number": "രേഖ നമ്പർ",
+  "Files stay on the device that attached them; the record, its numbers and a fingerprint are saved for everyone.": "ഫയലുകൾ ചേർത്ത ഉപകരണത്തിൽ തന്നെ തുടരും; രേഖയും അതിന്റെ നമ്പറുകളും ഫിംഗർപ്രിന്റും എല്ലാവർക്കുമായി സേവ് ചെയ്യുന്നു.",
+  "Nothing attached yet.": "ഇതുവരെ ഒന്നും ചേർത്തിട്ടില്ല.",
+  "Open / Share": "തുറക്കുക / പങ്കിടുക",
+  "Photo or PDF": "ഫോട്ടോ അല്ലെങ്കിൽ PDF",
+  "Removed": "നീക്കി",
+  "Signed delivery copy": "ഒപ്പിട്ട ഡെലിവറി പകർപ്പ്",
+  "This copy does not match the original (fingerprint differs).": "ഈ പകർപ്പ് ഒറിജിനലുമായി പൊരുത്തപ്പെടുന്നില്ല (ഫിംഗർപ്രിന്റ് വ്യത്യസ്തം).",
+  "Title": "തലക്കെട്ട്",
+  "Valid until": "വരെ സാധുത",
+  "Weighbridge slip": "വേബ്രിഡ്ജ് സ്ലിപ്പ്",
+  "Why remove it?": "ഇത് എന്തിന് നീക്കണം?",
+  "kept on {device} (another device)": "{device}-ൽ ഉണ്ട് (മറ്റൊരു ഉപകരണം)",
+  "on this device": "ഈ ഉപകരണത്തിൽ",
+  "valid until {date}": "{date} വരെ സാധുത"
 };
 export default ml;

@@ -1259,6 +1259,24 @@ const hi: Table = {
   "Bank margin on receivables (%)": "प्राप्य पर बैंक मार्जिन (%)",
   "Receivables counted for drawing power: up to (days old)": "ड्रॉइंग पावर में गिने जाने वाले प्राप्य: अधिकतम (दिन पुराने)",
   "Sanctioned cash-credit limit (₹; 0 = not set)": "स्वीकृत कैश-क्रेडिट सीमा (₹; 0 = तय नहीं)",
-  "PDF / Share": "PDF / साझा करें"
+  "PDF / Share": "PDF / साझा करें",
+  "Attach": "जोड़ें",
+  "Attached; the file stays on this device": "जोड़ा गया; फ़ाइल इसी डिवाइस पर रहती है",
+  "Attachments": "संलग्नक",
+  "Document number": "दस्तावेज़ संख्या",
+  "Files stay on the device that attached them; the record, its numbers and a fingerprint are saved for everyone.": "फ़ाइलें उसी डिवाइस पर रहती हैं जिसने उन्हें जोड़ा; रिकॉर्ड, उसकी संख्याएँ और फ़िंगरप्रिंट सबके लिए सहेजे जाते हैं।",
+  "Nothing attached yet.": "अभी कुछ नहीं जोड़ा।",
+  "Open / Share": "खोलें / साझा करें",
+  "Photo or PDF": "फ़ोटो या PDF",
+  "Removed": "हटाया गया",
+  "Signed delivery copy": "हस्ताक्षरित डिलीवरी प्रति",
+  "This copy does not match the original (fingerprint differs).": "यह प्रति मूल से मेल नहीं खाती (फ़िंगरप्रिंट अलग है)।",
+  "Title": "शीर्षक",
+  "Valid until": "तक मान्य",
+  "Weighbridge slip": "धर्मकांटा पर्ची",
+  "Why remove it?": "इसे क्यों हटाना है?",
+  "kept on {device} (another device)": "{device} पर रखा है (दूसरा डिवाइस)",
+  "on this device": "इस डिवाइस पर",
+  "valid until {date}": "{date} तक मान्य"
 };
 export default hi;
