@@ -1258,6 +1258,7 @@ const hi: Table = {
   "Bank margin on stock (%)": "स्टॉक पर बैंक मार्जिन (%)",
   "Bank margin on receivables (%)": "प्राप्य पर बैंक मार्जिन (%)",
   "Receivables counted for drawing power: up to (days old)": "ड्रॉइंग पावर में गिने जाने वाले प्राप्य: अधिकतम (दिन पुराने)",
-  "Sanctioned cash-credit limit (₹; 0 = not set)": "स्वीकृत कैश-क्रेडिट सीमा (₹; 0 = तय नहीं)"
+  "Sanctioned cash-credit limit (₹; 0 = not set)": "स्वीकृत कैश-क्रेडिट सीमा (₹; 0 = तय नहीं)",
+  "PDF / Share": "PDF / साझा करें"
 };
 export default hi;

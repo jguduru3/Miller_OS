@@ -1258,6 +1258,7 @@ const ml: Table = {
   "Bank margin on stock (%)": "സ്റ്റോക്കിൽ ബാങ്ക് മാർജിൻ (%)",
   "Bank margin on receivables (%)": "ലഭിക്കാനുള്ളവയിൽ ബാങ്ക് മാർജിൻ (%)",
   "Receivables counted for drawing power: up to (days old)": "ഡ്രോയിംഗ് പവറിന് കണക്കാക്കുന്ന ലഭിക്കാനുള്ളവ: പരമാവധി (ദിവസം പഴക്കം)",
-  "Sanctioned cash-credit limit (₹; 0 = not set)": "അനുവദിച്ച ക്യാഷ്-ക്രെഡിറ്റ് പരിധി (₹; 0 = നിശ്ചയിച്ചിട്ടില്ല)"
+  "Sanctioned cash-credit limit (₹; 0 = not set)": "അനുവദിച്ച ക്യാഷ്-ക്രെഡിറ്റ് പരിധി (₹; 0 = നിശ്ചയിച്ചിട്ടില്ല)",
+  "PDF / Share": "PDF / പങ്കിടുക"
 };
 export default ml;

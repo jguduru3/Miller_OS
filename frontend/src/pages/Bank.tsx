@@ -36,7 +36,9 @@ export function Bank() {
     <>
       <PageHead eyebrow={t('Commercial')} title={t('Bank stock statement')} sub={t('Stock, receivables and creditors on a date, with the drawing power on your cash-credit limit. Margins and the limit are mill settings from your sanction letter.')}
         actions={<div className="actions"><input type="date" aria-label={t('Statement date')} value={asOf} max={istDay()} onChange={(e) => setAsOf(e.target.value)} style={{ width: 'auto' }} />
-          <button className="btn" disabled={!s} onClick={csv}>{t('Download CSV')}</button><button className="btn" disabled={!s} onClick={() => window.print()}>{t('Print')}</button></div>} />
+          <button className="btn" disabled={!s} onClick={csv}>{t('Download CSV')}</button><button className="btn" disabled={!s} onClick={async () => { if (!s) return; const { bankStatementPdf, shareOrSave } = await import('../lib/pdf');
+            await shareOrSave(bankStatementPdf(s, me.tenantName), `Stock-statement-${s.asOf}.pdf`, `${me.tenantName}: stock statement as on ${s.asOf}`); }}>{t('PDF / Share')}</button>
+          <button className="btn" disabled={!s} onClick={() => window.print()}>{t('Print')}</button></div>} />
       {!s ? <Skeleton /> : <>
         {s.unpriced.length > 0 && <div className="notice bad">{t('No rate for {items}: not sold or bought in the last 90 days and no opening rate. They are left out of the value; record an opening rate or a sale.', { items: s.unpriced.join(', ') })}</div>}
         <div className="grid2">
