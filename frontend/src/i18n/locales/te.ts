@@ -1258,6 +1258,7 @@ const te: Table = {
   "Bank margin on stock (%)": "స్టాక్‌పై బ్యాంకు మార్జిన్ (%)",
   "Bank margin on receivables (%)": "బకాయిలపై బ్యాంకు మార్జిన్ (%)",
   "Receivables counted for drawing power: up to (days old)": "డ్రాయింగ్ పవర్‌కు లెక్కించే బకాయిలు: గరిష్ఠం (రోజుల పాతవి)",
-  "Sanctioned cash-credit limit (₹; 0 = not set)": "మంజూరైన క్యాష్-క్రెడిట్ పరిమితి (₹; 0 = నిర్ణయించలేదు)"
+  "Sanctioned cash-credit limit (₹; 0 = not set)": "మంజూరైన క్యాష్-క్రెడిట్ పరిమితి (₹; 0 = నిర్ణయించలేదు)",
+  "PDF / Share": "PDF / షేర్"
 };
 export default te;

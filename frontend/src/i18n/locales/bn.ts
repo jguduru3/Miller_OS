@@ -1258,6 +1258,7 @@ const bn: Table = {
   "Bank margin on stock (%)": "স্টকে ব্যাংক মার্জিন (%)",
   "Bank margin on receivables (%)": "প্রাপ্যে ব্যাংক মার্জিন (%)",
   "Receivables counted for drawing power: up to (days old)": "ড্রয়িং পাওয়ারে গোনা প্রাপ্য: সর্বোচ্চ (দিন পুরনো)",
-  "Sanctioned cash-credit limit (₹; 0 = not set)": "অনুমোদিত ক্যাশ-ক্রেডিট সীমা (₹; 0 = নির্ধারিত নয়)"
+  "Sanctioned cash-credit limit (₹; 0 = not set)": "অনুমোদিত ক্যাশ-ক্রেডিট সীমা (₹; 0 = নির্ধারিত নয়)",
+  "PDF / Share": "PDF / শেয়ার"
 };
 export default bn;
