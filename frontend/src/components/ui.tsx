@@ -108,4 +108,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 export const useToast = () => useContext(ToastCtx);
 
-export function Skeleton({ height = 120 }: { height?: number }) { return <div className="skeleton" style={{ height }} aria-busy="true" />; }
+/** While a screen loads: "LOADING…" over a rounded bar that fills smoothly in the mill's colour, then starts again. */
+export function Skeleton({ height = 120 }: { height?: number }) {
+  const { t } = useI18n();
+  return (
+    <div className="loadbar" style={{ minHeight: Math.min(height, 120) }} role="status" aria-live="polite" aria-busy="true">
+      <div className="loadbar-text">{t('Loading…')}</div>
+      <div className="loadbar-track" aria-hidden="true"><div className="loadbar-fill" /></div>
+    </div>
+  );
+}
