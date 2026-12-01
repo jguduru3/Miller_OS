@@ -2,7 +2,7 @@
 // The API remains the authority; this only decides what to show.
 export type Module = 'GATE' | 'PURCHASE' | 'INVENTORY' | 'PRODUCTION' | 'QC' | 'SALES' | 'ACCOUNTS' | 'CMR' | 'MAINTENANCE' | 'ENERGY' | 'LABOUR' | 'REPORTS' | 'AUDIT' | 'SETTINGS' | 'PLATFORM';
 export type Action = 'VIEW' | 'CREATE' | 'EDIT' | 'APPROVE' | 'CANCEL' | 'EXPORT';
-export type Page = 'dashboard' | 'reports' | 'gate' | 'production' | 'qc' | 'purchase' | 'sales' | 'notes' | 'accounts' | 'gst' | 'stock' | 'maintenance' | 'energy' | 'labour' | 'cmr' | 'parties' | 'users' | 'settings' | 'weighbridges' | 'audit' | 'import' | 'branding' | 'mills';
+export type Page = 'dashboard' | 'reports' | 'gate' | 'production' | 'qc' | 'purchase' | 'sales' | 'notes' | 'accounts' | 'gst' | 'stock' | 'maintenance' | 'energy' | 'labour' | 'cmr' | 'parties' | 'users' | 'settings' | 'weighbridges' | 'audit' | 'import' | 'branding' | 'mills' | 'items' | 'plan';
 
 const ALL: Action[] = ['VIEW', 'CREATE', 'EDIT', 'APPROVE', 'CANCEL', 'EXPORT'];
 const READ: Action[] = ['VIEW', 'EXPORT'];
@@ -31,7 +31,7 @@ export function can(roles: string[] | undefined, m: Module, a: Action): boolean 
 
 /** A page shows when the user may view any one of its modules. */
 const PAGE_NEEDS: [Page, Module[]][] = [['dashboard', ['REPORTS']], ['reports', ['REPORTS']], ['gate', ['GATE']], ['production', ['PRODUCTION']], ['qc', ['QC']], ['purchase', ['PURCHASE']], ['sales', ['SALES']], ['notes', ['SALES']],
-  ['accounts', ['ACCOUNTS']], ['gst', ['ACCOUNTS']], ['stock', ['INVENTORY']], ['maintenance', ['MAINTENANCE']], ['energy', ['ENERGY']], ['labour', ['LABOUR']], ['cmr', ['CMR']], ['parties', ['PURCHASE', 'ACCOUNTS', 'SETTINGS']], ['users', ['SETTINGS']], ['settings', ['SETTINGS']], ['weighbridges', ['SETTINGS']], ['audit', ['AUDIT']], ['import', []], ['branding', ['SETTINGS']], ['mills', ['PLATFORM']]];
+  ['accounts', ['ACCOUNTS']], ['gst', ['ACCOUNTS']], ['stock', ['INVENTORY']], ['maintenance', ['MAINTENANCE']], ['energy', ['ENERGY']], ['labour', ['LABOUR']], ['cmr', ['CMR']], ['parties', ['PURCHASE', 'ACCOUNTS', 'SETTINGS']], ['users', ['SETTINGS']], ['settings', ['SETTINGS']], ['weighbridges', ['SETTINGS']], ['audit', ['AUDIT']], ['import', []], ['branding', ['SETTINGS']], ['mills', ['PLATFORM']], ['items', ['INVENTORY']], ['plan', ['PRODUCTION']]];
 
 /** Pages also open to those who do the work elsewhere: production staff report breakdowns (they see machines stop first). */
 /** Spreadsheet imports and who may run each: whoever approves that kind of record. */

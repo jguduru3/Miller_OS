@@ -743,6 +743,49 @@ try {
   step('platform console: Veer Rice Mills onboarded as a demo mill by owner email, suspended and reactivated');
   await pa.close();
 
+  // Items and grades: the 1121 golden sella preset (paddy, full grain, six broken grades, bran, husk); again adds nothing.
+  await page.goto(BASE + '/items');
+  await page.getByLabel('Variety').fill('1121');
+  await page.getByLabel('Process').selectOption('GOLDEN_SELLA');
+  await page.getByRole('button', { name: 'Add items' }).click();
+  await page.getByText('10 items added; 0 were already there').first().waitFor();
+  const dubarItem = page.locator('tr', { hasText: 'RICE-1121-GSELLA-DUBAR' });
+  await dubarItem.getByText('about 1/2 to 3/4 of a grain').waitFor();
+  await dubarItem.getByText('100640').waitFor();
+  await page.getByRole('button', { name: 'Add items' }).click();
+  await page.getByText('0 items added; 10 were already there').first().waitFor();
+  await page.screenshot({ path: `${OUT}/29-items.png`, fullPage: false });
+  step('basmati preset: 1121 golden sella adds 10 items (Dubar 100640, its length band); running it again adds nothing');
+
+  // Production plan: tomorrow's shift A for 1121; one plan per shift and variety; edited, then removed.
+  const tomorrow = new Date(Date.now() + 5.5 * 3600e3 + 864e5).toISOString().slice(0, 10);
+  await page.goto(BASE + '/plan');
+  await page.getByRole('heading', { name: 'Production plan' }).waitFor();
+  const planForm = page.locator('form', { has: page.getByRole('button', { name: 'Add plan' }) });
+  await planForm.getByLabel('Day').fill(tomorrow);
+  await planForm.getByLabel('Shift').selectOption('A');
+  await planForm.getByLabel('Variety').fill('1121');
+  await planForm.getByLabel('Paddy to mill (MT)').fill('60');
+  await planForm.getByRole('button', { name: 'Add plan' }).click();
+  await page.getByText('Plan saved').first().waitFor();
+  const cell = page.getByTestId(`plan-${tomorrow}-A-1121`);
+  await cell.getByText('Upcoming').waitFor();
+  await planForm.getByLabel('Day').fill(tomorrow);
+  await planForm.getByLabel('Variety').fill('1121');
+  await planForm.getByLabel('Paddy to mill (MT)').fill('20');
+  await planForm.getByRole('button', { name: 'Add plan' }).click();
+  await page.getByText(/already has a plan for 1121/).first().waitFor();
+  await cell.getByRole('button', { name: 'Edit' }).click();
+  await page.getByLabel('Paddy to mill (MT)').fill('65');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await cell.getByText(/65 MT at 62%/).waitFor();
+  await page.screenshot({ path: `${OUT}/30-plan.png`, fullPage: false });
+  await cell.getByRole('button', { name: 'Remove' }).click();
+  await page.getByText('Plan removed').first().waitFor();
+  if (await page.getByTestId(`plan-${tomorrow}-A-1121`).count() !== 0) throw new Error('removed plan still shown');
+  step("production plan: tomorrow's shift A for 1121 (60 MT, 62%); a second plan for the shift refused; changed to 65 MT; removed");
+
+
   if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
   console.log(`\nE2E passed. Screenshots in ${OUT}/`);
 } catch (e) {

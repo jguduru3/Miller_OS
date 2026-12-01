@@ -35,9 +35,11 @@ const NAV: Record<Page, { label: MessageKey; icon: IconName; section: MessageKey
   audit: { label: 'Audit log', icon: 'key', section: 'Settings' },
   import: { label: 'Import from Excel', icon: 'unload', section: 'Settings' },
   branding: { label: 'Branding', icon: 'grid', section: 'Settings' },
+  items: { label: 'Items and grades', icon: 'stock', section: 'Settings' },
+  plan: { label: 'Production plan', icon: 'production', section: 'Operations' },
   mills: { label: 'Mills on MillOS', icon: 'grid', section: 'Platform' },
 };
-const ORDER: Page[] = ['dashboard', 'reports', 'gate', 'production', 'qc', 'stock', 'maintenance', 'energy', 'labour', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'mills'];
+const ORDER: Page[] = ['dashboard', 'reports', 'gate', 'plan', 'production', 'qc', 'stock', 'maintenance', 'energy', 'labour', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'items', 'mills'];
 
 const PlantCtx = createContext<{ plantId: string; me: Me }>({ plantId: '', me: {} as Me });
 export const usePlant = () => useContext(PlantCtx);

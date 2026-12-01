@@ -9,6 +9,7 @@ export interface Api {
   post<T>(path: string, body?: unknown, opts?: { idempotencyKey?: string }): Promise<T>;
   put<T>(path: string, body?: unknown): Promise<T>;
   patch<T>(path: string, body?: unknown): Promise<T>;
+  del<T>(path: string): Promise<T>;
   /** A file the API returns as text (an export), with the same sign-in and error handling. */
   getText(path: string): Promise<string>;
 }
@@ -39,6 +40,7 @@ export function createClient(o: ClientOptions): Api {
     post: (p, b, opts) => call('POST', p, b, opts?.idempotencyKey),
     put: (p, b) => call('PUT', p, b),
     patch: (p, b) => call('PATCH', p, b),
+    del: (p) => call('DELETE', p),
     getText: (p) => call<string>('GET', p, undefined, undefined, true),
   };
 }

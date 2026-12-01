@@ -312,6 +312,18 @@ in any mill, from the sign-in, without being on that mill's user list.
 `/api/v1/branding`: a mill's name on screen, one colour (it carries white text, so it must reach 4.5:1 contrast with
 white) and its dashboard tiles in order; read by everyone in the mill, set by the owner, in the audit trail.
 
+## Items, basmati grades and production plans
+
+`/api/v1/items`: the mill's item catalogue (V28 `item_master`). `POST /api/v1/items/presets` adds a variety's standard items:
+for basmati (RAW, STEAM, GOLDEN_SELLA, WHITE_SELLA) paddy, full grain, Tibar, Dubar, Mini Dubar, Super Mongra, Mongra and
+Kanki with typical length bands (edit them to your buyers), bran and husk; for non-basmati head rice and broken. HSN at 4-6
+digits (confirm 8-digit codes with the accountant). Presets never overwrite an item the mill has edited.
+
+`/api/v1/production/plants/{id}/plans` and `/api/v1/production/plans`: paddy to mill by day, shift (A 06-14, B 14-22,
+C 22-06 the next morning, India time) and variety, with a target head rice yield. Actuals are the milling lots of that
+variety opened during the shift; a shift is MET at 95% of plan, a yield more than 2 points under target is flagged. A plan
+cannot be made for a shift already over, nor changed or removed once its shift has ended (V28 trigger).
+
 ## Operations
 
 **Upgrading a live system:** read [docs/release-modules-1-12.md](docs/release-modules-1-12.md) first. Before merging a

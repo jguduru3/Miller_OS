@@ -5,7 +5,7 @@ describe('access (mirrors the backend AccessPolicy)', () => {
     expect(navFor(['WEIGHBRIDGE_OPERATOR'])).toEqual(['gate']);
   });
   it('owner sees every built module', () => {
-    expect(navFor(['OWNER'])).toEqual(['dashboard', 'reports', 'gate', 'production', 'qc', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'stock', 'maintenance', 'energy', 'labour', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding']);
+    expect(navFor(['OWNER'])).toEqual(['dashboard', 'reports', 'gate', 'production', 'qc', 'purchase', 'sales', 'notes', 'accounts', 'gst', 'stock', 'maintenance', 'energy', 'labour', 'cmr', 'parties', 'users', 'settings', 'weighbridges', 'audit', 'import', 'branding', 'items', 'plan']);
   });
   it('only the owner manages users and settings; purchase and accounts staff keep the party master', () => {
     expect(navFor(['MILL_MANAGER'])).not.toContain('users');
@@ -48,12 +48,12 @@ describe('access (mirrors the backend AccessPolicy)', () => {
     expect(can(['QC_MANAGER'], 'GATE', 'CREATE')).toBe(false);
   });
   it('roles combine', () => {
-    expect(navFor(['STORE_MANAGER', 'PURCHASE_MANAGER'])).toEqual(['dashboard', 'reports', 'gate', 'purchase', 'stock', 'labour', 'parties', 'import']);
+    expect(navFor(['STORE_MANAGER', 'PURCHASE_MANAGER'])).toEqual(['dashboard', 'reports', 'gate', 'purchase', 'stock', 'labour', 'parties', 'import', 'items']);
   });
   it('production manager runs lots and approves corrections; only the owner manages weighbridge keys', () => {
-    expect(navFor(['PRODUCTION_MANAGER'])).toEqual(['production', 'qc', 'stock', 'maintenance']);
+    expect(navFor(['PRODUCTION_MANAGER'])).toEqual(['production', 'qc', 'stock', 'maintenance', 'items', 'plan']);
     expect(can(['PRODUCTION_MANAGER'], 'QC', 'CREATE')).toBe(false);
-    expect(navFor(['QC_MANAGER'])).toEqual(['gate', 'production', 'qc']);
+    expect(navFor(['QC_MANAGER'])).toEqual(['gate', 'production', 'qc', 'plan']);
     expect(can(['QC_MANAGER'], 'QC', 'APPROVE')).toBe(true);
     expect(can(['PRODUCTION_MANAGER'], 'PRODUCTION', 'APPROVE')).toBe(true);
     expect(can(['QC_MANAGER'], 'PRODUCTION', 'APPROVE')).toBe(false);
